@@ -79,7 +79,11 @@ import {
 } from "@/lib/discounts";
 import { octaneUpgradeHint } from "@/lib/octane";
 import { formatTomorrowDelta } from "@/lib/tomorrow";
-import { filtersActive, stationMatchesFilters } from "@/lib/station-filters";
+import {
+  DEFAULT_STATION_FILTERS,
+  filtersActive,
+  stationMatchesFilters,
+} from "@/lib/station-filters";
 import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import type { DailyHistoryPoint } from "@/lib/history";
 import {
@@ -93,6 +97,30 @@ import { CycleSparkline } from "@/src/components/cycle-sparkline";
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
 const VIEWPORT_DEBOUNCE_MS = 120;
+const SHEET_TITLE_ID = "fuel-map-sheet-title";
+const DEFAULT_SEARCH_PAD = 0.06;
+
+function focusSuburbSearchInput() {
+  window.requestAnimationFrame(() => {
+    document
+      .querySelector<HTMLInputElement>('input[placeholder="Suburb or postcode"]')
+      ?.focus();
+  });
+}
+
+function stationVerdictCopy(verdict: PriceVerdict): string {
+  const detail = verdict.detail.trim();
+  if (detail) return detail;
+  return verdict.fillHint.trim();
+}
+
+function sheetFocusable(root: HTMLElement) {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((node) => !node.hasAttribute("disabled") && node.tabIndex !== -1);
+}
 
 type Bounds = {
   minLat: number;
@@ -156,6 +184,10 @@ export function FuelMapApp({
   const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [geoHint, setGeoHint] = useState<string | null>(null);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const [snapshotRetryKey, setSnapshotRetryKey] = useState(0);
+  const [searchPad, setSearchPad] = useState(DEFAULT_SEARCH_PAD);
   const [viewLat, setViewLat] = useState(initialSearch?.lat ?? SYDNEY_SEARCH.lat);
   const [viewLng, setViewLng] = useState(initialSearch?.long ?? SYDNEY_SEARCH.long);
   const [regionOverride, setRegionOverride] = useState<string | null>(null);
@@ -172,6 +204,9 @@ export function FuelMapApp({
     bounds: Bounds;
   } | null>(null);
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
+  const sheetPanelRef = useRef<HTMLElement | null>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -267,6 +302,8 @@ export function FuelMapApp({
       setViewLng(nextLng);
       setRegionOverride(null);
       if (nextLocation) setLocation(nextLocation);
+      setGeoHint(null);
+      setSearchPad(DEFAULT_SEARCH_PAD);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
       const nextBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
       pendingSearchRef.current = { lat: nextLat, lng: nextLng };
@@ -401,13 +438,33 @@ export function FuelMapApp({
       });
     };
 
-    void boot();
+    void boot()
+      .then(() => {
+        if (!cancelled) setSnapshotError(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSnapshotError(true);
+          setFreshness("Prices unavailable");
+        }
+      });
     return () => {
       cancelled = true;
     };
     // Boot once: last stored state first, then background-load the rest.
+    // snapshotRetryKey re-runs the same boot after a cold-start failure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mergeSnapshot]);
+  }, [mergeSnapshot, snapshotRetryKey]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (snapshotsRef.current.length === 0) {
+        setSnapshotRetryKey((current) => current + 1);
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     const onVisible = () => {
@@ -648,14 +705,61 @@ export function FuelMapApp({
   ]);
 
   const locate = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((position) => {
-      persistLocation(
-        position.coords.latitude,
-        position.coords.longitude,
-        "Near you",
+    if (!navigator.geolocation) {
+      setGeoHint(
+        "Location is unavailable on this device. Search a suburb to find nearby prices.",
       );
-    });
+      focusSuburbSearchInput();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setGeoHint(null);
+        persistLocation(
+          position.coords.latitude,
+          position.coords.longitude,
+          "Near you",
+        );
+      },
+      (error) => {
+        const denied = error.code === error.PERMISSION_DENIED;
+        setGeoHint(
+          denied
+            ? "Location access was denied. Search a suburb to find nearby prices."
+            : "Could not read your location. Search a suburb to find nearby prices.",
+        );
+        focusSuburbSearchInput();
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+    );
+  };
+
+  const retrySnapshotLoad = () => {
+    setSnapshotError(false);
+    setFreshness("Checking prices");
+    setSnapshotRetryKey((current) => current + 1);
+  };
+
+  const zoomOutToFindStations = () => {
+    const nextPad = Math.min(searchPad * 2.2, 0.45);
+    setSearchPad(nextPad);
+    const nextBounds = boundsAroundPoint(viewLat, viewLng, nextPad);
+    setBounds(nextBounds);
+    setFitBounds(nextBounds);
+    setFitKey((current) => current + 1);
+  };
+
+  const clearStationFilters = () => {
+    setPrefs(writePrefs({ filters: DEFAULT_STATION_FILTERS }));
+  };
+
+  const switchFuel = () => {
+    const index = MAP_FUEL_PILLS.findIndex((code) => code === fuelType);
+    const next =
+      MAP_FUEL_PILLS[(index + 1 + MAP_FUEL_PILLS.length) % MAP_FUEL_PILLS.length] ??
+      "E10";
+    setFuelType(next);
+    setPrefs(writePrefs({ fuelType: next }));
   };
 
   const closeSheet = () => {
@@ -679,6 +783,43 @@ export function FuelMapApp({
     }, 340);
     return () => window.clearTimeout(timer);
   }, [sheet]);
+
+  useEffect(() => {
+    if (sheet !== "none") {
+      restoreFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      const frame = window.requestAnimationFrame(() => {
+        sheetCloseRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const restore = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    restore?.focus();
+  }, [sheet]);
+
+  useEffect(() => {
+    if (renderedSheet === "none") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !sheetPanelRef.current) return;
+      const focusable = sheetFocusable(sheetPanelRef.current);
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [renderedSheet]);
 
   return (
     <div className="fixed inset-0 h-dvh w-full overflow-hidden overscroll-none bg-background text-foreground">
@@ -723,7 +864,7 @@ export function FuelMapApp({
               />
               <button
                 type="button"
-                className="mr-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground"
+                className="mr-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground"
                 onClick={locate}
                 aria-label="Use my location"
               >
@@ -752,13 +893,23 @@ export function FuelMapApp({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none]">
+          {geoHint ? (
+            <p
+              data-testid="geo-hint"
+              role="status"
+              className="rounded-2xl border border-border bg-card/95 px-3 py-2 text-xs text-muted-foreground"
+            >
+              {geoHint}
+            </p>
+          ) : null}
+
+          <div className="fuel-chip-row flex items-center gap-1.5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none]">
             {MAP_FUEL_PILLS.map((code) => (
               <button
                 key={code}
                 type="button"
                 className={cn(
-                  "relative shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs tabular-nums",
+                  "relative inline-flex h-11 shrink-0 items-center rounded-full border px-3 font-mono text-xs tabular-nums",
                   fuelType === code
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card/95 text-foreground",
@@ -828,7 +979,26 @@ export function FuelMapApp({
             data-testid="cycle-bottom-bar"
             className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border bg-card/95 p-2.5 shadow-sm"
           >
-            {cheapest ? (
+            {snapshotError && snapshots.length === 0 ? (
+              <div
+                data-testid="snapshot-error"
+                className="rounded-xl px-1.5 py-1"
+              >
+                <p className="text-sm font-medium">Couldn’t load prices</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Check your connection, then try again. Saved prices will appear
+                  here when the network is back.
+                </p>
+                <button
+                  type="button"
+                  data-testid="snapshot-retry"
+                  className="mt-2 inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                  onClick={retrySnapshotLoad}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : cheapest ? (
               <button
                 type="button"
                 data-testid="cheapest-nearby"
@@ -884,7 +1054,9 @@ export function FuelMapApp({
               </button>
             ) : (
               <p className="rounded-xl px-1.5 py-1 text-sm text-muted-foreground">
-                {snapshots.length === 0 || !bounds ? "Loading prices…" : "No stations in view"}
+                {snapshots.length === 0 || !bounds
+                  ? "Loading prices…"
+                  : "No stations in view"}
               </p>
             )}
             <button
@@ -913,7 +1085,7 @@ export function FuelMapApp({
             <div className="flex gap-2">
               <button
                 type="button"
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
                 onClick={() => {
                   setListMode("list");
                   setSelectedId(null);
@@ -925,7 +1097,7 @@ export function FuelMapApp({
               </button>
               <button
                 type="button"
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
                 onClick={() => {
                   setRegionOverride(null);
                   setSelectedId(null);
@@ -946,6 +1118,7 @@ export function FuelMapApp({
           <button
             type="button"
             aria-label="Dismiss panel"
+            tabIndex={-1}
             className={cn(
               "fuel-sheet-backdrop absolute inset-0 z-30 bg-black/25",
               sheetEntered && "is-open",
@@ -953,22 +1126,62 @@ export function FuelMapApp({
             onClick={closeSheet}
           />
           <section
+            ref={sheetPanelRef}
             data-testid="app-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={SHEET_TITLE_ID}
             className={cn(
               "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >
-            <div className="sticky top-0 z-20 flex items-center justify-between bg-card px-4 pb-1 pt-3">
-              <span className="mx-auto h-1 w-10 rounded-full bg-border md:hidden" />
-              <button
-                type="button"
-                className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground"
-                onClick={closeSheet}
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="sticky top-0 z-20 bg-card px-3 pb-1 pt-2">
+              <div className="flex justify-center md:hidden">
+                <span
+                  className="h-1 w-10 rounded-full bg-border"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                {renderedSheet === "list" ? (
+                  <>
+                    <h2
+                      id={SHEET_TITLE_ID}
+                      className="min-w-0 flex-1 truncate pl-1 text-sm font-medium"
+                    >
+                      {listMode === "favourites" ? "Favourites" : "Stations in view"}
+                    </h2>
+                    <button
+                      type="button"
+                      className="inline-flex h-11 shrink-0 items-center rounded-full px-2 text-xs text-muted-foreground"
+                      onClick={() =>
+                        setListMode((current) =>
+                          current === "favourites" ? "list" : "favourites",
+                        )
+                      }
+                    >
+                      {listMode === "favourites" ? "Show all" : "Favourites"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1" />
+                    <h2 id={SHEET_TITLE_ID} className="sr-only">
+                      {renderedSheet === "station" ? "Station details" : "Price cycle"}
+                    </h2>
+                  </>
+                )}
+                <button
+                  ref={sheetCloseRef}
+                  type="button"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"
+                  onClick={closeSheet}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             {renderedSheet === "station" && selectedStation ? (
@@ -995,20 +1208,6 @@ export function FuelMapApp({
 
             {renderedSheet === "list" ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <p className="text-sm font-medium">
-                    {listMode === "favourites" ? "Favourites" : "Stations in view"}
-                  </p>
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground"
-                    onClick={() =>
-                      setListMode((current) => (current === "favourites" ? "list" : "favourites"))
-                    }
-                  >
-                    {listMode === "favourites" ? "Show all" : "Favourites"}
-                  </button>
-                </div>
                 <div className="mb-2 flex gap-1.5">
                   {(
                     [
@@ -1036,6 +1235,80 @@ export function FuelMapApp({
                   ))}
                 </div>
                 <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-2 touch-pan-y">
+                  {stations.length === 0 && snapshots.length === 0 && !snapshotError ? (
+                    <p className="px-1 py-3 text-sm text-muted-foreground">Loading prices…</p>
+                  ) : null}
+                  {stations.length === 0 && (snapshots.length > 0 || snapshotError) ? (
+                    <div
+                      data-testid="list-empty-state"
+                      className="rounded-2xl border border-border px-3 py-4"
+                    >
+                      <p className="text-sm font-medium">
+                        {snapshotError && snapshots.length === 0
+                          ? "Couldn’t load prices"
+                          : listMode === "favourites"
+                            ? "No favourites in view"
+                            : "No stations in view"}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {snapshotError && snapshots.length === 0
+                          ? "Reconnect and try again to load nearby prices."
+                          : listMode === "favourites"
+                            ? "Star a station to keep it here, or show every station in this area."
+                            : "Zoom out, clear filters, or switch fuel to find nearby prices."}
+                      </p>
+                      <div className="mt-3 flex flex-col gap-2">
+                        {snapshotError && snapshots.length === 0 ? (
+                          <button
+                            type="button"
+                            className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                            onClick={retrySnapshotLoad}
+                          >
+                            Try again
+                          </button>
+                        ) : (
+                          <>
+                            {listMode === "favourites" ? (
+                              <button
+                                type="button"
+                                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                                onClick={() => setListMode("list")}
+                              >
+                                Show all stations
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                data-testid="list-zoom-out"
+                                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                                onClick={zoomOutToFindStations}
+                              >
+                                Zoom out to find nearby stations
+                              </button>
+                            )}
+                            {filtersActive(prefs.filters) ? (
+                              <button
+                                type="button"
+                                data-testid="list-clear-filters"
+                                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                                onClick={clearStationFilters}
+                              >
+                                Clear filters
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              data-testid="list-switch-fuel"
+                              className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-medium"
+                              onClick={switchFuel}
+                            >
+                              Switch fuel
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                   {stations.map((station) => (
                     <StationCard
                       key={station.id}
@@ -1161,7 +1434,7 @@ function StationSheet({
         </div>
         <button
           type="button"
-          className="relative z-10 mr-7"
+          className="relative z-10 inline-flex h-11 w-11 items-center justify-center"
           onClick={onToggleFavourite}
           aria-label="Toggle favourite"
         >
@@ -1189,7 +1462,7 @@ function StationSheet({
       </div>
       {verdict ? (
         <p data-testid="price-verdict-detail" className="mt-2 text-sm text-muted-foreground">
-          {verdict.fillHint}. {verdict.detail}
+          {stationVerdictCopy(verdict)}
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1276,7 +1549,7 @@ function StationSheet({
       </div>
       <button
         type="button"
-        className="mt-3 w-full text-center text-xs text-muted-foreground"
+        className="mt-3 inline-flex h-11 w-full items-center justify-center text-xs text-muted-foreground"
         onClick={onClose}
       >
         Close

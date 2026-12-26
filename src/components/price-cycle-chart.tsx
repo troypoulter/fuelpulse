@@ -121,6 +121,23 @@ export function PriceCycleChart({
     null,
   );
   const scrubbingRef = useRef(false);
+  const scrollingRef = useRef(false);
+  const scrollIdleTimer = useRef<number | null>(null);
+
+  const quietChartForScroll = useCallback(() => {
+    scrollingRef.current = true;
+    pointerStartRef.current = null;
+    scrubbingRef.current = false;
+    setScrubbing(false);
+    setActiveIndex(null);
+    wrapRef.current?.classList.add("is-scroll-quiet");
+    if (scrollIdleTimer.current != null) window.clearTimeout(scrollIdleTimer.current);
+    scrollIdleTimer.current = window.setTimeout(() => {
+      scrollingRef.current = false;
+      wrapRef.current?.classList.remove("is-scroll-quiet");
+      scrollIdleTimer.current = null;
+    }, 180);
+  }, []);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -137,6 +154,22 @@ export function PriceCycleChart({
     observer.observe(node);
     return () => observer.disconnect();
   }, [compact]);
+
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+    const onWheel = () => quietChartForScroll();
+    node.addEventListener("wheel", onWheel, { passive: true });
+    const scrollParent =
+      node.closest(".overflow-y-auto") ?? node.parentElement;
+    const onScroll = () => quietChartForScroll();
+    scrollParent?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      scrollParent?.removeEventListener("scroll", onScroll);
+      if (scrollIdleTimer.current != null) window.clearTimeout(scrollIdleTimer.current);
+    };
+  }, [quietChartForScroll]);
 
   const layout = useMemo(() => {
     const width = size.width;
@@ -334,6 +367,8 @@ export function PriceCycleChart({
         };
       }}
       onPointerMove={(event) => {
+        if (scrollingRef.current) return;
+
         if (event.pointerType === "mouse" && event.buttons === 0) {
           if (series.length === 0) return;
           const index = indexFromClientX(event.clientX);
@@ -352,6 +387,10 @@ export function PriceCycleChart({
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         if (!scrubbingRef.current) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) {
+            quietChartForScroll();
+            return;
+          }
           if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
             event.currentTarget.setPointerCapture(event.pointerId);
             onPointer(event);
@@ -363,7 +402,7 @@ export function PriceCycleChart({
       }}
       onPointerUp={(event) => {
         const start = pointerStartRef.current;
-        if (start && !scrubbingRef.current) {
+        if (start && !scrubbingRef.current && !scrollingRef.current) {
           const dx = event.clientX - start.x;
           const dy = event.clientY - start.y;
           if (Math.abs(dx) <= 8 && Math.abs(dy) <= 8) {

@@ -105,7 +105,8 @@ test.describe("Fuel Pulse mobile UX", () => {
     await expect(page.getByTestId("station-history-days-90")).toHaveClass(/bg-foreground/);
     await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({ timeout: 15_000 });
     await expect(sheet.getByTestId("station-history-stats")).toBeVisible({ timeout: 15_000 });
-    await expect(sheet.getByTestId("station-history-verdict")).toBeVisible();
+    await expect(sheet.getByTestId("price-verdict-detail")).toBeVisible();
+    await expect(sheet.getByTestId("station-history-verdict")).toHaveCount(0);
     await expect(sheet.getByTestId("station-fuel-prices")).toBeVisible();
     await expect(
       sheet.getByTestId("station-fuel-prices").getByTestId("fuel-freshness").first(),

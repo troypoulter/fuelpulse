@@ -29,6 +29,10 @@ export async function listMigrationFiles(migrationsDir = defaultMigrationsDir) {
   return entries.filter((name) => name.endsWith(".sql")).sort();
 }
 
+export function isLocalSqliteDatabaseUrl(url) {
+  return typeof url === "string" && (url.startsWith("file:") || url === ":memory:");
+}
+
 export function isSqliteBusyError(error) {
   const message = error instanceof Error ? error.message : String(error);
   const code =
@@ -58,11 +62,11 @@ export async function executeWithBusyRetry(client, statement, attempts = 6) {
 }
 
 export async function configureSqliteClient(client, databaseUrl) {
-  await executeWithBusyRetry(
-    client,
-    `PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`,
-  );
-  if (typeof databaseUrl === "string" && databaseUrl.startsWith("file:")) {
+  if (isLocalSqliteDatabaseUrl(databaseUrl)) {
+    await executeWithBusyRetry(
+      client,
+      `PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`,
+    );
     await executeWithBusyRetry(client, "PRAGMA journal_mode = WAL");
   }
 }

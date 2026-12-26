@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@libsql/client";
 import { haversineDistance } from "../lib/utils";
+import { PRICE_QUERY_CHUNK_SIZE, chunkArray } from "../lib/chunk";
 
 const DB_URL = process.env.DATABASE_URL ?? "file:./fuelpulse_example.db";
 
@@ -13,6 +14,18 @@ describe("haversineDistance", () => {
     const distance = haversineDistance(-33.8915, 151.2767, -33.891, 151.247);
     expect(distance).toBeGreaterThan(2);
     expect(distance).toBeLessThan(4);
+  });
+});
+
+describe("query chunking", () => {
+  it("splits station codes into batches of 200", () => {
+    const codes = Array.from({ length: 450 }, (_, index) => `S${index}`);
+    const chunks = chunkArray(codes, PRICE_QUERY_CHUNK_SIZE);
+    expect(PRICE_QUERY_CHUNK_SIZE).toBe(200);
+    expect(chunks).toHaveLength(3);
+    expect(chunks[0]).toHaveLength(200);
+    expect(chunks[1]).toHaveLength(200);
+    expect(chunks[2]).toHaveLength(50);
   });
 });
 
@@ -65,6 +78,25 @@ describe("search queries", () => {
         Infinity,
     );
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  });
+
+  it("returns results for a wide 50km search without exceeding bind limits", async () => {
+    const { searchNearbyStations } = await import("../lib/db/queries");
+    const results = await searchNearbyStations({
+      lat: -33.8688,
+      lng: 151.2093,
+      radiusKm: 50,
+      fuelType: "E10",
+      sortBy: "price",
+    });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.length).toBeLessThanOrEqual(20);
+  });
+
+  it("loads latest prices even when more than 200 station codes are requested", async () => {
+    const { getLatestPricesForStations } = await import("../lib/db/queries");
+    const codes = Array.from({ length: 250 }, (_, index) => `missing-${index}`);
+    await expect(getLatestPricesForStations(codes)).resolves.toEqual([]);
   });
 
   it("loads a station page with the latest price for each fuel type", async () => {

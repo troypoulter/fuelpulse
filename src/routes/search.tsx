@@ -1,14 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { SearchInputs } from "@/src/components/search-inputs";
-import { StationCard } from "@/src/components/station-card";
 import { SearchLoading } from "@/src/components/search-loading";
-import { Separator } from "@/components/ui/separator";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Navigation } from "lucide-react";
+import { SearchResultsView } from "@/src/components/search-results-view";
+import { EmptySearchState } from "@/src/components/empty-search-state";
+import { RouteErrorState } from "@/src/components/error-state";
 import { fetchSearchResults } from "@/src/server/fuel";
 import { isOutsideNsw } from "@/lib/geo";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
+import {
+  DEFAULT_SEARCH_FILTERS,
+  LAST_SEARCH_STORAGE_KEY,
+} from "@/lib/search-defaults";
+import { useEffect } from "react";
 
 type SearchLoaderData =
   | { status: "idle" }
@@ -18,6 +21,7 @@ type SearchLoaderData =
       lng: number;
       fuelType: string;
       tankSize: number;
+      location?: string;
       stations: StationWithPricesAndDistance[];
     };
 
@@ -28,6 +32,7 @@ type SearchParams = {
   radius?: number;
   tankSize?: number;
   sortBy?: string;
+  location?: string;
 };
 
 function asSearchNumber(value: unknown): number | undefined {
@@ -56,24 +61,18 @@ export const Route = createFileRoute("/search")({
     radius: asSearchNumber(search.radius),
     tankSize: asSearchNumber(search.tankSize),
     sortBy: asSearchString(search.sortBy),
+    location: asSearchString(search.location),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }): Promise<SearchLoaderData> => {
     const lat = deps.lat;
     const lng = deps.long;
-    const radiusKm = deps.radius ?? 0;
-    const tankSize = deps.tankSize ?? 0;
-    const fuelType = deps.fuelType;
-    const sortBy = deps.sortBy;
+    const radiusKm = deps.radius ?? DEFAULT_SEARCH_FILTERS.radius;
+    const tankSize = deps.tankSize ?? DEFAULT_SEARCH_FILTERS.tankSize;
+    const fuelType = deps.fuelType ?? DEFAULT_SEARCH_FILTERS.fuelType;
+    const sortBy = deps.sortBy ?? DEFAULT_SEARCH_FILTERS.sortBy;
 
-    if (
-      lat === undefined ||
-      lng === undefined ||
-      !fuelType ||
-      !radiusKm ||
-      !tankSize ||
-      !sortBy
-    ) {
+    if (lat === undefined || lng === undefined) {
       return { status: "idle" as const };
     }
 
@@ -87,6 +86,7 @@ export const Route = createFileRoute("/search")({
       lng,
       fuelType,
       tankSize,
+      location: deps.location,
       stations,
     };
   },
@@ -102,13 +102,13 @@ export const Route = createFileRoute("/search")({
   }),
   component: SearchPage,
   pendingComponent: SearchLayoutPending,
+  errorComponent: RouteErrorState,
 });
 
 function SearchLayoutPending() {
   return (
     <div className="flex flex-col gap-y-4">
       <SearchInputs />
-      <Separator />
       <SearchLoading />
     </div>
   );
@@ -116,74 +116,49 @@ function SearchLayoutPending() {
 
 function SearchPage() {
   const data = Route.useLoaderData();
+  const search = Route.useSearch();
+
+  useEffect(() => {
+    if (search.lat !== undefined && search.long !== undefined) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(search)) {
+        if (value !== undefined) {
+          params.set(key, String(value));
+        }
+      }
+      sessionStorage.setItem(LAST_SEARCH_STORAGE_KEY, `?${params.toString()}`);
+    }
+  }, [search]);
 
   return (
     <div className="flex flex-col gap-y-4">
       <SearchInputs />
-      <Separator />
       <SearchResults data={data} />
     </div>
   );
 }
 
-function SearchResults({
-  data,
-}: {
-  data: SearchLoaderData;
-}) {
+function SearchResults({ data }: { data: SearchLoaderData }) {
   if (data.status === "idle") {
-    return <SearchLoading />;
-  }
-
-  if (data.stations.length === 0) {
-    const outside = isOutsideNsw(data.lat, data.lng);
     return (
-      <div className="flex flex-col items-center justify-center gap-y-4 h-full">
-        <div className="flex flex-col gap-y-2 text-center">
-          <h2 className="text-2xl font-bold">No fuel stations found</h2>
-          <p className="text-gray-500 mx-auto flex max-w-[980px] flex-col items-center text-balance">
-            {outside
-              ? "You are likely outside of New South Wales, Australia, which is currently the only area supported. You can click the button below to check out fuel prices in Sydney to see what it looks like!"
-              : "Try increasing the search radius. You can click the button below to check out fuel prices in Sydney to see what it looks like!"}
-          </p>
-          <Link
-            to="/search"
-            search={{
-              lat: -33.8930404,
-              long: 151.2765367,
-              fuelType: "E10",
-              radius: 5,
-              tankSize: 30,
-              sortBy: "price",
-            }}
-            className={cn(buttonVariants())}
-          >
-            <Navigation className="mr-1 h-4 w-4" /> Check out fuel prices in
-            Sydney
-          </Link>
-        </div>
+      <div className="rounded-2xl border bg-white px-5 py-10 text-center shadow-sm">
+        <h2 className="text-xl font-semibold">Search a suburb or postcode</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter an Australian suburb or postcode, or use your location to compare
+          nearby fuel prices.
+        </p>
       </div>
     );
   }
 
-  const lowestPrice = data.stations.reduce((lowest, station) => {
-    const stationPrice =
-      station.prices.find((price) => price.fuelType === data.fuelType)?.price ??
-      Infinity;
-    return stationPrice < lowest ? stationPrice : lowest;
-  }, Infinity);
+  if (data.stations.length === 0) {
+    return (
+      <EmptySearchState
+        outsideNsw={isOutsideNsw(data.lat, data.lng)}
+        locationLabel={data.location}
+      />
+    );
+  }
 
-  return (
-    <div className="grid gap-2 md:gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4">
-      {data.stations.map((station) => (
-        <StationCard
-          key={station.id}
-          station={station}
-          primaryFuelType={data.fuelType}
-          lowestPrice={lowestPrice}
-          tankSize={data.tankSize}
-        />
-      ))}
-    </div>
-  );
+  return <SearchResultsView data={data} />;
 }

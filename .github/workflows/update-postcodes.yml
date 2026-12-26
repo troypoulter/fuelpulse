@@ -1,0 +1,39 @@
+name: Update Australian postcodes
+
+on:
+  schedule:
+    # Sunday 18:00 UTC = Monday 5:00am AEDT
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SKIP_ENV_VALIDATION: true
+  DATABASE_URL: "file:./fuelpulse_example.db"
+  DATABASE_AUTH_TOKEN: "notarealtoken"
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run postcodes:update
+      - run: npm test
+      - name: Commit postcode data if changed
+        run: |
+          if git diff --quiet -- src/data/au-postcodes.json; then
+            echo "Postcode data is unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/au-postcodes.json
+          git commit -m "chore: update Australian postcodes"
+          git push

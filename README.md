@@ -6,8 +6,10 @@ Effortlessly locate the most economical fuel prices near you. Streamlined. User-
 
 ## Features
 
+- Search by suburb, postcode, or your current location
 - Filters your nearest fuel stations by location and fuel type
 - Displays the cost of a full tank alongside the cost per litre
+- List and map views, with a split layout on desktop
 - Sort by price or by distance
 - Responsive design, working well on all screen sizes
 - NSW supported, more states and territories support coming in the future!

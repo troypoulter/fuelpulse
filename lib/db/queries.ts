@@ -8,8 +8,15 @@ import {
   type StationWithPricesAndDistance,
 } from "./schema";
 import { haversineDistance } from "../utils";
+import {
+  chunkArray,
+  MAX_CANDIDATE_STATIONS,
+  PRICE_QUERY_CHUNK_SIZE,
+} from "../chunk";
 
 const KM_PER_DEGREE_LAT = 111.32;
+
+export { chunkArray, MAX_CANDIDATE_STATIONS, PRICE_QUERY_CHUNK_SIZE };
 
 export type SearchFilters = {
   lat: number;
@@ -35,13 +42,9 @@ export async function getStationById(id: number): Promise<Station | undefined> {
   return station;
 }
 
-export async function getLatestPricesForStations(
+async function getLatestPricesForStationChunk(
   stationCodes: string[],
 ): Promise<Price[]> {
-  if (stationCodes.length === 0) {
-    return [];
-  }
-
   const latest = db
     .select({
       stationCode: prices.stationCode,
@@ -71,9 +74,27 @@ export async function getLatestPricesForStations(
         sql`${prices.stationCode} = ${latest.stationCode}`,
         sql`${prices.fuelType} = ${latest.fuelType}`,
         sql`${prices.lastUpdatedUTC} = ${latest.maxUpdated}`,
-
       ),
     );
+}
+
+export async function getLatestPricesForStations(
+  stationCodes: string[],
+): Promise<Price[]> {
+  if (stationCodes.length === 0) {
+    return [];
+  }
+
+  const uniqueCodes = [...new Set(stationCodes)];
+  const chunks = chunkArray(uniqueCodes, PRICE_QUERY_CHUNK_SIZE);
+  const results: Price[] = [];
+
+  for (const chunk of chunks) {
+    const rows = await getLatestPricesForStationChunk(chunk);
+    results.push(...rows);
+  }
+
+  return results;
 }
 
 export async function getStationWithLatestPrices(id: number): Promise<
@@ -134,7 +155,9 @@ export async function searchNearbyStations(
         station.longitude,
       ),
     }))
-    .filter((station) => station.distance <= filters.radiusKm);
+    .filter((station) => station.distance <= filters.radiusKm)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, MAX_CANDIDATE_STATIONS);
 
   if (nearby.length === 0) {
     return [];

@@ -4,9 +4,11 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Navbar } from "@/src/components/navbar";
 import { Footer } from "@/src/components/footer";
+import { ErrorState } from "@/src/components/error-state";
 import { fetchCommitSha, fetchStationCount } from "@/src/server/fuel";
 import appCss from "@/src/styles.css?url";
 
@@ -81,18 +83,34 @@ export const Route = createRootRoute({
     };
   },
   component: RootComponent,
+  errorComponent: RootError,
 });
+
+function RootError({ reset }: ErrorComponentProps) {
+  return (
+    <RootDocument>
+      <div className="relative flex min-h-screen flex-col bg-gradient-to-b from-white to-blue-100">
+        <div className="fixed inset-y-0 z-[49] h-[64px] w-full">
+          <Navbar />
+        </div>
+        <main className="container relative my-4 h-full flex-1 pt-[64px]">
+          <ErrorState reset={reset} />
+        </main>
+      </div>
+    </RootDocument>
+  );
+}
 
 function RootComponent() {
   const { commitSha } = Route.useLoaderData();
 
   return (
     <RootDocument>
-      <div className="h-full relative flex flex-col min-h-screen bg-gradient-to-b from-white to-blue-100">
-        <div className="h-[64px] fixed inset-y-0 w-full z-[49]">
+      <div className="relative flex min-h-screen flex-col bg-gradient-to-b from-white to-blue-50">
+        <div className="fixed inset-y-0 z-[49] h-[64px] w-full">
           <Navbar />
         </div>
-        <main className="flex-1 pt-[64px] h-full container relative my-4">
+        <main className="container relative my-4 h-full flex-1 pt-[64px]">
           <Outlet />
         </main>
         <Footer commitSha={commitSha} />

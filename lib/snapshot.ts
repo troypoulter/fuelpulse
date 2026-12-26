@@ -12,6 +12,7 @@ import { sanitizeSnapshotStations } from "./price-freshness";
 
 export const SNAPSHOT_CACHE_CONTROL =
   "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+export const SNAPSHOT_NO_STORE = "no-store";
 
 export type SnapshotStation = {
   id: number;
@@ -301,16 +302,24 @@ export async function getCachedStationCount(): Promise<number> {
   }
 }
 
+export function snapshotCacheControl(options?: { empty?: boolean }): string {
+  return options?.empty ? SNAPSHOT_NO_STORE : SNAPSHOT_CACHE_CONTROL;
+}
+
 export function snapshotResponse(
   payload: unknown,
   etag: string,
   ifNoneMatch: string | null,
+  options?: { empty?: boolean; version?: string },
 ) {
-  const headers = {
+  const headers: Record<string, string> = {
     ETag: etag,
-    "Cache-Control": SNAPSHOT_CACHE_CONTROL,
+    "Cache-Control": snapshotCacheControl({ empty: options?.empty }),
     "Content-Type": "application/json; charset=utf-8",
   };
+  if (options?.version) {
+    headers["X-Snapshot-Version"] = options.version;
+  }
 
   if (ifNoneMatch && ifNoneMatch === etag) {
     return new Response(null, { status: 304, headers });

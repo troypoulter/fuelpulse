@@ -10,6 +10,37 @@ import { chunkArray } from "../chunk";
 import type { FeedPrice, FeedSnapshot, FeedStation } from "./types";
 
 const BATCH_SIZE = 200;
+export const COMPLETE_REFRESH_MIN_RATIO = 0.5;
+
+export function isCompleteProviderRefresh(options: {
+  fetchedStationCount: number;
+  existingActiveStationCount: number;
+}): boolean {
+  if (options.fetchedStationCount <= 0) return false;
+  if (options.existingActiveStationCount <= 0) return true;
+  return (
+    options.fetchedStationCount >=
+    options.existingActiveStationCount * COMPLETE_REFRESH_MIN_RATIO
+  );
+}
+
+export function fuelsMissingFromRefresh(
+  reportedFuels: Iterable<string>,
+  existingFuels: Iterable<string>,
+): string[] {
+  const reported = new Set(reportedFuels);
+  return [...existingFuels].filter((fuel) => !reported.has(fuel));
+}
+
+export async function countActiveStationsForSource(
+  source: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(stations)
+    .where(and(eq(stations.source, source), eq(stations.isActive, true)));
+  return Number(row?.count ?? 0);
+}
 
 export async function upsertStations(rows: FeedStation[]) {
   for (const batch of chunkArray(rows, BATCH_SIZE)) {
@@ -198,4 +229,70 @@ export async function deactivateMissingStations(
   }
 
   return { skipped: false, deactivated: missing.length, fetched: activeCodes.length };
+}
+
+export async function pruneUnreportedFuels(snapshot: FeedSnapshot) {
+  const reported = new Map<string, Set<string>>();
+  for (const price of snapshot.prices) {
+    const fuels = reported.get(price.stationCode) ?? new Set<string>();
+    fuels.add(price.fuelType);
+    reported.set(price.stationCode, fuels);
+  }
+
+  const stationCodes = snapshot.stations
+    .map((station) => station.code)
+    .filter((code) => (reported.get(code)?.size ?? 0) > 0);
+
+  let pruned = 0;
+  for (const code of stationCodes) {
+    const fuels = [...(reported.get(code) ?? [])];
+    if (fuels.length === 0) continue;
+    const existing = await db
+      .select({ fuelType: currentPrices.fuelType })
+      .from(currentPrices)
+      .where(eq(currentPrices.stationCode, code));
+    const missing = fuelsMissingFromRefresh(
+      fuels,
+      existing.map((row) => row.fuelType),
+    );
+    if (missing.length === 0) continue;
+    const result = await db
+      .delete(currentPrices)
+      .where(
+        and(
+          eq(currentPrices.stationCode, code),
+          inArray(currentPrices.fuelType, missing),
+        ),
+      );
+    pruned += Number(result.rowsAffected ?? missing.length);
+  }
+
+  return { pruned };
+}
+
+export async function maybePruneRemovedFuels(
+  snapshot: FeedSnapshot,
+  existingActiveStationCount: number,
+) {
+  if (
+    !isCompleteProviderRefresh({
+      fetchedStationCount: snapshot.stations.length,
+      existingActiveStationCount,
+    })
+  ) {
+    return {
+      skipped: true,
+      pruned: 0,
+      fetched: snapshot.stations.length,
+      existing: existingActiveStationCount,
+    };
+  }
+
+  const result = await pruneUnreportedFuels(snapshot);
+  return {
+    skipped: false,
+    ...result,
+    fetched: snapshot.stations.length,
+    existing: existingActiveStationCount,
+  };
 }

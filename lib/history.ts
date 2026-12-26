@@ -24,6 +24,7 @@ import {
   isFreshTimestamp,
   isPositiveFuelPrice,
 } from "./price-freshness";
+import { withTransientRetry } from "./retry";
 
 export type DailyHistoryPoint = {
   date: string;
@@ -77,6 +78,13 @@ function regionsForState(state: AuState): PriceRegion[] {
 }
 
 export async function rebuildPriceHistory(options?: {
+  states?: AuState[];
+  days?: number;
+}): Promise<{ rows: number }> {
+  return withTransientRetry(() => rebuildPriceHistoryOnce(options));
+}
+
+async function rebuildPriceHistoryOnce(options?: {
   states?: AuState[];
   days?: number;
 }): Promise<{ rows: number }> {
@@ -209,19 +217,20 @@ export async function rebuildPriceHistory(options?: {
     });
   }
 
-  for (const region of states.flatMap(regionsForState)) {
-    await db
-      .delete(priceHistoryDaily)
-      .where(
-        and(
-          eq(priceHistoryDaily.regionKey, region.key),
-          gte(priceHistoryDaily.day, startDay),
-        ),
-      );
-  }
-
+  const regions = states.flatMap(regionsForState);
   const chunkSize = 200;
   await db.transaction(async (tx) => {
+    for (const region of regions) {
+      await tx
+        .delete(priceHistoryDaily)
+        .where(
+          and(
+            eq(priceHistoryDaily.regionKey, region.key),
+            gte(priceHistoryDaily.day, startDay),
+          ),
+        );
+    }
+
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunk = rows.slice(i, i + chunkSize);
       if (chunk.length === 0) continue;

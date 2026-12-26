@@ -16,6 +16,10 @@ export const Route = createFileRoute("/api/snapshot")({
           snapshot,
           snapshot.etag,
           request.headers.get("if-none-match"),
+          {
+            empty: snapshot.stations.length === 0,
+            version: snapshot.updatedAt,
+          },
         );
       },
     },

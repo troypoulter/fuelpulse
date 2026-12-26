@@ -14,6 +14,7 @@ import {
   MAX_CANDIDATE_STATIONS,
   PRICE_QUERY_CHUNK_SIZE,
 } from "../chunk";
+import { filterLiveFuelPrices } from "../price-freshness";
 
 const KM_PER_DEGREE_LAT = 111.32;
 
@@ -126,7 +127,7 @@ export async function getLatestPricesForStations(
     results.push(...rows);
   }
 
-  return results;
+  return filterLiveFuelPrices(results);
 }
 
 export async function getStationWithLatestPrices(id: number): Promise<

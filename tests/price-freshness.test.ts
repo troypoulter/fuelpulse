@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_PRICE_AGE_DAYS,
+  filterLiveFuelPrices,
   isLiveFuelPrice,
   sanitizeSnapshotStation,
   sanitizeSnapshotStations,
@@ -97,6 +98,42 @@ describe("live snapshot freshness filters", () => {
         id: 3,
         prices: { E10: 179.9 },
       }),
+    ]);
+  });
+
+  it("filters station query rows with the same live-price helper", () => {
+    expect(
+      filterLiveFuelPrices(
+        [
+          {
+            fuelType: "E10",
+            price: 179.9,
+            lastUpdatedUTC: "2026-12-20T00:00:00.000Z",
+          },
+          {
+            fuelType: "EV",
+            price: 0,
+            lastUpdatedUTC: "2026-12-25T00:00:00.000Z",
+          },
+          {
+            fuelType: "U91",
+            price: 0,
+            lastUpdatedUTC: "2026-12-25T00:00:00.000Z",
+          },
+          {
+            fuelType: "P95",
+            price: 199.9,
+            lastUpdatedUTC: "2026-07-01T00:00:00.000Z",
+          },
+        ],
+        NOW,
+      ),
+    ).toEqual([
+      {
+        fuelType: "E10",
+        price: 179.9,
+        lastUpdatedUTC: "2026-12-20T00:00:00.000Z",
+      },
     ]);
   });
 });

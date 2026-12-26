@@ -11,6 +11,13 @@ describe("map camera padding and pin stacking", () => {
     const padding = mapCameraPadding({ width: 390, height: 844 });
     expect(padding.bottom).toBeGreaterThanOrEqual(236);
     expect(padding.top).toBe(132);
+    expect(padding.top + padding.bottom).toBeLessThanOrEqual(844 - 96);
+  });
+
+  it("clamps padding to a short station mini-map so fitBounds still has room", () => {
+    const padding = mapCameraPadding({ width: 390, height: 224 });
+    expect(padding.top + padding.bottom).toBeLessThanOrEqual(224 - 96);
+    expect(padding.left + padding.right).toBeLessThanOrEqual(390 - 96);
   });
 
   it("keeps the desktop padding on wide viewports", () => {

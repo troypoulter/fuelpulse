@@ -17,6 +17,7 @@ import { mapPinFreshnessClass } from "@/lib/home-display";
 import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
 import {
   mapCameraPadding,
+  mapPaddingEquals,
   pinPriority,
   pinZIndex,
   shouldReloadMapStyle,
@@ -29,8 +30,21 @@ const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
 const MAX_MAP_FEATURES = 900;
-function currentMapPadding() {
-  return mapCameraPadding();
+function currentMapPadding(container?: HTMLElement | null) {
+  const width =
+    container?.clientWidth ||
+    (typeof window !== "undefined" ? window.innerWidth : 1024);
+  const height =
+    container?.clientHeight ||
+    (typeof window !== "undefined" ? window.innerHeight : 800);
+  return mapCameraPadding({ width, height });
+}
+
+function applyMapPadding(map: MapLibreMap) {
+  const next = currentMapPadding(map.getContainer());
+  if (!mapPaddingEquals(map.getPadding(), next)) {
+    map.setPadding(next);
+  }
 }
 
 export type MapStation = StationWithPricesAndDistance & {
@@ -435,7 +449,7 @@ function restoreMapAfterStyleLoad(
   try {
     installStationOverlays(map, dark, origin);
     map.resize();
-    map.setPadding(currentMapPadding());
+    applyMapPadding(map);
   } catch {
     // Style reloads can race the first paint of a cached style; the idle/load
     // handlers retry overlay install once the style is ready.
@@ -477,6 +491,7 @@ export function StationMap({
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;
 }) {
+  const hostRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Map<number, MarkerRecord>>(new Map());
@@ -689,7 +704,9 @@ export function StationMap({
   }, [refreshStationData]);
 
   useEffect(() => {
-    if (!containerRef.current || failed) return;
+    const container = containerRef.current;
+    const host = hostRef.current;
+    if (!container || failed) return;
 
     let cancelled = false;
     let map: MapLibreMap | undefined;
@@ -713,7 +730,6 @@ export function StationMap({
           currentMap.easeTo({
             center: geometry.coordinates as [number, number],
             zoom,
-            padding: currentMapPadding(),
           });
         });
       });
@@ -727,7 +743,7 @@ export function StationMap({
     try {
       const camera = cameraRef.current;
       map = new MapLibreMap({
-        container: containerRef.current,
+        container,
         style: mapStyleUrl(darkRef.current),
         center: camera?.center ?? [originRef.current.lng, originRef.current.lat],
         zoom: camera?.zoom ?? initialZoom,
@@ -739,11 +755,13 @@ export function StationMap({
       if (window.matchMedia("(min-width: 768px)").matches) {
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
       }
-      map.setPadding(currentMapPadding());
       map.resize();
+      applyMapPadding(map);
       mapRef.current = map;
-      (containerRef.current as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap =
-        map;
+      (container as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap = map;
+      if (host) {
+        (host as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap = map;
+      }
 
       map.on("load", () => {
         if (cancelled || !map) return;
@@ -784,6 +802,9 @@ export function StationMap({
       markers.clear();
       map?.remove();
       mapRef.current = null;
+      if (host) {
+        delete (host as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap;
+      }
       setReady(false);
     };
   }, [failed, initialZoom, refreshStationData]);
@@ -830,17 +851,22 @@ export function StationMap({
     if (fitBounds) {
       if (appliedFitKeyRef.current === fitKey) return;
       appliedFitKeyRef.current = fitKey;
-      map.fitBounds(
-        [
-          [fitBounds.minLng, fitBounds.minLat],
-          [fitBounds.maxLng, fitBounds.maxLat],
-        ],
-        {
+      applyMapPadding(map);
+      const bounds: [[number, number], [number, number]] = [
+        [fitBounds.minLng, fitBounds.minLat],
+        [fitBounds.maxLng, fitBounds.maxLat],
+      ];
+      if (map.cameraForBounds(bounds, { maxZoom: 14 })) {
+        map.fitBounds(bounds, {
           duration: 400,
           maxZoom: 14,
-          padding: currentMapPadding(),
-        },
-      );
+        });
+      } else {
+        map.easeTo({
+          center: [origin.lng, origin.lat],
+          duration: 400,
+        });
+      }
       return;
     }
     const previousOrigin = appliedOriginRef.current;
@@ -854,10 +880,10 @@ export function StationMap({
     }
     appliedOriginRef.current = { lat: origin.lat, lng: origin.lng };
     appliedFitKeyRef.current = fitKey;
+    applyMapPadding(map);
     map.easeTo({
       center: [origin.lng, origin.lat],
       duration: 400,
-      padding: currentMapPadding(),
     });
   }, [fitBounds, fitKey, origin.lat, origin.lng, ready]);
 
@@ -879,7 +905,7 @@ export function StationMap({
     if (!map || !ready || !container) return;
     const resize = () => {
       map.resize();
-      map.setPadding(currentMapPadding());
+      applyMapPadding(map);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(container);
@@ -895,10 +921,10 @@ export function StationMap({
     if (!map || !ready || selectedId == null) return;
     const station = stationsRef.current.find((row) => row.id === selectedId);
     if (!station) return;
+    applyMapPadding(map);
     map.easeTo({
       center: [station.longitude, station.latitude],
       duration: 400,
-      padding: currentMapPadding(),
     });
   }, [selectedId, ready]);
 
@@ -940,13 +966,14 @@ export function StationMap({
 
   return (
     <div
-      ref={containerRef}
+      ref={hostRef}
       className={cn(
-        "h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
-        resolvedDark && "bg-slate-950",
+        "relative h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
         className,
       )}
       data-testid="station-map"
-    />
+    >
+      <div ref={containerRef} className="h-full w-full" />
+    </div>
   );
 }

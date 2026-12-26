@@ -102,12 +102,15 @@ export function PriceCycleChart({
   stationPrice,
   compact = false,
   tall = false,
+  fill = false,
 }: {
   series: DailyHistoryPoint[];
   days: number;
   stationPrice?: number | null;
   compact?: boolean;
   tall?: boolean;
+  /** Grow to fill the parent flex region (mobile trends / fitted layouts). */
+  fill?: boolean;
 }) {
   const reactId = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -118,7 +121,7 @@ export function PriceCycleChart({
   const animatePillRef = useRef<() => void>(() => undefined);
   const [size, setSize] = useState({
     width: 360,
-    height: compact ? 196 : tall ? 320 : 268,
+    height: fill ? 200 : compact ? 196 : tall ? 320 : 268,
   });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
@@ -151,14 +154,17 @@ export function PriceCycleChart({
       const rect = node.getBoundingClientRect();
       setSize({
         width: Math.max(280, Math.round(rect.width)),
-        height: Math.max(compact ? 180 : tall ? 280 : 240, Math.round(rect.height)),
+        height: Math.max(
+          fill ? 100 : compact ? 180 : tall ? 280 : 240,
+          Math.round(rect.height),
+        ),
       });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [compact, tall]);
+  }, [compact, fill, tall]);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -362,7 +368,13 @@ export function PriceCycleChart({
       data-testid="price-cycle-chart"
       className={cn(
         "price-cycle-chart relative w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border/80",
-        compact ? "h-[196px]" : tall ? "h-[min(42dvh,22rem)]" : "h-[268px]",
+        fill
+          ? "h-full min-h-[7.5rem]"
+          : compact
+            ? "h-[196px]"
+            : tall
+              ? "h-[min(42dvh,22rem)]"
+              : "h-[268px]",
       )}
       onPointerDown={(event) => {
         pointerStartRef.current = {

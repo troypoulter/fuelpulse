@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Bookmark,
@@ -1129,9 +1137,9 @@ export function FuelMapApp({
           {tab === "list" ? (
             <div
               data-testid="station-list-panel"
-              className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-2"
+              className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-1.5"
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-1 flex items-center justify-between gap-2">
                 <h2 className="text-sm font-medium">Stations in view</h2>
                 <div className="flex gap-1.5">
                   {(
@@ -1160,7 +1168,7 @@ export function FuelMapApp({
                   ))}
                 </div>
               </div>
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-3 touch-pan-y">
+              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pb-2 touch-pan-y">
                 {stations.length === 0 && snapshots.length === 0 && !snapshotError ? (
                   <p className="px-1 py-3 text-sm text-muted-foreground">Loading prices…</p>
                 ) : null}
@@ -1284,10 +1292,10 @@ export function FuelMapApp({
           {tab === "saved" ? (
             <div
               data-testid="saved-panel"
-              className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-2"
+              className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-1.5"
             >
-              <h2 className="mb-2 text-sm font-medium">Saved stations</h2>
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-3 touch-pan-y">
+              <h2 className="mb-1 text-sm font-medium">Saved stations</h2>
+              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pb-2 touch-pan-y">
                 {prefs.favourites.length === 0 ? (
                   <div
                     data-testid="saved-empty-state"
@@ -1567,10 +1575,17 @@ export function FuelMapApp({
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
               "fuel-sheet-panel absolute inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card pb-[env(safe-area-inset-bottom)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl md:pb-0",
+              renderedSheet === "station" &&
+                "max-md:max-h-[min(88dvh,calc(100dvh-var(--fuel-bottom-chrome,3.75rem)-0.25rem))]",
               sheetEntered && "is-open",
             )}
           >
-            <div className="sticky top-0 z-20 bg-card px-3 pb-1 pt-2">
+            <div
+              className={cn(
+                "sticky top-0 z-20 bg-card px-3 pb-1 pt-2",
+                renderedSheet === "station" && "max-md:hidden",
+              )}
+            >
               <div className="flex justify-center md:hidden">
                 <span
                   className="h-1 w-10 rounded-full bg-border"
@@ -1620,6 +1635,7 @@ export function FuelMapApp({
                   });
                 }}
                 onClose={closeSheet}
+                closeRef={sheetCloseRef}
               />
             ) : null}
           </section>
@@ -1645,6 +1661,7 @@ function StationSheet({
   regionKey,
   onToggleFavourite,
   onClose,
+  closeRef,
 }: {
   station: StationWithPricesAndDistance;
   fuelType: string;
@@ -1661,6 +1678,7 @@ function StationSheet({
   regionKey: string;
   onToggleFavourite: () => void;
   onClose: () => void;
+  closeRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
   if (pump === undefined) return null;
@@ -1688,22 +1706,27 @@ function StationSheet({
   return (
     <div
       data-testid="station-sheet"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 touch-pan-y"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 touch-pan-y max-md:overflow-hidden max-md:px-3 max-md:pb-2 max-md:pt-1.5"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <BrandLogo brand={station.brand} name={station.name} size={36} />
-          <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              {displayBrand}
-            </p>
-            <h2 className="truncate text-lg font-medium tracking-tight">{displayName}</h2>
-            <p className="truncate text-sm text-muted-foreground">
-              {formatStationAddress(station.address)}
-            </p>
-            <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
-              {formatDistance(station.distance)}
-            </p>
+      <p className="mb-1 flex justify-center md:hidden">
+        <span className="h-1 w-10 rounded-full bg-border" aria-hidden="true" />
+      </p>
+      <div className="flex items-start gap-2 max-md:py-0.5">
+        <BrandLogo brand={station.brand} name={station.name} size={32} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            {displayBrand}
+          </p>
+          <h2 className="truncate text-base font-medium tracking-tight max-md:text-[15px]">
+            {displayName}
+          </h2>
+          <p className="truncate text-xs text-muted-foreground">
+            {formatStationAddress(station.address)}
+          </p>
+          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+            {formatDistance(station.distance)}
+          </p>
+          <div className="max-md:hidden">
             <StationHours
               openingHours={station.openingHours}
               is24Hours={station.is24Hours}
@@ -1711,77 +1734,109 @@ function StationSheet({
             />
           </div>
         </div>
-        <button
-          type="button"
-          className="relative z-10 inline-flex h-11 w-11 items-center justify-center"
-          onClick={onToggleFavourite}
-          aria-label="Toggle favourite"
-        >
-          <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            ref={closeRef}
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground md:hidden"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full"
+            onClick={onToggleFavourite}
+            aria-label="Toggle favourite"
+          >
+            <Star className={cn("h-4 w-4", favourite && "fill-foreground text-foreground")} />
+          </button>
+        </div>
       </div>
       {upgrade ? (
-        <p data-testid="octane-upgrade" className="mt-2 text-xs text-muted-foreground">
+        <p data-testid="octane-upgrade" className="mt-2 text-xs text-muted-foreground max-md:hidden">
           {upgrade} is the same price or cheaper
         </p>
       ) : null}
-      <div className="mt-4 flex items-end justify-between gap-3">
-        <div>
-          <div className="font-mono text-3xl font-semibold tabular-nums">
-            {formatPrice(price)}
-          </div>
-          {price !== pump ? (
-            <div data-testid="true-price-breakdown" className="text-xs text-muted-foreground">
-              Pump {formatPrice(pump)}
-              {breakdown ? ` − ${breakdown}` : ""}
-            </div>
-          ) : null}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:mt-1">
+        <div className="font-mono text-2xl font-semibold tabular-nums md:text-3xl">
+          {formatPrice(price)}
         </div>
-        <PriceVerdictBadge verdict={verdict} />
-      </div>
-      {verdict ? (
-        <p data-testid="price-verdict-detail" className="mt-2 text-sm text-muted-foreground">
-          {stationVerdictCopy(verdict)}
-        </p>
-      ) : null}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <FuelFreshnessBadge freshness={freshness} />
+        {price !== pump ? (
+          <div
+            data-testid="true-price-breakdown"
+            className="text-xs text-muted-foreground max-md:hidden"
+          >
+            Pump {formatPrice(pump)}
+            {breakdown ? ` − ${breakdown}` : ""}
+          </div>
+        ) : null}
+        <PriceVerdictBadge verdict={verdict} compact />
+        {verdict ? (
+          <p
+            data-testid="price-verdict-detail"
+            className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-md:basis-full"
+          >
+            {stationVerdictCopy(verdict)}
+          </p>
+        ) : null}
+        <FuelFreshnessBadge
+          freshness={freshness}
+          className="px-1.5 py-0 text-[10px] max-md:shrink-0"
+        />
       </div>
       {freshness.isStale && freshness.warning ? (
         <p
           data-testid="stale-price-hint"
-          className="mt-1 text-xs text-amber-800 dark:text-amber-300"
+          className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300 max-md:line-clamp-1"
         >
           {freshness.warning}
         </p>
       ) : null}
-      <div data-testid="station-fuel-prices" className="mt-3 divide-y divide-border">
+      <div
+        data-testid="station-fuel-prices"
+        className="mt-2 grid grid-cols-2 gap-1.5 max-md:mt-1.5 md:mt-3 md:grid-cols-1 md:gap-0 md:divide-y md:divide-border"
+      >
         {listedFuels.map((entry) => {
           const fuelFreshness = stationFuelFreshness(station, entry.fuelType);
           return (
             <div
               key={entry.fuelType}
-              className="flex items-center justify-between gap-3 py-2"
+              className={cn(
+                "flex items-center justify-between gap-2 px-2 py-1.5 max-md:min-h-[2.25rem] max-md:rounded-lg max-md:border max-md:border-border",
+                entry.fuelType === fuelType && "max-md:border-foreground/40",
+                "md:rounded-none md:border-0 md:px-0 md:py-2",
+              )}
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span
                   className={cn(
-                    "font-medium",
+                    "font-mono text-xs font-medium tabular-nums md:text-sm",
                     entry.fuelType === fuelType && "text-foreground",
                   )}
                 >
                   {entry.fuelType}
                 </span>
-                <div className="mt-1">
+                <div className="mt-1 hidden md:block">
                   <FuelFreshnessBadge freshness={fuelFreshness} />
+                  {fuelFreshness.isStale && fuelFreshness.warning ? (
+                    <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
+                      {fuelFreshness.warning}
+                    </p>
+                  ) : null}
                 </div>
-                {fuelFreshness.isStale && fuelFreshness.warning ? (
-                  <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
-                    {fuelFreshness.warning}
-                  </p>
-                ) : null}
               </div>
-              <span className="font-mono text-base font-semibold tabular-nums">
+              <div className="flex flex-col items-end md:hidden">
+                <span className="font-mono text-[13px] font-semibold tabular-nums">
+                  {formatPrice(entry.price)}
+                </span>
+                <FuelFreshnessBadge
+                  freshness={fuelFreshness}
+                  className="mt-0.5 max-w-full px-1 py-0 text-[9px] leading-tight"
+                />
+              </div>
+              <span className="hidden font-mono text-base font-semibold tabular-nums md:inline">
                 {formatPrice(entry.price)}
               </span>
             </div>
@@ -1794,47 +1849,67 @@ function StationSheet({
         fuelType={fuelType}
         regionKey={regionKey}
         stationPrice={price}
+        chartFill
       />
-      <p className="mt-2 text-xs text-muted-foreground">
-        {formatTankCost(price, tankSize)} for {tankSize}L
-      </p>
-      {savingsLabel ? (
-        <p data-testid="tank-savings" className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          {savingsLabel}
+      <div className="mt-2 max-md:hidden">
+        <p className="text-xs text-muted-foreground">
+          {formatTankCost(price, tankSize)} for {tankSize}L
         </p>
-      ) : null}
-      {tomorrowPrice !== undefined ? (
-        <TomorrowPricePill
-          today={pump}
-          tomorrow={tomorrowPrice}
-          includeEffectiveCopy
-        />
-      ) : null}
-      <div className="mt-4 grid grid-cols-2 gap-2">
+        {savingsLabel ? (
+          <p
+            data-testid="tank-savings"
+            className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+          >
+            {savingsLabel}
+          </p>
+        ) : null}
+        {tomorrowPrice !== undefined ? (
+          <TomorrowPricePill today={pump} tomorrow={tomorrowPrice} includeEffectiveCopy />
+        ) : null}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <a
+            href={directionsUrl(station.latitude, station.longitude, displayName)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"
+          >
+            <MapPinned className="mr-1 h-4 w-4" />
+            Directions
+          </a>
+          <Link
+            to="/stations/$slug"
+            params={{ slug: String(station.id) }}
+            className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background"
+          >
+            Station details
+          </Link>
+        </div>
+        <button
+          type="button"
+          className="mt-3 inline-flex h-11 w-full items-center justify-center text-xs text-muted-foreground"
+          onClick={onClose}
+        >
+          Close
+        </button>
+      </div>
+      <div className="mt-2 hidden shrink-0 grid-cols-2 gap-2 max-md:grid">
         <a
           href={directionsUrl(station.latitude, station.longitude, displayName)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"
+          className="inline-flex h-9 items-center justify-center rounded-lg border border-border text-xs font-medium"
         >
-          <MapPinned className="mr-1 h-4 w-4" />
+          <MapPinned className="mr-1 h-3.5 w-3.5" />
           Directions
         </a>
         <Link
           to="/stations/$slug"
           params={{ slug: String(station.id) }}
-          className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background"
+          className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground text-xs font-medium text-background"
         >
-          Station details
+          Details
         </Link>
       </div>
-      <button
-        type="button"
-        className="mt-3 inline-flex h-11 w-full items-center justify-center text-xs text-muted-foreground"
-        onClick={onClose}
-      >
-        Close
-      </button>
     </div>
   );
 }

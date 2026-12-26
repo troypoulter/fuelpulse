@@ -52,6 +52,7 @@
     "tailwindcss-animate": "^1.0.7",
     "unstorage": "^2.0.0-beta.0",
     "uuid": "^14.0.3",
+    "workflow": "^5.13.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

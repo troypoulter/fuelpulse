@@ -86,6 +86,13 @@ describe("fuel prune guards and current_prices cleanup", () => {
     ).toBe(true);
   });
 
+  it("builds per-station fuel reports for batched prune", () => {
+    const reports = persist.buildStationFuelReports(partialSnapshot);
+    expect(reports).toEqual([
+      { stationCode: "NSW-PRUNE-TEST", fuels: ["E10"] },
+    ]);
+  });
+
   it("identifies discontinued fuels that a complete refresh no longer reports", () => {
     expect(
       persist.fuelsMissingFromRefresh(["E10", "P95"], ["E10", "U91", "P95"]),
@@ -170,6 +177,18 @@ describe("fuel prune guards and current_prices cleanup", () => {
       "E10",
       "U91",
     ]);
+  });
+
+  it("prunes discontinued fuels through the batched report API", async () => {
+    await seedStationAndFuels();
+    const reports = persist.buildStationFuelReports(partialSnapshot);
+    const result = await persist.pruneUnreportedFuelsForReports(reports);
+    expect(result.pruned).toBeGreaterThan(0);
+    const remaining = await client.execute({
+      sql: "SELECT fuelType FROM current_prices WHERE stationCode = ? ORDER BY fuelType",
+      args: [STATION_CODE],
+    });
+    expect(remaining.rows.map((row) => String(row.fuelType))).toEqual(["E10"]);
   });
 
   it("prunes discontinued fuels after a complete successful refresh", async () => {

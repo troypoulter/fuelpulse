@@ -37,6 +37,8 @@ yarn-error.log*
 *.tsbuildinfo
 
 fuelpulse_local.db
+fuelpulse_e2e.db
+fuelpulse_e2e.db-*
 /playwright-report/
 /test-results/
 /blob-report/

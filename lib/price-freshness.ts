@@ -39,6 +39,23 @@ export function isLiveFuelPrice(options: {
   );
 }
 
+export function filterLiveFuelPrices<
+  T extends {
+    fuelType: string;
+    price: number;
+    lastUpdatedUTC?: string | null;
+  },
+>(rows: T[], now = new Date()): T[] {
+  return rows.filter((row) =>
+    isLiveFuelPrice({
+      fuelType: row.fuelType,
+      price: row.price,
+      lastUpdatedUTC: row.lastUpdatedUTC,
+      now,
+    }),
+  );
+}
+
 export function sanitizeSnapshotStation(
   station: SnapshotStation,
   now = new Date(),

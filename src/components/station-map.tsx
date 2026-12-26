@@ -338,14 +338,33 @@ export function StationMap({
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
   const originRef = useRef(origin);
-  const darkRef = useRef(dark);
+  const [documentDark, setDocumentDark] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("dark"),
+  );
+  const resolvedDark = dark || documentDark;
+  const darkRef = useRef(resolvedDark);
   const cameraRef = useRef<MapCamera | null>(null);
   const appliedFitKeyRef = useRef<number | null>(null);
   const appliedOriginRef = useRef<{ lat: number; lng: number } | null>(null);
-  const styleUrlRef = useRef(mapStyleUrl(dark));
+  const styleUrlRef = useRef(mapStyleUrl(resolvedDark));
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
+
+  useEffect(() => {
+    const sync = () => {
+      setDocumentDark(document.documentElement.classList.contains("dark"));
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     stationsRef.current = stations;
@@ -355,8 +374,8 @@ export function StationMap({
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
     originRef.current = origin;
-    darkRef.current = dark;
-  }, [dark, hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
+    darkRef.current = resolvedDark;
+  }, [resolvedDark, hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
 
   const emitViewport = (map: MapLibreMap) => {
     const bounds = map.getBounds();
@@ -565,7 +584,7 @@ export function StationMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const nextStyle = mapStyleUrl(dark);
+    const nextStyle = mapStyleUrl(resolvedDark);
     if (styleUrlRef.current === nextStyle) return;
 
     const camera = readCamera(map);
@@ -576,7 +595,7 @@ export function StationMap({
     const onStyleLoad = () => {
       const current = mapRef.current;
       if (!current) return;
-      installStationOverlays(current, dark, originRef.current);
+      installStationOverlays(current, resolvedDark, originRef.current);
       restoreCamera(current, cameraRef.current);
       current.setPadding(MAP_PADDING);
       refreshStationData(current);
@@ -588,7 +607,7 @@ export function StationMap({
     return () => {
       map.off("style.load", onStyleLoad);
     };
-  }, [dark, ready, refreshStationData]);
+  }, [resolvedDark, ready, refreshStationData]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -654,7 +673,7 @@ export function StationMap({
     return (
       <div
         className={cn(
-          "flex h-full min-h-[240px] items-center justify-center rounded-2xl border bg-slate-50 px-4 text-center text-sm text-muted-foreground",
+          "flex h-full min-h-[240px] items-center justify-center rounded-2xl border bg-background px-4 text-center text-sm text-muted-foreground",
           className,
         )}
       >
@@ -667,7 +686,11 @@ export function StationMap({
   return (
     <div
       ref={containerRef}
-      className={cn("h-full min-h-[240px] overflow-hidden", className)}
+      className={cn(
+        "h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
+        resolvedDark && "bg-slate-950",
+        className,
+      )}
       data-testid="station-map"
     />
   );

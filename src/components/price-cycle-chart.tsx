@@ -117,6 +117,10 @@ export function PriceCycleChart({
   const [size, setSize] = useState({ width: 360, height: compact ? 196 : 268 });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
+  const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(
+    null,
+  );
+  const scrubbingRef = useRef(false);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -288,16 +292,23 @@ export function PriceCycleChart({
     return Math.round(t * (series.length - 1));
   };
 
-  const onPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const selectIndex = (clientX: number, nextScrubbing: boolean) => {
     if (series.length === 0) return;
-    const index = indexFromClientX(event.clientX);
+    const index = indexFromClientX(clientX);
     setActiveIndex(index);
-    setScrubbing(true);
+    setScrubbing(nextScrubbing);
+    scrubbingRef.current = nextScrubbing;
     const point = series[index];
-    if (point) movePill(layout.xAt(index), layout.yAt(point.median));
+    if (point) movePill(layout.xAt(index), layout.yAt(point.median), !nextScrubbing);
+  };
+
+  const onPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    selectIndex(event.clientX, true);
   };
 
   const endScrub = () => {
+    pointerStartRef.current = null;
+    scrubbingRef.current = false;
     setScrubbing(false);
   };
 
@@ -312,22 +323,58 @@ export function PriceCycleChart({
       ref={wrapRef}
       data-testid="price-cycle-chart"
       className={cn(
-        "price-cycle-chart relative w-full touch-none select-none overflow-hidden rounded-2xl border border-border/80",
+        "price-cycle-chart relative w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border/80",
         compact ? "h-[196px]" : "h-[268px]",
       )}
       onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        onPointer(event);
+        pointerStartRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId,
+        };
       }}
       onPointerMove={(event) => {
-        if (event.pointerType === "mouse" || event.buttons > 0 || scrubbing) {
-          onPointer(event);
+        if (event.pointerType === "mouse" && event.buttons === 0) {
+          if (series.length === 0) return;
+          const index = indexFromClientX(event.clientX);
+          setActiveIndex(index);
+          const point = series[index];
+          if (point) movePill(layout.xAt(index), layout.yAt(point.median));
+          return;
         }
+
+        const start = pointerStartRef.current;
+        if (!start || start.pointerId !== event.pointerId) {
+          if (scrubbingRef.current) onPointer(event);
+          return;
+        }
+
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (!scrubbingRef.current) {
+          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            onPointer(event);
+          }
+          return;
+        }
+
+        onPointer(event);
       }}
-      onPointerUp={endScrub}
+      onPointerUp={(event) => {
+        const start = pointerStartRef.current;
+        if (start && !scrubbingRef.current) {
+          const dx = event.clientX - start.x;
+          const dy = event.clientY - start.y;
+          if (Math.abs(dx) <= 8 && Math.abs(dy) <= 8) {
+            selectIndex(event.clientX, false);
+          }
+        }
+        endScrub();
+      }}
       onPointerCancel={endScrub}
-      onPointerLeave={() => {
-        if (!scrubbing) setActiveIndex(null);
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !scrubbing) setActiveIndex(null);
       }}
     >
       <svg

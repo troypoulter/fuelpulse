@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import fuelpulse from "./eslint-rules/fuelpulse-invariants.mjs";
 
 export default tseslint.config(
   {
@@ -21,7 +22,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["scripts/**/*.mjs", "instrument.server.mjs"],
+    files: [
+      "scripts/**/*.mjs",
+      "instrument.server.mjs",
+      "eslint-rules/**/*.mjs",
+    ],
     languageOptions: {
       globals: globals.node,
     },
@@ -38,6 +43,25 @@ export default tseslint.config(
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+  {
+    files: ["src/**/*.{js,jsx,ts,tsx}"],
+    plugins: {
+      fuelpulse,
+    },
+    rules: {
+      "fuelpulse/no-fixed-viewport-height": "error",
+      "fuelpulse/no-maplibre-style-loaded-gate": "error",
+    },
+  },
+  {
+    files: ["tests/e2e/**/*.{js,ts}"],
+    plugins: {
+      fuelpulse,
+    },
+    rules: {
+      "fuelpulse/no-wait-for-timeout": "error",
     },
   },
 );

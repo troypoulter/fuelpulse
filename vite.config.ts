@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VERCEL_GIT_COMMIT_SHA": JSON.stringify(
         process.env.VERCEL_GIT_COMMIT_SHA ?? "",
       ),
+      "import.meta.env.VITE_VERCEL_ENV": JSON.stringify(
+        process.env.VERCEL_ENV ?? process.env.VITE_VERCEL_ENV ?? "",
+      ),
     },
     server: {
       port: 3000,
@@ -48,7 +51,7 @@ export default defineConfig(({ mode }) => {
         ],
         vercel: {
           functions: {
-            maxDuration: 60,
+            maxDuration: 300,
           },
         },
       }),

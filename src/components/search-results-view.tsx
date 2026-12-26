@@ -10,7 +10,7 @@ import {
   LAST_SEARCH_STORAGE_KEY,
   nearbyLocationPhrase,
 } from "@/lib/search-defaults";
-import { formatStationName } from "@/lib/brands";
+import { formatStationAddress, formatStationName } from "@/lib/brands";
 import { stationFuelFreshness } from "@/lib/home-display";
 
 type ReadySearch = {
@@ -184,7 +184,7 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
                     {formatStationName(selectedStation.name)}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    {selectedStation.address}
+                    {formatStationAddress(selectedStation.address)}
                   </p>
                 </div>
                 <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">

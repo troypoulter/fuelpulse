@@ -16,6 +16,7 @@ import {
   type PriceRegion,
   type RegionKey,
 } from "./regions";
+import { filterRepresentativeHistory } from "./history-quality";
 import { medianOfSorted, percentileOfSorted } from "./search-local";
 import type { AuState } from "./states";
 import { AU_STATES } from "./states";
@@ -25,6 +26,12 @@ import {
   isPositiveFuelPrice,
 } from "./price-freshness";
 import { withTransientRetry } from "./retry";
+
+export {
+  filterRepresentativeHistory,
+  MIN_REPRESENTATIVE_HISTORY_DAYS,
+  representativeStationFloor,
+} from "./history-quality";
 
 export type DailyHistoryPoint = {
   date: string;
@@ -271,17 +278,19 @@ export async function readDailyHistory(options: {
           gte(priceHistoryDaily.day, startDay),
         ),
       );
-    const series = rows
-      .map((row) => ({
-        date: row.day,
-        min: row.min,
-        p10: row.p10,
-        median: row.median,
-        p90: row.p90,
-        max: row.p90,
-        stationCount: row.stationCount,
-      }))
-      .sort((a, b) => a.date.localeCompare(b.date));
+    const series = filterRepresentativeHistory(
+      rows
+        .map((row) => ({
+          date: row.day,
+          min: row.min,
+          p10: row.p10,
+          median: row.median,
+          p90: row.p90,
+          max: row.p90,
+          stationCount: row.stationCount,
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    );
     const latestCount = series[series.length - 1]?.stationCount ?? 0;
     if (series.length > 0 && (latestCount >= MIN_REGION_STATIONS || key !== options.region.key)) {
       return {

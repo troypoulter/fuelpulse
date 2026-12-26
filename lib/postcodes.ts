@@ -1,5 +1,3 @@
-import postcodeRows from "@/src/data/au-postcodes.json";
-
 export type PostcodeRow = [string, string, string, number, number];
 
 export type PostcodeMatch = {
@@ -11,12 +9,53 @@ export type PostcodeMatch = {
   label: string;
 };
 
-const rows = postcodeRows as PostcodeRow[];
+let rows: PostcodeRow[] = [];
+let localitiesPerPostcode = new Map<string, number>();
+let loadPromise: Promise<void> | null = null;
+let loaded = false;
 
-const localitiesPerPostcode = rows.reduce((counts, [postcode]) => {
-  counts.set(postcode, (counts.get(postcode) ?? 0) + 1);
-  return counts;
-}, new Map<string, number>());
+function indexRows(nextRows: PostcodeRow[]): void {
+  rows = nextRows;
+  localitiesPerPostcode = nextRows.reduce((counts, [postcode]) => {
+    counts.set(postcode, (counts.get(postcode) ?? 0) + 1);
+    return counts;
+  }, new Map<string, number>());
+  loaded = true;
+}
+
+export function postcodesReady(): boolean {
+  return loaded;
+}
+
+export async function loadPostcodes(): Promise<void> {
+  if (loaded) return;
+  if (!loadPromise) {
+    loadPromise = (async () => {
+      const mod = await import("@/src/data/au-postcodes.json");
+      indexRows((mod.default ?? mod) as PostcodeRow[]);
+    })();
+  }
+  await loadPromise;
+}
+
+export function prefetchPostcodes(): void {
+  void loadPostcodes();
+}
+
+function scheduleIdlePrefetch(): void {
+  if (typeof window === "undefined") return;
+  const start = () => {
+    prefetchPostcodes();
+  };
+  const idle = window.requestIdleCallback;
+  if (typeof idle === "function") {
+    idle(start, { timeout: 1500 });
+    return;
+  }
+  window.setTimeout(start, 1);
+}
+
+scheduleIdlePrefetch();
 
 export function formatLocationLabel(match: Pick<PostcodeMatch, "suburb" | "state" | "postcode">): string {
   return `${match.suburb} ${match.state} ${match.postcode}`;

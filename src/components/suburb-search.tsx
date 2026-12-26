@@ -1,8 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  loadPostcodes,
+  postcodesReady,
+  prefetchPostcodes,
   searchPostcodes,
   type PostcodeMatch,
 } from "@/lib/postcodes";
@@ -25,8 +28,27 @@ export function SuburbSearch({
   const [query, setQuery] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [ready, setReady] = useState(postcodesReady);
+  const [loading, setLoading] = useState(false);
 
-  const matches = useMemo(() => searchPostcodes(query, 8), [query]);
+  const ensureLoaded = useCallback(() => {
+    if (postcodesReady()) {
+      setReady(true);
+      setLoading(false);
+      return;
+    }
+    prefetchPostcodes();
+    setLoading(true);
+    void loadPostcodes().then(() => {
+      setReady(true);
+      setLoading(false);
+    });
+  }, []);
+
+  const matches = useMemo(
+    () => (ready ? searchPostcodes(query, 8) : []),
+    [query, ready],
+  );
 
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
@@ -37,14 +59,31 @@ export function SuburbSearch({
     setActiveIndex(0);
   }, [query]);
 
+  useEffect(() => {
+    if (ready) return;
+    const start = () => ensureLoaded();
+    const idle = window.requestIdleCallback;
+    if (typeof idle === "function") {
+      const handle = idle(start, { timeout: 1500 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = window.setTimeout(start, 1);
+    return () => window.clearTimeout(timer);
+  }, [ensureLoaded, ready]);
+
   const selectMatch = (match: PostcodeMatch) => {
     setQuery(match.label);
     setOpen(false);
     onSelect(match);
   };
 
+  const showLoading = open && loading && query.trim().length > 0 && matches.length === 0;
+
   return (
-    <div className={cn("relative w-full", className)}>
+    <div
+      className={cn("relative w-full", className)}
+      onPointerEnter={ensureLoaded}
+    >
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={inputRef}
@@ -54,9 +93,10 @@ export function SuburbSearch({
         autoCorrect="off"
         spellCheck={false}
         role="combobox"
-        aria-expanded={open && matches.length > 0}
+        aria-expanded={open && (matches.length > 0 || showLoading)}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-busy={loading && !ready}
         aria-activedescendant={
           open && matches[activeIndex]
             ? `${listId}-${activeIndex}`
@@ -65,10 +105,12 @@ export function SuburbSearch({
         placeholder={placeholder}
         className="h-11 rounded-full border-border bg-transparent pl-9 pr-3 text-base shadow-none"
         onChange={(event) => {
+          ensureLoaded();
           setQuery(event.target.value);
           setOpen(true);
         }}
         onFocus={() => {
+          ensureLoaded();
           if (query.trim()) setOpen(true);
         }}
         onBlur={() => {
@@ -100,6 +142,14 @@ export function SuburbSearch({
           }
         }}
       />
+      {showLoading ? (
+        <p
+          id={listId}
+          className="absolute z-50 mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground"
+        >
+          Loading suburbs…
+        </p>
+      ) : null}
       {open && matches.length > 0 ? (
         <ul
           id={listId}

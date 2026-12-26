@@ -11,7 +11,7 @@ import { directionsUrl } from "@/lib/directions";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
-import { brandLabel, formatStationName } from "@/lib/brands";
+import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brands";
 import { getFuelFreshness } from "@/lib/fuel-freshness";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { readPrefs } from "@/lib/prefs";
@@ -173,7 +173,7 @@ function StationPage() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-muted-foreground">{displayBrand}</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">{displayName}</h1>
-            <p className="mt-2 text-muted-foreground">{station.address}</p>
+            <p className="mt-2 text-muted-foreground">{formatStationAddress(station.address)}</p>
             <StationHours
               openingHours={station.openingHours}
               is24Hours={station.is24Hours}

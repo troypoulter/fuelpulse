@@ -204,6 +204,7 @@ export function FuelMapApp({
     bounds: Bounds;
   } | null>(null);
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
+  const searchBoundsLockRef = useRef(false);
   const sheetPanelRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -306,11 +307,17 @@ export function FuelMapApp({
       setGeoHint(null);
       setSearchPad(DEFAULT_SEARCH_PAD);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
-      const nextBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      const filterBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      const cameraBounds = boundsAroundPoint(
+        nextLat,
+        nextLng,
+        DEFAULT_SEARCH_PAD,
+      );
       pendingSearchRef.current = { lat: nextLat, lng: nextLng };
+      searchBoundsLockRef.current = true;
       setActiveState(state);
-      setBounds(nextBounds);
-      setFitBounds(nextBounds);
+      setBounds(filterBounds);
+      setFitBounds(cameraBounds);
       setFitKey((current) => current + 1);
       const next = writePrefs({
         lastLat: nextLat,
@@ -390,11 +397,15 @@ export function FuelMapApp({
         if (!pending) return;
         setViewLat(pending.lat);
         setViewLng(pending.lng);
-        setBounds((current) =>
-          boundsEqual(current, pending.bounds) ? current : pending.bounds,
-        );
+        if (!searchBoundsLockRef.current) {
+          setBounds((current) =>
+            boundsEqual(current, pending.bounds) ? current : pending.bounds,
+          );
+        }
       }, VIEWPORT_DEBOUNCE_MS);
-      setBounds((current) => current ?? next.bounds);
+      if (!searchBoundsLockRef.current) {
+        setBounds((current) => current ?? next.bounds);
+      }
     },
     [ensureViewportSnapshots],
   );
@@ -754,6 +765,7 @@ export function FuelMapApp({
   const zoomOutToFindStations = () => {
     const nextPad = Math.min(searchPad * 2.2, 0.45);
     setSearchPad(nextPad);
+    searchBoundsLockRef.current = false;
     const nextBounds = boundsAroundPoint(viewLat, viewLng, nextPad);
     setBounds(nextBounds);
     setFitBounds(nextBounds);
@@ -866,6 +878,9 @@ export function FuelMapApp({
           setSheet("station");
         }}
         onMoveEnd={handleMoveEnd}
+        onUserMoveStart={() => {
+          searchBoundsLockRef.current = false;
+        }}
         className="absolute inset-0 h-full rounded-none"
         initialZoom={13}
         dark={theme === "dark"}

@@ -465,6 +465,7 @@ export function StationMap({
   onSelect,
   onHover,
   onMoveEnd,
+  onUserMoveStart,
   className,
   initialZoom = 13,
   dark = false,
@@ -485,6 +486,7 @@ export function StationMap({
     zoom: number;
     bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
   }) => void;
+  onUserMoveStart?: () => void;
   className?: string;
   initialZoom?: number;
   dark?: boolean;
@@ -502,6 +504,7 @@ export function StationMap({
   const onSelectRef = useRef(onSelect);
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
+  const onUserMoveStartRef = useRef(onUserMoveStart);
   const originRef = useRef(origin);
   const [documentDark, setDocumentDark] = useState(
     () =>
@@ -542,9 +545,21 @@ export function StationMap({
     onSelectRef.current = onSelect;
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
+    onUserMoveStartRef.current = onUserMoveStart;
     originRef.current = origin;
     darkRef.current = resolvedDark;
-  }, [resolvedDark, cheapestId, hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
+  }, [
+    resolvedDark,
+    cheapestId,
+    hoveredId,
+    onHover,
+    onMoveEnd,
+    onUserMoveStart,
+    onSelect,
+    origin,
+    selectedId,
+    stations,
+  ]);
 
   const emitViewport = (map: MapLibreMap) => {
     const bounds = map.getBounds();
@@ -941,12 +956,17 @@ export function StationMap({
     const onZoomEnd = () => {
       scheduleStationRefresh();
     };
+    const onDragStart = () => {
+      onUserMoveStartRef.current?.();
+    };
 
     map.on("moveend", onMoveEndInternal);
     map.on("zoomend", onZoomEnd);
+    map.on("dragstart", onDragStart);
     return () => {
       map.off("moveend", onMoveEndInternal);
       map.off("zoomend", onZoomEnd);
+      map.off("dragstart", onDragStart);
     };
   }, [ready, styleEpoch, scheduleStationRefresh]);
 

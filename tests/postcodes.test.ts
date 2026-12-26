@@ -73,4 +73,16 @@ describe("Australian postcode data", () => {
     expect(parramatta.lng).toBeLessThanOrEqual(bounds.maxLng);
     expect(bounds.maxLat - bounds.minLat).toBeGreaterThan(0.04);
   });
+
+  it("keeps Hornsby postcode camera centroid within preview smoke tolerance", () => {
+    const hornsby = searchPostcodes("Hornsby")[0];
+    expect(hornsby).toBeTruthy();
+    if (!hornsby) return;
+    const bounds = boundsForPostcodeMatch(hornsby);
+    const centerLat = (bounds.minLat + bounds.maxLat) / 2;
+    const centerLng = (bounds.minLng + bounds.maxLng) / 2;
+    const previewHornsby = { lat: -33.704, lng: 151.099 };
+    expect(Math.abs(centerLat - previewHornsby.lat)).toBeLessThan(0.08);
+    expect(Math.abs(centerLng - previewHornsby.lng)).toBeLessThan(0.08);
+  });
 });

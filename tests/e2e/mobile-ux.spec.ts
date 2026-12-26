@@ -65,6 +65,15 @@ test.describe("Fuel Pulse mobile UX", () => {
     await page.goto("/");
     await waitForApp(page);
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
+    const cheapestFuelType = page.getByTestId("cheapest-fuel-type");
+    await expect(cheapestFuelType).toBeVisible();
+    await expect(cheapestFuelType).toHaveCSS("flex-shrink", "0");
+    await expect(cheapestFuelType).toContainText("E10");
+    const fuelTypeBox = await cheapestFuelType.boundingBox();
+    expect(fuelTypeBox).toBeTruthy();
+    if (fuelTypeBox) {
+      expect(fuelTypeBox.width).toBeGreaterThan(28);
+    }
     const cheapestVerdict = page.getByTestId("cheapest-verdict");
     await expect(cheapestVerdict).toBeVisible({ timeout: 15_000 });
     await expect(cheapestVerdict).toHaveCSS("white-space", "nowrap");

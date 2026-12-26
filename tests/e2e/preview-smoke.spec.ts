@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const PREVIEW_BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
 const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const HORNSBY = { lat: -33.704, lng: 151.099 };
+const HORNSBY_LOCALITY = /Hornsby|Asquith|Waitara|Normanhurst/i;
 
 function previewUrl(path: string) {
   const url = new URL(path, PREVIEW_BASE_URL);
@@ -168,6 +169,15 @@ test.describe("Preview deployment smoke", () => {
       .innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
+    await expect
+      .poll(
+        async () => {
+          const label = await page.getByTestId("cheapest-nearby").innerText();
+          return HORNSBY_LOCALITY.test(label);
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
     await page.getByRole("button", { name: "List" }).click();
     await expect(page.getByTestId("station-card").first()).toBeVisible({
       timeout: 20_000,
@@ -175,14 +185,26 @@ test.describe("Preview deployment smoke", () => {
     await expect
       .poll(
         async () => {
-          const addresses = await page
-            .getByTestId("station-card")
-            .evaluateAll((nodes) =>
-              nodes.map((node) => (node as HTMLElement).innerText),
-            );
-          return addresses.some((text) =>
-            /Hornsby|Asquith|Waitara|Normanhurst/i.test(text),
+          const cards = await page.getByTestId("station-card").evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const element = node as HTMLElement;
+              return {
+                name: element.dataset.stationName ?? "",
+                address:
+                  element.querySelector('[data-testid="station-address"]')?.textContent ??
+                  "",
+                text: element.innerText,
+              };
+            }),
           );
+          if (cards.length === 0) return false;
+          const allLocal = cards.every(
+            (card) =>
+              HORNSBY_LOCALITY.test(card.name) ||
+              HORNSBY_LOCALITY.test(card.address) ||
+              HORNSBY_LOCALITY.test(card.text),
+          );
+          return allLocal && cards.length > 0;
         },
         { timeout: 20_000 },
       )

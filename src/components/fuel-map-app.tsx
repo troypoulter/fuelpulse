@@ -842,9 +842,18 @@ export function FuelMapApp({
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <BrandLogo brand={cheapest.brand} name={cheapest.name} size={28} />
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                      Cheapest in view · {fuelType}
-                      {cheapestFreshness?.isStale ? " · stale" : ""}
+                    <p className="flex min-w-0 items-center text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-400">
+                      <span className="min-w-0 truncate">Cheapest in view</span>
+                      <span
+                        data-testid="cheapest-fuel-type"
+                        className="shrink-0 whitespace-nowrap font-mono normal-case tracking-normal"
+                      >
+                        {" · "}
+                        {fuelType}
+                      </span>
+                      {cheapestFreshness?.isStale ? (
+                        <span className="shrink-0 whitespace-nowrap"> · stale</span>
+                      ) : null}
                     </p>
                     <p className="truncate text-sm font-medium">{cheapestName}</p>
                     {cheapestSavings ? (

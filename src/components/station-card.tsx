@@ -116,7 +116,10 @@ export const StationCard = ({
               {displayName}
             </h3>
           </div>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+          <p
+            data-testid="station-address"
+            className="mt-0.5 truncate text-sm text-muted-foreground"
+          >
             {displayBrand} · {station.address}
           </p>
           {freshness.isStale && freshness.warning ? (

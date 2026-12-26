@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
         ],
         vercel: {
           functions: {
-            maxDuration: 60,
+            maxDuration: 300,
           },
         },
       }),

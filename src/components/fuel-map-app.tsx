@@ -1224,7 +1224,6 @@ function StationSheet({
       />
       <p className="mt-2 text-xs text-muted-foreground">
         {formatTankCost(price, tankSize)} for {tankSize}L
-        {savingsLabel ? ` · ${savingsLabel}` : ""}
       </p>
       {savingsLabel ? (
         <p data-testid="tank-savings" className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">

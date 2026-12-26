@@ -134,8 +134,8 @@ export const StationCard = ({
             compact
           />
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
             {formatDistance(station.distance)}
           </span>
           <button

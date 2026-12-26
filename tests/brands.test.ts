@@ -5,6 +5,7 @@ import {
   brandLabel,
   brandLogoFiles,
   brandLogoSrc,
+  formatStationAddress,
   formatStationName,
   resolveBrandId,
 } from "../lib/brands";
@@ -68,5 +69,29 @@ describe("formatStationName", () => {
 
   it("leaves mixed-case names unchanged", () => {
     expect(formatStationName("Bondi Beach 7-Eleven")).toBe("Bondi Beach 7-Eleven");
+  });
+
+  it("title-cases shouty words inside mixed-case station names", () => {
+    expect(formatStationName("United Terrey HILLS")).toBe("United Terrey Hills");
+    expect(formatStationName("7-Eleven RIVERSTONE")).toBe("7-Eleven Riverstone");
+    expect(formatStationName("BP Connect HORNSBY NSW")).toBe("BP Connect Hornsby NSW");
+    expect(formatStationName("Metro PETROL M1")).toBe("Metro Petrol M1");
+    expect(formatStationName("Ampol Foodary 24/7 CBD")).toBe("Ampol Foodary 24/7 CBD");
+  });
+});
+
+describe("formatStationAddress", () => {
+  it("title-cases ALL-CAPS street addresses and keeps state codes", () => {
+    expect(formatStationAddress("275 PACIFIC HWY Hornsby NSW 2077")).toBe(
+      "275 Pacific Hwy Hornsby NSW 2077",
+    );
+    expect(formatStationAddress("169-171 PENNANT HILLS RD, THORNLEIGH NSW 2120")).toBe(
+      "169-171 Pennant Hills Rd, Thornleigh NSW 2120",
+    );
+    expect(formatStationAddress("CNR PACIFIC HWY BRIDGE RD HORNSBY NSW 2077")).toBe(
+      "Cnr Pacific Hwy Bridge Rd Hornsby NSW 2077",
+    );
+    expect(formatStationAddress("12 M1 MOTORWAY NSW 2086")).toBe("12 M1 Motorway NSW 2086");
+    expect(formatStationAddress("8 A1 HWY NSW 2250")).toBe("8 A1 Hwy NSW 2250");
   });
 });

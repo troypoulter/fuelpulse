@@ -1,3 +1,4 @@
+import { filterRepresentativeHistory } from "./history-quality";
 import {
   buyingAdvice,
   type BuyingAdvice,
@@ -14,7 +15,8 @@ export type PriceVerdictId =
   | "typical"
   | "steady"
   | "elevated"
-  | "below-average";
+  | "below-average"
+  | "insufficient";
 
 export const DEFAULT_HISTORY_DAYS = 90 as const;
 
@@ -64,12 +66,20 @@ function round1(value: number): number {
 }
 
 export function summariseHistory(
-  points: Array<{ min: number; median: number; max: number; p10?: number; p90?: number }>,
+  points: Array<{
+    min: number;
+    median: number;
+    max: number;
+    p10?: number;
+    p90?: number;
+    stationCount?: number;
+  }>,
 ): HistoryWindowStats | null {
-  if (points.length === 0) return null;
-  const lows = points.map((point) => point.p10 ?? point.min);
-  const highs = points.map((point) => point.p90 ?? point.max);
-  const averages = points.map((point) => point.median);
+  const representative = filterRepresentativeHistory(points);
+  if (representative.length === 0) return null;
+  const lows = representative.map((point) => point.p10 ?? point.min);
+  const highs = representative.map((point) => point.p90 ?? point.max);
+  const averages = representative.map((point) => point.median);
   return {
     low: Math.min(...lows),
     average: averages.reduce((sum, value) => sum + value, 0) / averages.length,
@@ -94,6 +104,8 @@ function verdictIdFor(advice: BuyingAdvice): PriceVerdictId {
       return "elevated";
     case "steady":
       return "steady";
+    case "insufficient":
+      return "insufficient";
     default:
       return "typical";
   }
@@ -133,6 +145,9 @@ export function priceVerdict(options: {
     stats: options.stats,
   });
   const verdict = toPriceVerdict(advice);
+  if (advice.kind === "insufficient") {
+    return verdict;
+  }
   if (!options.series?.length && options.regionLabel) {
     const days = parseHistoryDays(options.days ?? DEFAULT_HISTORY_DAYS);
     const vsAvg = round1(options.stats.average - options.price);

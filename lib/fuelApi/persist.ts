@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db";
 import {
   currentPrices,
@@ -7,6 +7,7 @@ import {
   tomorrowPrices,
 } from "../db/schema";
 import { chunkArray } from "../chunk";
+import { perthDateKey } from "../tomorrow";
 import type { FeedPrice, FeedSnapshot, FeedStation } from "./types";
 
 const BATCH_SIZE = 200;
@@ -190,10 +191,59 @@ export async function persistTomorrowPrices(rows: FeedPrice[]) {
   return { upserted: rows.length };
 }
 
+export async function pruneExpiredTomorrowPrices(
+  state = "WA",
+  now = new Date(),
+): Promise<{ pruned: number }> {
+  const today = perthDateKey(now);
+  const result = await db
+    .delete(tomorrowPrices)
+    .where(
+      and(eq(tomorrowPrices.state, state), lt(tomorrowPrices.effectiveDate, today)),
+    );
+  return { pruned: Number(result.rowsAffected ?? 0) };
+}
+
+export async function pruneWithdrawnTomorrowPrices(
+  state: string,
+  rows: FeedPrice[],
+): Promise<{ pruned: number }> {
+  const keep = new Set(rows.map((row) => `${row.stationCode}|${row.fuelType}`));
+  const existing = await db
+    .select({
+      stationCode: tomorrowPrices.stationCode,
+      fuelType: tomorrowPrices.fuelType,
+    })
+    .from(tomorrowPrices)
+    .where(eq(tomorrowPrices.state, state));
+
+  let pruned = 0;
+  for (const row of existing) {
+    if (keep.has(`${row.stationCode}|${row.fuelType}`)) continue;
+    const result = await db
+      .delete(tomorrowPrices)
+      .where(
+        and(
+          eq(tomorrowPrices.stationCode, row.stationCode),
+          eq(tomorrowPrices.fuelType, row.fuelType),
+        ),
+      );
+    pruned += Number(result.rowsAffected ?? 1);
+  }
+  return { pruned };
+}
+
 export async function persistFeed(snapshot: FeedSnapshot) {
   await upsertStations(snapshot.stations);
   const priceResult = await persistPriceChanges(snapshot.prices);
-  const tomorrowResult = await persistTomorrowPrices(snapshot.tomorrowPrices ?? []);
+  const tomorrowRows = snapshot.tomorrowPrices ?? [];
+  const tomorrowResult = await persistTomorrowPrices(tomorrowRows);
+  if (snapshot.source === "wa_fuelwatch") {
+    await pruneExpiredTomorrowPrices("WA");
+    if (tomorrowRows.length > 0) {
+      await pruneWithdrawnTomorrowPrices("WA", tomorrowRows);
+    }
+  }
   return {
     stations: snapshot.stations.length,
     prices: snapshot.prices.length,

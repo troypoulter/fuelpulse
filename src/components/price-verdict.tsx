@@ -12,6 +12,7 @@ const TONE: Record<PriceVerdict["id"], string> = {
   steady: "bg-slate-600 text-white",
   elevated: "bg-amber-600 text-white",
   "below-average": "bg-emerald-700/90 text-white",
+  insufficient: "bg-slate-500 text-white",
 };
 
 export function PriceVerdictBadge({

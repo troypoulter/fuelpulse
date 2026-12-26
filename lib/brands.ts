@@ -152,14 +152,30 @@ const STATION_NAME_ACRONYMS = new Set([
   "NT",
   "CBD",
   "LPG",
+  "EV",
   "E10",
   "ULP",
   "PULP",
   "HQ",
   "USA",
+  "24/7",
 ]);
 
 const STATION_NAME_SMALL_WORDS = new Set(["and", "of", "the", "at", "on"]);
+
+function lettersOf(value: string): string {
+  return value.replace(/[^A-Za-z]/g, "");
+}
+
+function isAllCapsLetters(value: string): boolean {
+  const letters = lettersOf(value);
+  return letters.length > 0 && letters === letters.toUpperCase() && /[A-Z]/.test(letters);
+}
+
+function isShoutyToken(token: string): boolean {
+  const letters = lettersOf(token);
+  return letters.length > 1 && letters === letters.toUpperCase();
+}
 
 function formatStationToken(token: string, index: number): string {
   if (!token) return token;
@@ -174,26 +190,73 @@ function formatStationToken(token: string, index: number): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-export function formatStationName(name: string | null | undefined): string {
-  const trimmed = (name ?? "").trim().replace(/\s+/g, " ");
-  if (!trimmed) return "";
-
-  const letters = trimmed.replace(/[^A-Za-z]/g, "");
-  const isAllCaps =
-    letters.length > 0 && letters === letters.toUpperCase() && /[A-Z]/.test(letters);
-  if (!isAllCaps) return trimmed;
-
-  return trimmed
+function formatNameParts(value: string, rewriteToken: (token: string, index: number) => string): string {
+  return value
     .split(/(\s+|\/)/)
     .map((part, index) => {
       if (/^\s+$/.test(part) || part === "/") return part;
       if (part.includes("-")) {
         return part
           .split("-")
-          .map((piece, pieceIndex) => formatStationToken(piece, index + pieceIndex))
+          .map((piece, pieceIndex) => rewriteToken(piece, index + pieceIndex))
           .join("-");
       }
-      return formatStationToken(part, index);
+      return rewriteToken(part, index);
     })
+    .join("");
+}
+
+export function formatStationName(name: string | null | undefined): string {
+  const trimmed = (name ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+
+  if (isAllCapsLetters(trimmed)) {
+    return formatNameParts(trimmed, formatStationToken);
+  }
+
+  return formatNameParts(trimmed, (token, index) =>
+    isShoutyToken(token) ? formatStationToken(token, index) : token,
+  );
+}
+
+const ADDRESS_PRESERVED = new Set([
+  ...STATION_NAME_ACRONYMS,
+  "CNR",
+]);
+
+function formatAddressToken(token: string): string {
+  if (!token) return token;
+  const comma = token.endsWith(",") ? "," : "";
+  const core = comma ? token.slice(0, -1) : token;
+  if (!core) return token;
+
+  const upper = core.toUpperCase();
+  if (ADDRESS_PRESERVED.has(upper) || upper === "CNR") {
+    return `${upper === "CNR" ? "Cnr" : upper}${comma}`;
+  }
+  if (/^[MA]\d+$/i.test(core)) return `${upper}${comma}`;
+  if (/^\d+[A-Z]?$/i.test(core) && /[A-Za-z]/.test(core) === false) return `${core}${comma}`;
+  if (/^\d{4}$/.test(core)) return `${core}${comma}`;
+  if (/^\d/.test(core) && /[A-Za-z]/.test(core) === false) return `${core}${comma}`;
+
+  if (!isShoutyToken(core) && !isAllCapsLetters(core)) return token;
+
+  if (core.includes("-")) {
+    return `${core
+      .split("-")
+      .map((piece) => formatAddressToken(piece))
+      .join("-")}${comma}`;
+  }
+
+  const lower = core.toLowerCase();
+  return `${lower.charAt(0).toUpperCase()}${lower.slice(1)}${comma}`;
+}
+
+export function formatStationAddress(address: string | null | undefined): string {
+  const trimmed = (address ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  return trimmed
+    .split(/(\s+)/)
+    .map((part) => (/^\s+$/.test(part) ? part : formatAddressToken(part)))
     .join("");
 }

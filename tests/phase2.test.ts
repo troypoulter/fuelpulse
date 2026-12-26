@@ -102,24 +102,50 @@ describe("regions, verdicts, tomorrow prices, and spotlight", () => {
   });
 
   it("labels a price near the 90d low as a great price", () => {
-    const stats = summariseHistory([
-      { min: 170, p10: 172, median: 180, p90: 190, max: 194 },
-      { min: 168, p10: 171, median: 176, p90: 188, max: 191 },
-    ]);
+    const series = Array.from({ length: 8 }, (_, index) => {
+      const date = new Date("2026-12-26T00:00:00Z");
+      date.setUTCDate(date.getUTCDate() - (7 - index));
+      const latest = index === 7;
+      return {
+        date: date.toISOString().slice(0, 10),
+        min: latest ? 168 : 170,
+        p10: latest ? 171 : 172,
+        median: latest ? 172.4 : 176,
+        p90: latest ? 188 : 190,
+        max: latest ? 191 : 194,
+      };
+    });
+    const stats = summariseHistory(series);
     expect(stats).toBeTruthy();
     const verdict = priceVerdict({
       price: 172.4,
       stats: stats!,
       regionLabel: "Greater Sydney",
       fuelType: "E10",
-      series: [
-        { date: "2026-12-25", min: 170, p10: 172, median: 180, p90: 190, max: 194 },
-        { date: "2026-12-26", min: 168, p10: 171, median: 172.4, p90: 188, max: 191 },
-      ],
+      series,
     });
     expect(verdict.id).toBe("great");
     expect(verdict.label).toBe("Near low");
     expect(verdict.detail).toMatch(/30-day low|near the 30-day low/i);
+  });
+
+  it("returns an insufficient verdict when fewer than 7 history days exist", () => {
+    const series = [
+      { date: "2026-12-25", min: 170, p10: 172, median: 180, p90: 190, max: 194 },
+      { date: "2026-12-26", min: 168, p10: 171, median: 172.4, p90: 188, max: 191 },
+    ];
+    const stats = summariseHistory(series);
+    const verdict = priceVerdict({
+      price: 172.4,
+      stats: stats!,
+      regionLabel: "Perth",
+      fuelType: "U91",
+      series,
+    });
+    expect(verdict.kind).toBe("insufficient");
+    expect(verdict.label).toBe("Building history");
+    expect(verdict.fillHint).toBe("Early data");
+    expect(verdict.detail).toMatch(/Only 2 days of price history so far/);
   });
 
   it("formats WA tomorrow deltas", () => {

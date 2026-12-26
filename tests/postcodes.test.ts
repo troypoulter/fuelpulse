@@ -1,12 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import postcodeRows from "../src/data/au-postcodes.json";
 import {
   boundsForPostcodeMatch,
+  loadPostcodes,
+  postcodesReady,
   resolvePopularSearch,
   searchPostcodes,
 } from "../lib/postcodes";
 
 describe("Australian postcode data", () => {
+  beforeAll(async () => {
+    await loadPostcodes();
+  });
+
+  it("loads the suburb dataset on demand instead of at module init", async () => {
+    expect(postcodesReady()).toBe(true);
+    expect(postcodeRows.length).toBeGreaterThan(10_000);
+  });
+
   it("contains more than 10,000 validated localities", () => {
     expect(postcodeRows.length).toBeGreaterThan(10_000);
     for (const row of postcodeRows.slice(0, 50)) {

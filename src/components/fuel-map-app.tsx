@@ -712,8 +712,23 @@ export function FuelMapApp({
       focusSuburbSearchInput();
       return;
     }
+    let settled = false;
+    const finishHint = (message: string) => {
+      if (settled) return;
+      settled = true;
+      setGeoHint(message);
+      focusSuburbSearchInput();
+    };
+    const timer = window.setTimeout(() => {
+      finishHint(
+        "Could not read your location. Search a suburb to find nearby prices.",
+      );
+    }, 8500);
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
         setGeoHint(null);
         persistLocation(
           position.coords.latitude,
@@ -722,13 +737,13 @@ export function FuelMapApp({
         );
       },
       (error) => {
+        window.clearTimeout(timer);
         const denied = error.code === error.PERMISSION_DENIED;
-        setGeoHint(
+        finishHint(
           denied
             ? "Location access was denied. Search a suburb to find nearby prices."
             : "Could not read your location. Search a suburb to find nearby prices.",
         );
-        focusSuburbSearchInput();
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
     );
@@ -909,7 +924,7 @@ export function FuelMapApp({
                 key={code}
                 type="button"
                 className={cn(
-                  "relative inline-flex h-11 shrink-0 items-center rounded-full border px-3 font-mono text-xs tabular-nums",
+                  "relative inline-flex h-11 shrink-0 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums min-[390px]:px-3",
                   fuelType === code
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card/95 text-foreground",
@@ -1120,7 +1135,7 @@ export function FuelMapApp({
             aria-label="Dismiss panel"
             tabIndex={-1}
             className={cn(
-              "fuel-sheet-backdrop absolute inset-0 z-30 bg-black/25",
+              "fuel-sheet-backdrop absolute inset-0 z-[60] bg-black/25",
               sheetEntered && "is-open",
             )}
             onClick={closeSheet}
@@ -1132,7 +1147,7 @@ export function FuelMapApp({
             aria-modal="true"
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
-              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >

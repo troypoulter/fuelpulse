@@ -469,12 +469,13 @@ body[style] {
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scroll-padding-inline: 0.75rem;
+  padding-inline-end: 1.5rem;
   -webkit-overflow-scrolling: touch;
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 0.7rem,
-    #000 calc(100% - 1.15rem),
+    #000 0.4rem,
+    #000 calc(100% - 1.1rem),
     transparent
   );
 }

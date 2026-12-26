@@ -9,6 +9,9 @@ on:
     # 20:00 UTC = 7:00 AM AEDT
     - cron: "0 20 * * *"
 
+permissions:
+  contents: read
+
 env:
   SKIP_ENV_VALIDATION: true
   DATABASE_URL: "file:./fuelpulse_example.db"

@@ -8,6 +8,8 @@ on:
     - cron: "35 6 * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   ingest:
     runs-on: ubuntu-latest

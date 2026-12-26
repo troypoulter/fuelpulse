@@ -6,6 +6,8 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   ingest:
     runs-on: ubuntu-latest

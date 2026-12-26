@@ -1,10 +1,18 @@
+const XML_ENTITY: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  "#39": "'",
+  "#x27": "'",
+};
+
 export function decodeXml(value: string): string {
-  return value
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'");
+  return value.replace(
+    /&(amp|lt|gt|quot|apos|#39|#x27);/gi,
+    (entity, name: string) => XML_ENTITY[name.toLowerCase()] ?? entity,
+  );
 }
 
 export function readXmlTag(block: string, tag: string): string {

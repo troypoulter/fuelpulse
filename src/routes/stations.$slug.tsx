@@ -225,6 +225,11 @@ function StationPage() {
                     <div className="mt-1">
                       <FuelFreshnessBadge freshness={freshness} />
                     </div>
+                    {freshness.isStale && freshness.warning ? (
+                      <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                        {freshness.warning}
+                      </p>
+                    ) : null}
                   </div>
                   <span className="font-mono text-lg font-semibold tabular-nums">
                     {price.price.toFixed(1)}c

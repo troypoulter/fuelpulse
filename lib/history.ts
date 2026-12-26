@@ -315,3 +315,37 @@ export function resolveRequestRegion(options: {
   }
   return CAPITAL_REGIONS[0]!;
 }
+
+export async function listHistoryRegionKeys(fuelType: string): Promise<string[]> {
+  await ensurePriceHistory();
+  const startDay = addDays(todayKey(), -(HISTORY_DAYS - 1));
+  const rows = await db
+    .select({
+      regionKey: priceHistoryDaily.regionKey,
+      stationCount: priceHistoryDaily.stationCount,
+      day: priceHistoryDaily.day,
+    })
+    .from(priceHistoryDaily)
+    .where(
+      and(
+        eq(priceHistoryDaily.fuelType, fuelType),
+        gte(priceHistoryDaily.day, startDay),
+      ),
+    );
+
+  const latestByRegion = new Map<string, { day: string; stationCount: number }>();
+  for (const row of rows) {
+    const current = latestByRegion.get(row.regionKey);
+    if (!current || row.day > current.day) {
+      latestByRegion.set(row.regionKey, {
+        day: row.day,
+        stationCount: row.stationCount,
+      });
+    }
+  }
+
+  return [...latestByRegion.entries()]
+    .filter(([, latest]) => latest.stationCount >= MIN_REGION_STATIONS)
+    .map(([regionKey]) => regionKey)
+    .sort();
+}

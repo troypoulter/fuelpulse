@@ -22,7 +22,16 @@ import {
   ToolChip,
 } from "@/src/components/phase2-panels";
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
+import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { directionsUrl } from "@/lib/directions";
+import { brandLabel, formatStationName } from "@/lib/brands";
+import {
+  extraDetourKm,
+  formatNearbyTankSavings,
+  pickBestNearbySearchStation,
+  stationFuelFreshness,
+} from "@/lib/home-display";
+import { getFuelFreshness } from "@/lib/fuel-freshness";
 import {
   formatDistance,
   formatPrice,
@@ -40,7 +49,6 @@ import {
   snapshotStationToSearchResult,
   stationNetPrice,
   stationPumpPrice,
-  tankSavings,
 } from "@/lib/search-local";
 import {
   afterFirstPaint,
@@ -70,10 +78,9 @@ import {
   netPriceForStation,
 } from "@/lib/discounts";
 import { octaneUpgradeHint } from "@/lib/octane";
-import { formatPriceAge } from "@/lib/price-age";
 import { formatTomorrowDelta } from "@/lib/tomorrow";
 import { filtersActive, stationMatchesFilters } from "@/lib/station-filters";
-import { classifyRegion } from "@/lib/regions";
+import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import type { DailyHistoryPoint } from "@/lib/history";
 import {
   DEFAULT_HISTORY_DAYS,
@@ -154,6 +161,7 @@ export function FuelMapApp({
   const [regionOverride, setRegionOverride] = useState<string | null>(null);
   const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
   const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
+  const [historyRegionKeys, setHistoryRegionKeys] = useState<string[] | null>(null);
   const viewportTimer = useRef<number | null>(null);
   const trendsTimer = useRef<number | null>(null);
   const snapshotsRef = useRef(snapshots);
@@ -163,6 +171,7 @@ export function FuelMapApp({
     lng: number;
     bounds: Bounds;
   } | null>(null);
+  const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -228,7 +237,21 @@ export function FuelMapApp({
     () => classifyRegion(viewLat, viewLng, stateFromLatLng(viewLat, viewLng)),
     [viewLat, viewLng],
   );
-  const regionKey = regionOverride ?? viewportRegion.key;
+  const historyRegion = useMemo(() => {
+    if (regionOverride) {
+      if (!historyRegionKeys || historyRegionKeys.includes(regionOverride)) {
+        return regionOverride;
+      }
+    }
+    if (historyRegionKeys?.length) {
+      return (
+        closestHistoryRegion(viewLat, viewLng, historyRegionKeys)?.key ??
+        viewportRegion.key
+      );
+    }
+    return viewportRegion.key;
+  }, [historyRegionKeys, regionOverride, viewLat, viewLng, viewportRegion.key]);
+  const regionKey = historyRegion;
 
   const persistLocation = useCallback(
     (
@@ -245,8 +268,11 @@ export function FuelMapApp({
       setRegionOverride(null);
       if (nextLocation) setLocation(nextLocation);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
+      const nextBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      pendingSearchRef.current = { lat: nextLat, lng: nextLng };
       setActiveState(state);
-      setFitBounds(areaBounds ?? boundsAroundPoint(nextLat, nextLng));
+      setBounds(nextBounds);
+      setFitBounds(nextBounds);
       setFitKey((current) => current + 1);
       const next = writePrefs({
         lastLat: nextLat,
@@ -308,6 +334,14 @@ export function FuelMapApp({
 
   const handleMoveEnd = useCallback(
     (next: { lat: number; lng: number; bounds: Bounds }) => {
+      const pendingSearch = pendingSearchRef.current;
+      if (pendingSearch) {
+        const nearSearch =
+          Math.abs(next.lat - pendingSearch.lat) < 0.08 &&
+          Math.abs(next.lng - pendingSearch.lng) < 0.08;
+        if (!nearSearch) return;
+        pendingSearchRef.current = null;
+      }
       viewportPendingRef.current = next;
       ensureViewportSnapshots(next.bounds, next.lat, next.lng);
 
@@ -413,13 +447,28 @@ export function FuelMapApp({
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    void fetch(`/api/trends?fuelType=${encodeURIComponent(fuelType)}&regions=1`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { regions?: Array<{ key: string }> } | null) => {
+        if (cancelled || !payload?.regions) return;
+        setHistoryRegionKeys(payload.regions.map((region) => region.key));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [fuelType]);
+
+  useEffect(() => {
     if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
+    if (historyRegionKeys == null) return;
     let cancelled = false;
     const run = () => {
       const params = new URLSearchParams({
         fuelType,
         days: String(DEFAULT_HISTORY_DAYS),
-        region: viewportRegion.key,
+        region: regionKey,
         lat: String(viewLat),
         lng: String(viewLng),
       });
@@ -447,7 +496,7 @@ export function FuelMapApp({
       cancelled = true;
       if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
     };
-  }, [fuelType, viewportRegion.key, viewLat, viewLng]);
+  }, [fuelType, historyRegionKeys, regionKey, viewLat, viewLng]);
 
   const snapshotById = useMemo(() => {
     const map = new Map<number, CachedStateSnapshot["stations"][number]>();
@@ -468,9 +517,11 @@ export function FuelMapApp({
         stats: historyStats,
         regionLabel: historyLabel,
         days: DEFAULT_HISTORY_DAYS,
+        series: historySeries,
+        fuelType,
       });
     },
-    [historyStats, historyLabel],
+    [fuelType, historySeries, historyStats, historyLabel],
   );
 
   const stations = useMemo(() => {
@@ -509,13 +560,35 @@ export function FuelMapApp({
   const prices = stations
     .map((station) => stationNetPrice(station, fuelType, prefs.discounts))
     .filter((price): price is number => price !== undefined);
-  const lowestPrice = prices.length ? Math.min(...prices) : Infinity;
   const nearbyAverage = prices.length
     ? prices.reduce((sum, price) => sum + price, 0) / prices.length
     : Infinity;
-  const cheapest = stations.find(
-    (station) => stationNetPrice(station, fuelType, prefs.discounts) === lowestPrice,
+  const closestDistanceKm = stations.reduce(
+    (closest, station) => Math.min(closest, station.distance),
+    Infinity,
   );
+  const cheapest = pickBestNearbySearchStation(
+    stations,
+    fuelType,
+    prefs.discounts,
+  );
+  const lowestPrice = cheapest
+    ? (stationNetPrice(cheapest, fuelType, prefs.discounts) ?? Infinity)
+    : Infinity;
+  const cheapestFreshness = cheapest
+    ? stationFuelFreshness(cheapest, fuelType)
+    : null;
+  const cheapestName = cheapest ? formatStationName(cheapest.name) : "";
+  const cheapestSavings =
+    cheapest && Number.isFinite(nearbyAverage)
+      ? formatNearbyTankSavings({
+          stationPriceCents: stationNetPrice(cheapest, fuelType, prefs.discounts) ?? 0,
+          areaAverageCents: nearbyAverage,
+          extraDistanceKm: extraDetourKm(cheapest.distance, closestDistanceKm),
+          tankLitres: tankSize,
+          litresPer100Km: prefs.consumption,
+        })
+      : null;
 
   const selectedStation = useMemo(() => {
     if (selectedId == null) return null;
@@ -553,7 +626,13 @@ export function FuelMapApp({
         const price = truePriceOn
           ? netPriceForStation(pump, prefs.discounts, station.brand, station.name).net
           : pump;
-        return [{ ...result, price }];
+        return [
+          {
+            ...result,
+            price,
+            freshnessTier: getFuelFreshness(station.updated[fuelType]).tier,
+          },
+        ];
       });
   }, [
     snapshots,
@@ -695,9 +774,14 @@ export function FuelMapApp({
                     aria-hidden="true"
                     className={cn(
                       "absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background",
-                      cheapestVerdict.id === "great" || cheapestVerdict.id === "good"
+                      cheapestVerdict.id === "great" ||
+                      cheapestVerdict.id === "good" ||
+                      cheapestVerdict.id === "below-average" ||
+                      cheapestVerdict.id === "falling"
                         ? "bg-emerald-500"
-                        : cheapestVerdict.id === "high"
+                        : cheapestVerdict.id === "high" ||
+                            cheapestVerdict.id === "rising" ||
+                            cheapestVerdict.id === "elevated"
                           ? "bg-amber-500"
                           : "bg-slate-400",
                     )}
@@ -748,7 +832,7 @@ export function FuelMapApp({
               <button
                 type="button"
                 data-testid="cheapest-nearby"
-                aria-label={`Cheapest in view: ${cheapest.name}`}
+                aria-label={`Cheapest in view: ${cheapestName}`}
                 className="flex min-w-0 items-center gap-2 rounded-xl px-1.5 py-1 text-left"
                 onClick={() => {
                   setSelectedId(cheapest.id);
@@ -758,10 +842,33 @@ export function FuelMapApp({
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <BrandLogo brand={cheapest.brand} name={cheapest.name} size={28} />
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                      Cheapest in view · {fuelType}
+                    <p className="flex min-w-0 items-center text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-400">
+                      <span className="min-w-0 truncate">Cheapest in view</span>
+                      <span
+                        data-testid="cheapest-fuel-type"
+                        className="shrink-0 whitespace-nowrap font-mono normal-case tracking-normal"
+                      >
+                        {" · "}
+                        {fuelType}
+                      </span>
+                      {cheapestFreshness?.isStale ? (
+                        <span className="shrink-0 whitespace-nowrap"> · stale</span>
+                      ) : null}
                     </p>
-                    <p className="truncate text-sm font-medium">{cheapest.name}</p>
+                    <p className="truncate text-sm font-medium">{cheapestName}</p>
+                    {cheapestSavings ? (
+                      <p
+                        data-testid="cheapest-savings"
+                        className="truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+                      >
+                        {cheapestSavings}
+                      </p>
+                    ) : null}
+                    {cheapestFreshness ? (
+                      <div className="mt-0.5">
+                        <FuelFreshnessBadge freshness={cheapestFreshness} />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -870,6 +977,8 @@ export function FuelMapApp({
                 fuelType={fuelType}
                 tankSize={tankSize}
                 nearbyAverage={nearbyAverage}
+                closestDistanceKm={closestDistanceKm}
+                litresPer100Km={prefs.consumption}
                 discounts={prefs.discounts}
                 tomorrowPrice={snapshotById.get(selectedStation.id)?.tomorrow?.[fuelType]}
                 favourite={prefs.favourites.includes(selectedStation.id)}
@@ -934,6 +1043,8 @@ export function FuelMapApp({
                       primaryFuelType={fuelType}
                       lowestPrice={lowestPrice}
                       nearbyAverage={nearbyAverage}
+                      closestDistanceKm={closestDistanceKm}
+                      litresPer100Km={prefs.consumption}
                       tankSize={tankSize}
                       displayPrice={stationNetPrice(station, fuelType, prefs.discounts)}
                       pumpPrice={stationPumpPrice(station, fuelType)}
@@ -973,6 +1084,8 @@ function StationSheet({
   fuelType,
   tankSize,
   nearbyAverage,
+  closestDistanceKm,
+  litresPer100Km,
   discounts,
   tomorrowPrice,
   favourite,
@@ -987,6 +1100,8 @@ function StationSheet({
   fuelType: string;
   tankSize: number;
   nearbyAverage: number;
+  closestDistanceKm: number;
+  litresPer100Km: number;
   discounts: FuelPrefs["discounts"];
   tomorrowPrice?: number;
   favourite: boolean;
@@ -1001,13 +1116,24 @@ function StationSheet({
   if (pump === undefined) return null;
   const priced = netPriceForStation(pump, discounts, station.brand, station.name);
   const price = discountsActive(discounts) ? priced.net : pump;
-  const savings = tankSavings(price, nearbyAverage, tankSize);
+  const displayName = formatStationName(station.name);
+  const displayBrand = brandLabel(station.brand, station.name);
+  const freshness = stationFuelFreshness(station, fuelType);
+  const savingsLabel = formatNearbyTankSavings({
+    stationPriceCents: price,
+    areaAverageCents: nearbyAverage,
+    extraDistanceKm: extraDetourKm(station.distance, closestDistanceKm),
+    tankLitres: tankSize,
+    litresPer100Km,
+  });
   const upgrade = octaneUpgradeHint(fuelType, station.prices);
-  const age = formatPriceAge(
-    station.prices.find((entry) => entry.fuelType === fuelType)?.lastUpdatedUTC,
-    station.state,
-  );
   const breakdown = formatDiscountBreakdown(priced.discount);
+  const fuelOrder = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"];
+  const listedFuels = [...station.prices].sort((left, right) => {
+    const leftIndex = fuelOrder.indexOf(left.fuelType);
+    const rightIndex = fuelOrder.indexOf(right.fuelType);
+    return (leftIndex === -1 ? 99 : leftIndex) - (rightIndex === -1 ? 99 : rightIndex);
+  });
 
   return (
     <div
@@ -1019,9 +1145,9 @@ function StationSheet({
           <BrandLogo brand={station.brand} name={station.name} size={36} />
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              {station.brand}
+              {displayBrand}
             </p>
-            <h2 className="truncate text-lg font-medium tracking-tight">{station.name}</h2>
+            <h2 className="truncate text-lg font-medium tracking-tight">{displayName}</h2>
             <p className="truncate text-sm text-muted-foreground">{station.address}</p>
             <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
               {formatDistance(station.distance)}
@@ -1063,9 +1189,53 @@ function StationSheet({
       </div>
       {verdict ? (
         <p data-testid="price-verdict-detail" className="mt-2 text-sm text-muted-foreground">
-          {verdict.detail}
+          {verdict.fillHint}. {verdict.detail}
         </p>
       ) : null}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <FuelFreshnessBadge freshness={freshness} />
+      </div>
+      {freshness.isStale && freshness.warning ? (
+        <p
+          data-testid="stale-price-hint"
+          className="mt-1 text-xs text-amber-800 dark:text-amber-300"
+        >
+          {freshness.warning}
+        </p>
+      ) : null}
+      <div data-testid="station-fuel-prices" className="mt-3 divide-y divide-border">
+        {listedFuels.map((entry) => {
+          const fuelFreshness = stationFuelFreshness(station, entry.fuelType);
+          return (
+            <div
+              key={entry.fuelType}
+              className="flex items-center justify-between gap-3 py-2"
+            >
+              <div className="min-w-0">
+                <span
+                  className={cn(
+                    "font-medium",
+                    entry.fuelType === fuelType && "text-foreground",
+                  )}
+                >
+                  {entry.fuelType}
+                </span>
+                <div className="mt-1">
+                  <FuelFreshnessBadge freshness={fuelFreshness} />
+                </div>
+                {fuelFreshness.isStale && fuelFreshness.warning ? (
+                  <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
+                    {fuelFreshness.warning}
+                  </p>
+                ) : null}
+              </div>
+              <span className="font-mono text-base font-semibold tabular-nums">
+                {formatPrice(entry.price)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
       <StationPriceHistory
         lat={lat}
         lng={lng}
@@ -1075,11 +1245,10 @@ function StationSheet({
       />
       <p className="mt-2 text-xs text-muted-foreground">
         {formatTankCost(price, tankSize)} for {tankSize}L
-        {savings > 0.05 ? ` · ${Math.abs(savings).toFixed(2)} under nearby average` : ""}
       </p>
-      {age ? (
-        <p data-testid="price-age" className="mt-2 text-xs text-muted-foreground">
-          {age}
+      {savingsLabel ? (
+        <p data-testid="tank-savings" className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          {savingsLabel}
         </p>
       ) : null}
       {tomorrowPrice !== undefined ? (
@@ -1089,7 +1258,7 @@ function StationSheet({
       ) : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <a
-          href={directionsUrl(station.latitude, station.longitude, station.name)}
+          href={directionsUrl(station.latitude, station.longitude, displayName)}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"

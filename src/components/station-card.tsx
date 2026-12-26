@@ -7,13 +7,24 @@ import { formatDistance, formatPrice } from "@/lib/format";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
+import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import type { PriceVerdict } from "@/lib/verdict";
 import { octaneUpgradeHint } from "@/lib/octane";
+import { brandLabel, formatStationName } from "@/lib/brands";
+import {
+  extraDetourKm,
+  formatNearbyTankSavings,
+  stationFuelFreshness,
+} from "@/lib/home-display";
 
 export const StationCard = ({
   station,
   primaryFuelType,
   lowestPrice,
+  nearbyAverage,
+  tankSize,
+  closestDistanceKm,
+  litresPer100Km,
   displayPrice,
   pumpPrice,
   verdict,
@@ -28,6 +39,8 @@ export const StationCard = ({
   lowestPrice: number;
   nearbyAverage?: number;
   tankSize: number;
+  closestDistanceKm?: number;
+  litresPer100Km?: number;
   displayPrice?: number;
   pumpPrice?: number;
   tomorrowPrice?: number;
@@ -46,15 +59,33 @@ export const StationCard = ({
   const shownPrice = displayPrice ?? primaryFuel.price;
   const listedPump = pumpPrice ?? primaryFuel.price;
   const isCheapest = shownPrice === lowestPrice;
+  const displayName = formatStationName(station.name);
+  const displayBrand = brandLabel(station.brand, station.name);
+  const freshness = stationFuelFreshness(station, primaryFuelType);
+  const savingsLabel =
+    nearbyAverage != null
+      ? formatNearbyTankSavings({
+          stationPriceCents: shownPrice,
+          areaAverageCents: nearbyAverage,
+          extraDistanceKm: extraDetourKm(
+            station.distance,
+            closestDistanceKm ?? station.distance,
+          ),
+          tankLitres: tankSize,
+          litresPer100Km,
+        })
+      : null;
 
   return (
     <article
       data-testid="station-card"
-      data-station-name={station.name}
+      data-station-name={displayName}
+      data-freshness-tier={freshness.tier}
       className={cn(
         "rounded-xl border border-border bg-card p-3.5",
         isCheapest && "border-emerald-600/40",
         selected && "border-foreground",
+        freshness.isStale && "opacity-80",
       )}
       onMouseEnter={() => onHover?.(station.id)}
       onMouseLeave={() => onHover?.(null)}
@@ -69,6 +100,7 @@ export const StationCard = ({
               </span>
             ) : null}
             <PriceVerdictBadge verdict={verdict} compact />
+            <FuelFreshnessBadge freshness={freshness} />
             {octaneUpgradeHint(primaryFuelType, station.prices) ? (
               <span
                 data-testid="octane-upgrade"
@@ -81,12 +113,23 @@ export const StationCard = ({
           <div className="flex items-center gap-2">
             <BrandLogo brand={station.brand} name={station.name} size={28} />
             <h3 className="truncate text-[15px] font-medium tracking-tight">
-              {station.name}
+              {displayName}
             </h3>
           </div>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
-            {station.brand} · {station.address}
+          <p
+            data-testid="station-address"
+            className="mt-0.5 truncate text-sm text-muted-foreground"
+          >
+            {displayBrand} · {station.address}
           </p>
+          {freshness.isStale && freshness.warning ? (
+            <p
+              data-testid="stale-price-hint"
+              className="mt-1 text-xs text-amber-800 dark:text-amber-300"
+            >
+              {freshness.warning}
+            </p>
+          ) : null}
           <StationHours
             openingHours={station.openingHours}
             is24Hours={station.is24Hours}
@@ -94,8 +137,8 @@ export const StationCard = ({
             compact
           />
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
             {formatDistance(station.distance)}
           </span>
           <button
@@ -123,12 +166,20 @@ export const StationCard = ({
             {primaryFuelType}
             {shownPrice !== listedPump ? ` · pump ${formatPrice(listedPump)}` : ""}
           </div>
+          {savingsLabel ? (
+            <p
+              data-testid="tank-savings"
+              className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              {savingsLabel}
+            </p>
+          ) : null}
         </div>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <a
-          href={directionsUrl(station.latitude, station.longitude, station.name)}
+          href={directionsUrl(station.latitude, station.longitude, displayName)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}

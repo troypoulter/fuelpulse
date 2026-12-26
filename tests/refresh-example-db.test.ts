@@ -30,13 +30,29 @@ describe("relative example database dates", () => {
   it("writes fresh, aging, stale, and expired timestamps relative to now", async () => {
     const client = createClient({ url: databaseUrl });
     const current = await client.execute(
-      "SELECT lastUpdatedUTC FROM current_prices",
+      "SELECT fuelType, lastUpdatedUTC FROM current_prices",
     );
     const currentAges = current.rows.map((row) => {
       const stamp = Date.parse(String(row.lastUpdatedUTC));
-      return NOW.getTime() - stamp;
+      return {
+        fuelType: String(row.fuelType),
+        age: NOW.getTime() - stamp,
+      };
     });
-    expect(currentAges.every((age) => age < 3 * 24 * 60 * 60 * 1000)).toBe(true);
+    expect(
+      currentAges
+        .filter((row) => row.fuelType !== "U91")
+        .every((row) => row.age < 3 * 24 * 60 * 60 * 1000),
+    ).toBe(true);
+    expect(
+      currentAges
+        .filter((row) => row.fuelType === "U91")
+        .every(
+          (row) =>
+            row.age >= 3 * 24 * 60 * 60 * 1000 &&
+            row.age <= 7 * 24 * 60 * 60 * 1000,
+        ),
+    ).toBe(true);
 
     const history = await client.execute("SELECT lastUpdatedUTC FROM prices");
     const ages = history.rows.map((row) => {

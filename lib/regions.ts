@@ -195,3 +195,65 @@ export function stationInRegion(
   if (region.kind === "state") return classified.state === region.state;
   return classified.key === region.key;
 }
+
+const STATE_ANCHORS: Record<AuState, { lat: number; lng: number }> = {
+  NSW: { lat: -33.8688, lng: 151.2093 },
+  VIC: { lat: -37.8136, lng: 144.9631 },
+  QLD: { lat: -27.4698, lng: 153.0251 },
+  SA: { lat: -34.9285, lng: 138.6007 },
+  WA: { lat: -31.9505, lng: 115.8605 },
+  TAS: { lat: -42.8821, lng: 147.3272 },
+  ACT: { lat: -35.2809, lng: 149.13 },
+  NT: { lat: -12.4634, lng: 130.8456 },
+};
+
+export function regionAnchor(region: PriceRegion): { lat: number; lng: number } {
+  const capital = CAPITAL_REGIONS.find((entry) => entry.key === region.key);
+  if (capital) return { lat: capital.lat, lng: capital.lng };
+  const stateCapital = CAPITAL_REGIONS.find((entry) => entry.state === region.state);
+  if (stateCapital) return { lat: stateCapital.lat, lng: stateCapital.lng };
+  return STATE_ANCHORS[region.state];
+}
+
+export function closestHistoryRegion(
+  lat: number,
+  lng: number,
+  availableKeys: readonly string[],
+): PriceRegion | null {
+  const available = availableKeys
+    .map((key) => regionByKey(key))
+    .filter((region): region is PriceRegion => region != null);
+  if (available.length === 0) return null;
+
+  const classified = classifyRegion(lat, lng);
+  const exact = available.find((region) => region.key === classified.key);
+  if (exact) return exact;
+
+  const sameState = available.filter((region) => region.state === classified.state);
+  const pool = sameState.length > 0 ? sameState : available;
+  return pool
+    .slice()
+    .sort((left, right) => {
+      const leftAnchor = regionAnchor(left);
+      const rightAnchor = regionAnchor(right);
+      return (
+        haversineDistance(lat, lng, leftAnchor.lat, leftAnchor.lng) -
+        haversineDistance(lat, lng, rightAnchor.lat, rightAnchor.lng)
+      );
+    })[0] ?? null;
+}
+
+export function historyRegionOptions(
+  availableKeys: readonly string[] | null | undefined,
+): PriceRegion[] {
+  if (!availableKeys) return [];
+  const allowed = new Set(availableKeys);
+  const listed = CYCLE_REGION_OPTIONS.filter((region) => allowed.has(region.key));
+  const extras = availableKeys
+    .map((key) => regionByKey(key))
+    .filter(
+      (region): region is PriceRegion =>
+        region != null && !listed.some((entry) => entry.key === region.key),
+    );
+  return [...listed, ...extras];
+}

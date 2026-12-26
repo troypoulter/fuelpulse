@@ -22,7 +22,7 @@ export function FuelFreshnessBadge({
       )}
     >
       {freshness.tier === "stale" || freshness.tier === "expired"
-        ? freshness.warning
+        ? `Stale · ${freshness.label}`
         : freshness.label}
     </span>
   );

@@ -93,6 +93,13 @@ async function applyCurrentPriceTiers(client, now) {
     sql: "UPDATE current_prices SET lastUpdatedUTC = ?, lastUpdatedRaw = ?",
     args: [isoUtc(stamp), formatLastUpdatedRaw(stamp)],
   });
+
+  // Keep map E10 journeys fresh, but age U91 so station sheets can show mixed-age fuels.
+  const agingStamp = stampForAge(now, FRESHNESS_TIERS.aging);
+  await executeWithBusyRetry(client, {
+    sql: "UPDATE current_prices SET lastUpdatedUTC = ?, lastUpdatedRaw = ? WHERE fuelType = ?",
+    args: [isoUtc(agingStamp), formatLastUpdatedRaw(agingStamp), "U91"],
+  });
 }
 
 async function insertTierHistoryRows(client, now) {

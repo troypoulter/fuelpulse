@@ -10,6 +10,8 @@ import {
   LAST_SEARCH_STORAGE_KEY,
   nearbyLocationPhrase,
 } from "@/lib/search-defaults";
+import { formatStationName } from "@/lib/brands";
+import { stationFuelFreshness } from "@/lib/home-display";
 
 type ReadySearch = {
   lat: number;
@@ -39,7 +41,15 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
         const price = station.prices.find(
           (entry) => entry.fuelType === data.fuelType,
         )?.price;
-        return price === undefined ? [] : [{ ...station, price }];
+        return price === undefined
+          ? []
+          : [
+              {
+                ...station,
+                price,
+                freshnessTier: stationFuelFreshness(station, data.fuelType).tier,
+              },
+            ];
       }),
     [data.fuelType, data.stations],
   );
@@ -108,6 +118,20 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
               primaryFuelType={data.fuelType}
               lowestPrice={lowestPrice}
               tankSize={data.tankSize}
+              nearbyAverage={
+                data.stations.length
+                  ? data.stations.reduce((sum, row) => {
+                      const price =
+                        row.prices.find((entry) => entry.fuelType === data.fuelType)
+                          ?.price ?? 0;
+                      return sum + price;
+                    }, 0) / data.stations.length
+                  : undefined
+              }
+              closestDistanceKm={data.stations.reduce(
+                (closest, row) => Math.min(closest, row.distance),
+                Infinity,
+              )}
               selected={station.id === selectedId || station.id === hoveredId}
               onHover={setHoveredId}
               onSelect={setSelectedId}
@@ -156,7 +180,9 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
             <div className="absolute inset-x-2 bottom-2 z-10 rounded-2xl border bg-white p-3 shadow-lg lg:inset-x-3 lg:bottom-3 lg:p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-semibold">{selectedStation.name}</h3>
+                  <h3 className="font-semibold">
+                    {formatStationName(selectedStation.name)}
+                  </h3>
                   <p className="text-sm text-muted-foreground">
                     {selectedStation.address}
                   </p>

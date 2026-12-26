@@ -12,7 +12,9 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
-import { brandLogoSrc, resolveBrandId } from "@/lib/brands";
+import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
+import { mapPinFreshnessClass } from "@/lib/home-display";
+import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -26,6 +28,7 @@ const MAP_PADDING = { top: 132, bottom: 168, left: 12, right: 12 };
 export type MapStation = StationWithPricesAndDistance & {
   price: number;
   upgrade?: "98" | "U91" | null;
+  freshnessTier?: FuelFreshnessTier;
 };
 
 type MarkerRecord = {
@@ -36,6 +39,7 @@ type MarkerRecord = {
   selected: boolean;
   brand: string;
   name: string;
+  freshnessTier: FuelFreshnessTier | "";
 };
 
 type MapCamera = {
@@ -45,6 +49,21 @@ type MapCamera = {
   pitch: number;
 };
 
+function markerClassName(
+  tone: "cheap" | "mid" | "high",
+  selected: boolean,
+  freshnessTier: FuelFreshnessTier | "",
+) {
+  return cn(
+    "fuel-price-pill",
+    tone === "cheap" && "fuel-price-pill-cheap",
+    tone === "mid" && "fuel-price-pill-mid",
+    tone === "high" && "fuel-price-pill-high",
+    selected && "fuel-price-pill-selected",
+    mapPinFreshnessClass(freshnessTier || undefined),
+  );
+}
+
 function applyMarkerChrome(
   record: MarkerRecord,
   price: number,
@@ -52,32 +71,35 @@ function applyMarkerChrome(
   selected: boolean,
   brand: string,
   name: string,
+  freshnessTier: FuelFreshnessTier | "",
 ) {
   const { element } = record;
+  const displayName = formatStationName(name);
   if (record.price !== price) {
     const label = element.querySelector(".fuel-price-pill-price");
     if (label) label.textContent = `${price.toFixed(1)}c`;
     element.dataset.price = price.toFixed(1);
-    element.setAttribute("aria-label", `${name} ${price.toFixed(1)}c`);
+    element.setAttribute("aria-label", `${displayName} ${price.toFixed(1)}c`);
     record.price = price;
   }
-  if (record.tone !== tone || record.selected !== selected) {
-    element.className = cn(
-      "fuel-price-pill",
-      tone === "cheap" && "fuel-price-pill-cheap",
-      tone === "mid" && "fuel-price-pill-mid",
-      tone === "high" && "fuel-price-pill-high",
-      selected && "fuel-price-pill-selected",
-    );
+  if (
+    record.tone !== tone ||
+    record.selected !== selected ||
+    record.freshnessTier !== freshnessTier
+  ) {
+    element.className = markerClassName(tone, selected, freshnessTier);
+    element.dataset.freshnessTier = freshnessTier || "fresh";
     record.tone = tone;
     record.selected = selected;
+    record.freshnessTier = freshnessTier;
   }
   if (record.brand !== brand || record.name !== name) {
     const img = element.querySelector("img");
     if (img) img.src = brandLogoSrc(brand, name);
     const logo = element.querySelector(".fuel-price-pill-logo");
     if (logo instanceof HTMLElement) logo.dataset.brandLogo = resolveBrandId(brand, name);
-    element.dataset.stationName = name;
+    element.dataset.stationName = displayName;
+    element.setAttribute("aria-label", `${displayName} ${price.toFixed(1)}c`);
     record.brand = brand;
     record.name = name;
   }
@@ -89,19 +111,16 @@ function createPriceMarker(
   selected: boolean,
   brand: string,
   name: string,
+  freshnessTier: FuelFreshnessTier | "",
 ) {
+  const displayName = formatStationName(name);
   const el = document.createElement("button");
   el.type = "button";
-  el.setAttribute("aria-label", `${name} ${price.toFixed(1)}c`);
-  el.dataset.stationName = name;
+  el.setAttribute("aria-label", `${displayName} ${price.toFixed(1)}c`);
+  el.dataset.stationName = displayName;
   el.dataset.price = price.toFixed(1);
-  el.className = cn(
-    "fuel-price-pill",
-    tone === "cheap" && "fuel-price-pill-cheap",
-    tone === "mid" && "fuel-price-pill-mid",
-    tone === "high" && "fuel-price-pill-high",
-    selected && "fuel-price-pill-selected",
-  );
+  el.dataset.freshnessTier = freshnessTier || "fresh";
+  el.className = markerClassName(tone, selected, freshnessTier);
   const logo = document.createElement("span");
   logo.className = "fuel-price-pill-logo fuel-brand-logo";
   logo.setAttribute("aria-hidden", "true");
@@ -134,6 +153,7 @@ function toGeoJson(
         id: station.id,
         price: station.price,
         tone: toneFromThresholds(station.price, thresholds),
+        freshness: station.freshnessTier ?? "fresh",
       },
     })),
   };
@@ -169,7 +189,12 @@ function stationsDataKey(stations: MapStation[]) {
   const step = Math.max(1, Math.floor(stations.length / 16));
   for (let i = 0; i < stations.length; i += step) {
     const row = stations[i]!;
-    acc = (acc * 33 + row.id + Math.round(row.price * 10)) | 0;
+    acc =
+      (acc * 33 +
+        row.id +
+        Math.round(row.price * 10) +
+        (row.freshnessTier ?? "fresh").length) |
+      0;
   }
   return `${stations.length}:${acc}`;
 }
@@ -337,16 +362,41 @@ function installStationOverlays(
     paint: {
       "circle-radius": 7,
       "circle-color": [
-        "match",
-        ["get", "tone"],
-        "cheap",
-        "#059669",
-        "high",
-        "#d97706",
-        "#475569",
+        "case",
+        ["==", ["get", "freshness"], "stale"],
+        "#94a3b8",
+        ["==", ["get", "freshness"], "expired"],
+        "#94a3b8",
+        [
+          "match",
+          ["get", "tone"],
+          "cheap",
+          "#059669",
+          "high",
+          "#d97706",
+          "#475569",
+        ],
       ],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": "#ffffff",
+      "circle-opacity": [
+        "case",
+        ["==", ["get", "freshness"], "stale"],
+        0.45,
+        ["==", ["get", "freshness"], "expired"],
+        0.45,
+        1,
+      ],
+      "circle-stroke-width": [
+        "case",
+        ["==", ["get", "freshness"], "aging"],
+        3,
+        2,
+      ],
+      "circle-stroke-color": [
+        "case",
+        ["==", ["get", "freshness"], "aging"],
+        "#f59e0b",
+        "#ffffff",
+      ],
     },
   });
 }
@@ -486,6 +536,7 @@ export function StationMap({
       const selected =
         station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
       const tone = toneFromThresholds(station.price, thresholds);
+      const freshnessTier = station.freshnessTier ?? "";
       const current = existing.get(station.id);
       if (current) {
         applyMarkerChrome(
@@ -495,6 +546,7 @@ export function StationMap({
           selected,
           station.brand,
           station.name,
+          freshnessTier,
         );
         current.marker.setLngLat([station.longitude, station.latitude]);
         continue;
@@ -506,6 +558,7 @@ export function StationMap({
         selected,
         station.brand,
         station.name,
+        freshnessTier,
       );
       element.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -524,6 +577,7 @@ export function StationMap({
         selected,
         brand: station.brand,
         name: station.name,
+        freshnessTier,
       });
     }
   };

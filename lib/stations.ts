@@ -1,9 +1,5 @@
-import { cache } from 'react'
-import { db } from "@/lib/db";
-import { executeQueryWithSentry } from "@/lib/utils";
+import { getStationCount } from "@/lib/db/queries";
 
-export const getStations = cache(async () => {
-    const findStationsQuery = db.query.stations.findMany();
-    const stations = await executeQueryWithSentry(findStationsQuery);
-    return stations
-})
+export async function getStationsCount() {
+  return getStationCount();
+}

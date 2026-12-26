@@ -34,10 +34,19 @@ Make a copy of `.env.example` and name it `.env`, so that the `.gitignore` won't
 
 For local development, **you won't need to change any values as it will use a sample SQLite database.**
 
-The `AUSTRALIA_*` are only if you want to get live data, which requires API access to the NSW Government's Fuel API, which isn't required for local development, and, `QSTASH_*` variables are only for deployment as it manages the CRON job to collect data.
+The `AUSTRALIA_*` values are only needed to fetch live data from the NSW Government Fuel API. `QSTASH_*` variables are only required in deployment, where QStash runs the price ingest job.
 
 ### Start the server
 
 ```bash
 npm run dev
+```
+
+### Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```

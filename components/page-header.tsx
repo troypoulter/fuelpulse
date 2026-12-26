@@ -1,8 +1,6 @@
 // This code is adapted from:
 // https://github.com/shadcn-ui/ui/blob/main/apps/www/components/page-header.tsx
 
-import Balance from "react-wrap-balancer"
-
 import { cn } from "@/lib/utils"
 
 function PageHeader({
@@ -43,9 +41,9 @@ function PageHeaderDescription({
     ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
     return (
-        <Balance
+        <p
             className={cn(
-                "max-w-[750px] text-center text-lg text-muted-foreground sm:text-xl",
+                "max-w-[750px] text-center text-lg text-muted-foreground sm:text-xl text-balance",
                 className
             )}
             {...props}

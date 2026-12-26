@@ -1,14 +1,15 @@
-import { Config } from "drizzle-kit";
-import { env } from "./lib/env.mjs";
+import { defineConfig } from "drizzle-kit";
 
-export default {
-    schema: "./lib/db/schema.ts",
-    out: "./lib/db/migrations",
-    dialect: "sqlite",
-    dbCredentials: {
-        url: env.DATABASE_URL,
-        authToken: env.DATABASE_AUTH_TOKEN
-    },
-    verbose: true,
-    strict: true
-} satisfies Config;
+const url = process.env.DATABASE_URL ?? "file:./fuelpulse_example.db";
+
+export default defineConfig({
+  schema: "./lib/db/schema.ts",
+  out: "./lib/db/migrations",
+  dialect: url.startsWith("file:") ? "sqlite" : "turso",
+  dbCredentials: {
+    url,
+    authToken: process.env.DATABASE_AUTH_TOKEN,
+  },
+  verbose: true,
+  strict: true,
+});

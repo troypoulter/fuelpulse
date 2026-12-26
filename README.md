@@ -42,11 +42,14 @@ The app now:
 2. Loads the latest price per station and fuel type instead of the last 10 history rows
 3. Counts stations with `COUNT(*)` instead of selecting the whole `stations` table
 
-Apply the idempotent indexes to the live Turso database:
+## Database migrations
 
-```bash
-turso db shell <database-name> < lib/db/migrations/0001_search_indexes.sql
-```
+Schema changes and performance indexes live as SQL files under `lib/db/migrations/`. Add a new file with a zero-padded prefix (for example `0002_add_column.sql`); files run in sorted order.
+
+- **Local / preview / CI:** run `npm run db:migrate` when you want to apply migrations to your own database (`DATABASE_URL` + optional `DATABASE_AUTH_TOKEN`).
+- **Vercel production:** the build runs `npm run db:migrate` automatically before `npm run build` when `VERCEL_ENV=production` and `DATABASE_URL` is set. A failed migration fails the deploy.
+
+Applied migrations are tracked in the `_migrations` table. Migrations are idempotent where possible (for example `CREATE INDEX IF NOT EXISTS` in `0001_search_indexes.sql`).
 
 ## Contributing
 

@@ -56,6 +56,23 @@ async function readMapCamera(page: Page) {
   });
 }
 
+async function waitForStableCamera(page: Page) {
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const camera = await readMapCamera(page);
+        if (!camera?.styleLoaded) return false;
+        const key = `${camera.lat.toFixed(5)}:${camera.lng.toFixed(5)}:${camera.zoom.toFixed(3)}`;
+        const stable = previous !== "" && key === previous;
+        previous = key;
+        return stable;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+}
+
 function attachFailureGuards(page: Page) {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -181,7 +198,7 @@ test.describe("Preview deployment smoke", () => {
         timeout: 20_000,
       })
       .toBeTruthy();
-    await page.waitForTimeout(400);
+    await waitForStableCamera(page);
 
     const after = await readMapCamera(page);
     expect(after).toBeTruthy();

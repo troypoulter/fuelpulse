@@ -8,6 +8,7 @@
     "build": "vite build && tsc --noEmit",
     "build:vercel": "node scripts/vercel-build.mjs",
     "db:migrate": "node scripts/migrate.mjs",
+    "db:prepare-e2e": "node scripts/refresh-example-db.mjs",
     "preview": "vite preview",
     "start": "node .output/server/index.mjs",
     "lint": "eslint .",

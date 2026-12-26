@@ -41,3 +41,31 @@ export function getSentryRelease(
 export function getTracesSampleRate(isProduction: boolean): number {
   return isProduction ? 0.1 : 1.0;
 }
+
+function firstNonEmpty(
+  ...values: Array<string | boolean | undefined>
+): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+  return undefined;
+}
+
+export function getSentryEnvironment(
+  env: Record<string, string | boolean | undefined> = {},
+): string {
+  return (
+    firstNonEmpty(
+      typeof process !== "undefined" ? process.env.VERCEL_ENV : undefined,
+      typeof process !== "undefined" ? process.env.VITE_VERCEL_ENV : undefined,
+      env.VITE_VERCEL_ENV,
+      env.VERCEL_ENV,
+      typeof process !== "undefined" ? process.env.NODE_ENV : undefined,
+    ) ?? "development"
+  );
+}

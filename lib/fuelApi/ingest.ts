@@ -1,4 +1,8 @@
-import { persistFeed } from "./persist";
+import {
+  persistFeed,
+  countActiveStationsForSource,
+  maybePruneRemovedFuels,
+} from "./persist";
 import { fuelAdapters } from "./adapters";
 import {
   PROVIDER_ADAPTER_IDS,
@@ -7,6 +11,7 @@ import {
 } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
+import { errorMessage } from "../retry";
 
 export async function ingestFuelPrices(options?: {
   incremental?: boolean;
@@ -16,6 +21,7 @@ export async function ingestFuelPrices(options?: {
   const allowed = new Set(PROVIDER_ADAPTER_IDS[provider]);
   const adapters = fuelAdapters.filter((adapter) => allowed.has(adapter.id));
   const results = [];
+  const errors: Array<{ step: string; source?: string; error: string }> = [];
 
   for (const adapter of adapters) {
     if (!adapter.enabled()) {
@@ -24,32 +30,59 @@ export async function ingestFuelPrices(options?: {
     }
 
     try {
-      const snapshot =
-        options?.incremental && adapter.fetchIncremental
-          ? await adapter.fetchIncremental()
-          : await adapter.fetchAll();
+      const incremental = Boolean(
+        options?.incremental && adapter.fetchIncremental,
+      );
+      const snapshot = incremental
+        ? await adapter.fetchIncremental?.()
+        : await adapter.fetchAll();
       if (!snapshot) {
         results.push({ source: adapter.id, skipped: true });
         continue;
       }
+      const existingActive = incremental
+        ? 0
+        : await countActiveStationsForSource(snapshot.source);
       const persisted = await persistFeed(snapshot);
-      results.push({ source: adapter.id, skipped: false, ...persisted });
+      const prune = incremental
+        ? { skipped: true, pruned: 0, reason: "incremental" }
+        : await maybePruneRemovedFuels(snapshot, existingActive);
+      results.push({ source: adapter.id, skipped: false, ...persisted, prune });
     } catch (error) {
+      const message = errorMessage(error);
       console.error(`Fuel ingest failed for ${adapter.id}`, error);
+      errors.push({ step: "ingest", source: adapter.id, error: message });
       results.push({
         source: adapter.id,
         skipped: false,
-        error: error instanceof Error ? error.message : "unknown error",
+        error: message,
       });
     }
   }
 
-  const rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+  let rebuilt: Awaited<ReturnType<typeof rebuildSnapshotsForStates>> = [];
+  try {
+    rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+  } catch (error) {
+    const message = errorMessage(error);
+    console.error("Snapshot rebuild failed", error);
+    errors.push({ step: "snapshots", error: message });
+  }
+
   let history: { rows: number } | null = null;
   try {
     history = await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
   } catch (error) {
+    const message = errorMessage(error);
     console.error("Price history rebuild failed", error);
+    errors.push({ step: "history", error: message });
   }
-  return { success: true, provider, results, rebuilt, history };
+  return {
+    success: errors.length === 0,
+    provider,
+    results,
+    rebuilt,
+    history,
+    errors,
+  };
 }

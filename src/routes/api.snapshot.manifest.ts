@@ -14,6 +14,10 @@ export const Route = createFileRoute("/api/snapshot/manifest")({
           manifest,
           etag,
           request.headers.get("if-none-match"),
+          {
+            empty: manifest.stationCount === 0,
+            version: manifest.updatedAt,
+          },
         );
       },
     },

@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
-  "buildCommand": "npm run build:vercel"
+  "buildCommand": "npm run build:vercel",
+  "functions": {
+    "src/routes/api.*.ts": {
+      "maxDuration": 300
+    }
+  }
 }

@@ -5,16 +5,30 @@ import { getPriceTrends } from "@/lib/trends";
 
 const FUEL_TYPES = new Set(["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"]);
 
+function asNumber(value: string | null): number | null {
+  if (!value) return null;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export const Route = createFileRoute("/api/trends")({
   server: {
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
-        const state = parseSnapshotState(url.searchParams.get("state")) ?? "NSW";
+        const state = parseSnapshotState(url.searchParams.get("state"));
         const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
         const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
         const days = url.searchParams.get("days") === "90" ? 90 : 30;
-        const { payload, etag } = await getPriceTrends({ state, fuelType, days });
+        const { payload, etag } = await getPriceTrends({
+          state,
+          fuelType,
+          days,
+          region: url.searchParams.get("region"),
+          lat: asNumber(url.searchParams.get("lat")),
+          lng: asNumber(url.searchParams.get("lng")),
+          price: asNumber(url.searchParams.get("price")),
+        });
         return snapshotResponse(
           payload,
           etag,

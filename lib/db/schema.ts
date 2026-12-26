@@ -137,6 +137,29 @@ export const insertTomorrowPriceSchema = createInsertSchema(tomorrowPrices);
 export const selectTomorrowPriceSchema = createSelectSchema(tomorrowPrices);
 export type TomorrowPrice = z.infer<typeof selectTomorrowPriceSchema>;
 
+export const priceHistoryDaily = sqliteTable(
+  "price_history_daily",
+  {
+    regionKey: text("regionKey").notNull(),
+    fuelType: text("fuelType").notNull(),
+    day: text("day").notNull(),
+    min: real("min").notNull(),
+    p10: real("p10").notNull(),
+    median: real("median").notNull(),
+    p90: real("p90").notNull(),
+    stationCount: integer("stationCount").notNull(),
+    updatedAt: text("updatedAt").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.regionKey, t.fuelType, t.day] }),
+    index("price_history_daily_lookup_idx").on(t.regionKey, t.fuelType, t.day),
+  ],
+);
+
+export const insertPriceHistoryDailySchema = createInsertSchema(priceHistoryDaily);
+export const selectPriceHistoryDailySchema = createSelectSchema(priceHistoryDaily);
+export type PriceHistoryDaily = z.infer<typeof selectPriceHistoryDailySchema>;
+
 export const snapshotCache = sqliteTable("snapshot_cache", {
   key: text("key").primaryKey(),
   etag: text("etag").notNull(),

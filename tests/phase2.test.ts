@@ -5,8 +5,9 @@ import { detectHikeWatch, cycleVerdict, fixtureCycleSeries } from "../lib/cycle"
 import { compareBestNetSavings } from "../lib/best-sort";
 import { stationMatchesFilters } from "../lib/station-filters";
 import { formatTomorrowDelta, isWaTomorrowWindow } from "../lib/tomorrow";
-import { evaluateWatchlistAlerts } from "../lib/alerts";
 import { buildSpotlight, suburbFromAddress } from "../lib/spotlight";
+import { classifyRegion } from "../lib/regions";
+import { priceVerdict, summariseHistory } from "../lib/verdict";
 import { formatPriceAge } from "../lib/price-age";
 import type { StateSnapshot } from "../lib/snapshot";
 
@@ -94,14 +95,25 @@ describe("station filters", () => {
   });
 });
 
-describe("watchlist, tomorrow prices, and spotlight", () => {
-  it("alerts when a favourite drops to the target", () => {
-    const alerts = evaluateWatchlistAlerts({
-      favourites: [1],
-      targets: { "1": 180 },
-      stations: [{ id: 1, name: "Bondi Beach 7-Eleven", price: 179.4 }],
+describe("regions, verdicts, tomorrow prices, and spotlight", () => {
+  it("classifies Sydney and regional NSW separately", () => {
+    expect(classifyRegion(-33.8688, 151.2093, "NSW").key).toBe("sydney");
+    expect(classifyRegion(-32.25, 148.6, "NSW").key).toBe("regional-nsw");
+  });
+
+  it("labels a price near the 30d low as a great price", () => {
+    const stats = summariseHistory([
+      { min: 170, p10: 172, median: 180, p90: 190, max: 194 },
+      { min: 168, p10: 171, median: 176, p90: 188, max: 191 },
+    ]);
+    expect(stats).toBeTruthy();
+    const verdict = priceVerdict({
+      price: 172.4,
+      stats: stats!,
+      regionLabel: "Greater Sydney",
     });
-    expect(alerts).toHaveLength(1);
+    expect(verdict.id).toBe("great");
+    expect(verdict.detail).toMatch(/30d low|below Greater Sydney/);
   });
 
   it("formats WA tomorrow deltas", () => {

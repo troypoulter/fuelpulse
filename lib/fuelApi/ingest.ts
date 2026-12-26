@@ -6,6 +6,7 @@ import {
   type IngestProvider,
 } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
+import { rebuildPriceHistory } from "../history";
 
 export async function ingestFuelPrices(options?: {
   incremental?: boolean;
@@ -44,5 +45,10 @@ export async function ingestFuelPrices(options?: {
   }
 
   const rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+  try {
+    await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
+  } catch (error) {
+    console.error("Price history rebuild failed", error);
+  }
   return { success: true, provider, results, rebuilt };
 }

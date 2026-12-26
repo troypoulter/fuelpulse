@@ -1,27 +1,30 @@
 import { createHash } from "node:crypto";
-import { and, eq, gte } from "drizzle-orm";
-import { db } from "./db";
-import { currentPrices, prices } from "./db/schema";
 import {
-  cycleVerdict,
-  detectHikeWatch,
-  fixtureCycleSeries,
-  mergeHistoryWithFixture,
-  type CyclePoint,
-  type CycleVerdict,
-  type HikeWatch,
-} from "./cycle";
-import { median } from "./search-local";
+  cycleFillVerdict,
+  priceVerdict,
+  summariseHistory,
+  type PriceVerdict,
+} from "./verdict";
+import {
+  readDailyHistory,
+  resolveRequestRegion,
+  type DailyHistoryPoint,
+} from "./history";
+import type { PriceRegion } from "./regions";
 import type { AuState } from "./states";
 
 export type TrendsPayload = {
   state: AuState;
+  region: string;
+  regionLabel: string;
   fuelType: string;
   days: number;
-  series: CyclePoint[];
-  verdict: CycleVerdict;
-  hike: HikeWatch;
-  source: "history" | "fixture" | "mixed";
+  series: DailyHistoryPoint[];
+  stats: { low: number; average: number; high: number } | null;
+  verdict: PriceVerdict | null;
+  cycle: { label: string; detail: string };
+  fallback: boolean;
+  source: "history" | "empty";
   updatedAt: string;
 };
 
@@ -32,130 +35,75 @@ function hashPayload(payload: string): string {
   return `"${createHash("sha1").update(payload).digest("hex")}"`;
 }
 
-function dayKey(iso: string): string {
-  return iso.slice(0, 10);
-}
-
 export async function getPriceTrends(options: {
-  state: AuState;
+  state?: AuState | null;
   fuelType: string;
   days: number;
+  region?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  price?: number | null;
 }): Promise<{ payload: TrendsPayload; etag: string }> {
   const days = options.days === 90 ? 90 : 30;
-  const cacheKey = `${options.state}|${options.fuelType}|${days}`;
+  const region = resolveRequestRegion({
+    region: options.region,
+    lat: options.lat,
+    lng: options.lng,
+    state: options.state,
+  });
+  const cacheKey = `${region.key}|${options.fuelType}|${days}|${options.price ?? ""}`;
   const cached = memoryCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return { payload: cached.payload, etag: cached.etag };
   }
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  let historyRows: Array<{ price: number; lastUpdatedUTC: string; stationCode: string }> = [];
-  let currentRows: Array<{ price: number; stationCode: string }> = [];
-
+  let series: DailyHistoryPoint[] = [];
+  let resolved: PriceRegion = region;
+  let fallback = false;
   try {
-    historyRows = await db
-      .select({
-        price: prices.price,
-        lastUpdatedUTC: prices.lastUpdatedUTC,
-        stationCode: prices.stationCode,
-      })
-      .from(prices)
-      .where(
-        and(
-          eq(prices.state, options.state),
-          eq(prices.fuelType, options.fuelType),
-          gte(prices.lastUpdatedUTC, since),
-        ),
-      );
-
-    currentRows = await db
-      .select({
-        price: currentPrices.price,
-        stationCode: currentPrices.stationCode,
-      })
-      .from(currentPrices)
-      .where(
-        and(eq(currentPrices.state, options.state), eq(currentPrices.fuelType, options.fuelType)),
-      );
+    const history = await readDailyHistory({
+      region,
+      fuelType: options.fuelType,
+      days,
+    });
+    series = history.series;
+    resolved = history.region;
+    fallback = history.fallback;
   } catch {
-    historyRows = [];
-    currentRows = [];
+    series = [];
   }
 
-  const byDay = new Map<string, number[]>();
-  const latestByStationDay = new Map<string, { price: number; day: string }>();
-  for (const row of historyRows) {
-    const day = dayKey(row.lastUpdatedUTC);
-    const key = `${row.stationCode}|${day}`;
-    const existing = latestByStationDay.get(key);
-    if (!existing || row.lastUpdatedUTC >= existing.day) {
-      latestByStationDay.set(key, { price: row.price, day: row.lastUpdatedUTC });
-    }
-  }
-  for (const [key, row] of latestByStationDay) {
-    const day = key.split("|")[1] ?? "";
-    const list = byDay.get(day) ?? [];
-    list.push(row.price);
-    byDay.set(day, list);
-  }
-
-  const history: CyclePoint[] = [...byDay.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([date, values]) => ({
-      date,
-      median: Math.round(median(values) * 10) / 10,
-      min: Math.min(...values),
-      max: Math.max(...values),
-    }));
-
-  const currentMedian =
-    currentRows.length > 0
-      ? median(currentRows.map((row) => row.price))
-      : (history[history.length - 1]?.median ?? 180);
-
-  const fixture = fixtureCycleSeries({
-    days,
-    median: currentMedian,
-    state: options.state,
-    fuelType: options.fuelType,
-  });
-  const series = mergeHistoryWithFixture(history, fixture).slice(-days);
-  const source =
-    history.length >= 21 ? "history" : history.length > 0 ? "mixed" : "fixture";
-
-  const previousByStation = new Map<string, number>();
-  const daysSorted = [...byDay.keys()].sort();
-  const previousDay = daysSorted.length >= 2 ? daysSorted[daysSorted.length - 2] : daysSorted[0];
-  if (previousDay) {
-    for (const row of historyRows) {
-      if (dayKey(row.lastUpdatedUTC) === previousDay) {
-        previousByStation.set(row.stationCode, row.price);
+  const statsRaw = summariseHistory(series);
+  const stats = statsRaw
+    ? {
+        low: Math.round(statsRaw.low * 10) / 10,
+        average: Math.round(statsRaw.average * 10) / 10,
+        high: Math.round(statsRaw.high * 10) / 10,
       }
-    }
-  }
+    : null;
+  const comparePrice = options.price ?? statsRaw?.latestMedian ?? null;
+  const verdict =
+    statsRaw && comparePrice != null
+      ? priceVerdict({
+          price: comparePrice,
+          stats: statsRaw,
+          regionLabel: resolved.label,
+          days,
+        })
+      : null;
 
-  const pairedCurrent: number[] = [];
-  const pairedPrevious: number[] = [];
-  for (const row of currentRows) {
-    const previous = previousByStation.get(row.stationCode);
-    if (previous === undefined) continue;
-    pairedCurrent.push(row.price);
-    pairedPrevious.push(previous);
-  }
-
-  const hike = detectHikeWatch(
-    pairedCurrent.length ? pairedCurrent : currentRows.map((row) => row.price),
-    pairedPrevious.length ? pairedPrevious : currentRows.map((row) => row.price),
-  );
-  const verdict = cycleVerdict(series, hike);
   const payload: TrendsPayload = {
-    state: options.state,
+    state: resolved.state,
+    region: resolved.key,
+    regionLabel: resolved.label,
     fuelType: options.fuelType,
     days,
     series,
+    stats,
     verdict,
-    hike,
-    source,
+    cycle: cycleFillVerdict(statsRaw),
+    fallback,
+    source: series.length ? "history" : "empty",
     updatedAt: new Date().toISOString(),
   };
   const etag = hashPayload(JSON.stringify({ ...payload, updatedAt: "" }));

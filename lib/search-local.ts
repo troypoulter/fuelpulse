@@ -133,10 +133,45 @@ export function filterSnapshotStations(
 export function median(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
+  return medianOfSorted(sorted);
+}
+
+export function medianOfSorted(sorted: number[]): number {
+  if (sorted.length === 0) return 0;
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0
     ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
     : (sorted[mid] ?? 0);
+}
+
+export function percentileOfSorted(sorted: number[], percentile: number): number {
+  if (sorted.length === 0) return 0;
+  const index = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.round((sorted.length - 1) * percentile)),
+  );
+  return sorted[index] ?? 0;
+}
+
+export function priceToneThresholds(prices: number[]): {
+  q1: number;
+  median: number;
+} {
+  if (prices.length === 0) return { q1: 0, median: 0 };
+  const sorted = [...prices].sort((a, b) => a - b);
+  return {
+    q1: sorted[Math.floor((sorted.length - 1) * 0.25)] ?? 0,
+    median: medianOfSorted(sorted),
+  };
+}
+
+export function toneFromThresholds(
+  price: number,
+  thresholds: { q1: number; median: number },
+): "cheap" | "mid" | "high" {
+  if (price <= thresholds.q1) return "cheap";
+  if (price <= thresholds.median) return "mid";
+  return "high";
 }
 
 export function quartileTone(
@@ -144,12 +179,7 @@ export function quartileTone(
   prices: number[],
 ): "cheap" | "mid" | "high" {
   if (prices.length === 0) return "mid";
-  const sorted = [...prices].sort((a, b) => a - b);
-  const q1 = sorted[Math.floor((sorted.length - 1) * 0.25)] ?? price;
-  const med = median(sorted);
-  if (price <= q1) return "cheap";
-  if (price <= med) return "mid";
-  return "high";
+  return toneFromThresholds(price, priceToneThresholds(prices));
 }
 
 export function tankSavings(

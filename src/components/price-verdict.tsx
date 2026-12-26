@@ -1,0 +1,32 @@
+import type { PriceVerdict } from "@/lib/verdict";
+import { cn } from "@/lib/utils";
+
+const TONE: Record<PriceVerdict["id"], string> = {
+  great: "bg-emerald-600 text-white",
+  good: "bg-emerald-700/90 text-white",
+  average: "bg-slate-600 text-white",
+  high: "bg-amber-600 text-white",
+};
+
+export function PriceVerdictBadge({
+  verdict,
+  compact = false,
+}: {
+  verdict: PriceVerdict | null | undefined;
+  compact?: boolean;
+}) {
+  if (!verdict) return null;
+  return (
+    <span
+      data-testid="price-verdict"
+      data-verdict={verdict.id}
+      className={cn(
+        "inline-flex items-center rounded-full font-medium tracking-tight",
+        compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs",
+        TONE[verdict.id],
+      )}
+    >
+      {verdict.label}
+    </span>
+  );
+}

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Info,
   List,
   LocateFixed,
   MapPinned,
   Moon,
-  RefreshCw,
   Star,
   Sun,
+  TrendingUp,
+  X,
 } from "lucide-react";
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { StationCard } from "@/src/components/station-card";
@@ -16,30 +16,27 @@ import { StationMapPanel } from "@/src/components/station-map-panel";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
 import {
-  DiscountPanel,
   FilterPanel,
-  SpotlightPanel,
+  PriceCycleSheet,
   ToolChip,
-  TrendsPanel,
 } from "@/src/components/phase2-panels";
+import { PriceVerdictBadge } from "@/src/components/price-verdict";
+import { PriceCycleChart } from "@/src/components/price-cycle-chart";
 import { directionsUrl } from "@/lib/directions";
 import {
   formatDistance,
   formatPrice,
-  formatSavings,
   formatTankCost,
 } from "@/lib/format";
 import {
   DEFAULT_PREFS,
   readPrefs,
-  setWatchTarget,
   toggleFavourite,
   writePrefs,
   type FuelPrefs,
 } from "@/lib/prefs";
 import {
   filterSnapshotStations,
-  median,
   snapshotStationToSearchResult,
   stationNetPrice,
   stationPumpPrice,
@@ -76,13 +73,9 @@ import { octaneUpgradeHint } from "@/lib/octane";
 import { formatPriceAge } from "@/lib/price-age";
 import { formatTomorrowDelta } from "@/lib/tomorrow";
 import { filtersActive, stationMatchesFilters } from "@/lib/station-filters";
-import { buildSpotlight } from "@/lib/spotlight";
-import {
-  evaluateWatchlistAlerts,
-  hikeAlert,
-  type PriceAlert,
-} from "@/lib/alerts";
-import type { CycleVerdict, HikeWatch } from "@/lib/cycle";
+import { classifyRegion } from "@/lib/regions";
+import type { DailyHistoryPoint } from "@/lib/history";
+import { priceVerdict, summariseHistory, type PriceVerdict } from "@/lib/verdict";
 
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
@@ -95,15 +88,7 @@ type Bounds = {
   maxLng: number;
 };
 
-type SheetSnap = "peek" | "half" | "full";
-type AppView = "map" | "list" | "favourites" | "spotlight";
-type Overlay = "filters" | "discounts" | "trends" | null;
-
-const SHEET_HEIGHT: Record<SheetSnap, string> = {
-  peek: "11.75rem",
-  half: "52dvh",
-  full: "86dvh",
-};
+type SheetKind = "none" | "station" | "list" | "cycle";
 
 function boundsEqual(left: Bounds | null, right: Bounds) {
   if (!left) return false;
@@ -113,27 +98,6 @@ function boundsEqual(left: Bounds | null, right: Bounds) {
     left.minLng === right.minLng &&
     left.maxLng === right.maxLng
   );
-}
-
-async function showBrowserAlert(alert: PriceAlert) {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
-  try {
-    if (Notification.permission === "default") {
-      await Notification.requestPermission();
-    }
-    if (Notification.permission !== "granted") return;
-    const registration = await navigator.serviceWorker?.getRegistration();
-    if (registration) {
-      await registration.showNotification(alert.title, {
-        body: alert.body,
-        tag: alert.id,
-      });
-      return;
-    }
-    new Notification(alert.title, { body: alert.body, tag: alert.id });
-  } catch {
-    // Unsupported or blocked notification surfaces still keep the in-app banner.
-  }
 }
 
 export function FuelMapApp({
@@ -161,9 +125,11 @@ export function FuelMapApp({
   const [tankSize, setTankSize] = useState(initialSearch?.tankSize ?? 50);
   const [radius] = useState(initialSearch?.radius ?? 8);
   const [sortBy, setSortBy] = useState(initialSearch?.sortBy ?? "price");
-  const [view, setView] = useState<AppView>("map");
-  const [overlay, setOverlay] = useState<Overlay>(null);
-  const [sheet, setSheet] = useState<SheetSnap>("peek");
+  const [listMode, setListMode] = useState<"list" | "favourites">("list");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetKind>("none");
+  const [renderedSheet, setRenderedSheet] = useState<SheetKind>("none");
+  const [sheetEntered, setSheetEntered] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
@@ -171,16 +137,12 @@ export function FuelMapApp({
   const [fitBounds, setFitBounds] = useState<GeoBounds | null>(null);
   const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
-  const [coverageOpen, setCoverageOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
-  const dragStartY = useRef<number | null>(null);
-  const dragStartHeight = useRef<number>(0);
-  const dragHeightRef = useRef<number | null>(null);
+  const [regionKey, setRegionKey] = useState("sydney");
+  const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
+  const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
   const viewportTimer = useRef<number | null>(null);
   const snapshotsRef = useRef(snapshots);
-  const seenAlerts = useRef(new Set<string>());
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -235,6 +197,11 @@ export function FuelMapApp({
     applyTheme(prefs.theme ?? "system");
     setTheme(resolveTheme(prefs.theme ?? "system"));
   }, [prefs.theme]);
+
+  useEffect(() => {
+    const region = classifyRegion(lat, lng, activeState);
+    setRegionKey(region.key);
+  }, [lat, lng, activeState]);
 
   const persistLocation = useCallback(
     (
@@ -386,6 +353,39 @@ export function FuelMapApp({
     else void loadStateSnapshot(needed).then(mergeSnapshot).catch(() => undefined);
   }, [lat, lng, activeState, mergeSnapshot]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSheet("none");
+        setFiltersOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams({
+      fuelType,
+      days: "30",
+      region: regionKey,
+      lat: String(lat),
+      lng: String(lng),
+    });
+    void fetch(`/api/trends?${params.toString()}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { series?: DailyHistoryPoint[]; regionLabel?: string } | null) => {
+        if (cancelled || !payload) return;
+        setHistorySeries(payload.series ?? []);
+        if (payload.regionLabel) setHistoryLabel(payload.regionLabel);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [fuelType, regionKey, lat, lng]);
+
   const snapshotById = useMemo(() => {
     const map = new Map<number, CachedStateSnapshot["stations"][number]>();
     for (const snapshot of snapshots) {
@@ -395,6 +395,20 @@ export function FuelMapApp({
   }, [snapshots]);
 
   const truePriceOn = discountsActive(prefs.discounts);
+  const historyStats = useMemo(() => summariseHistory(historySeries), [historySeries]);
+
+  const verdictFor = useCallback(
+    (price: number | undefined): PriceVerdict | null => {
+      if (price === undefined || !historyStats) return null;
+      return priceVerdict({
+        price,
+        stats: historyStats,
+        regionLabel: historyLabel,
+        days: 30,
+      });
+    },
+    [historyStats, historyLabel],
+  );
 
   const stations = useMemo(() => {
     if (!bounds) return [];
@@ -404,7 +418,7 @@ export function FuelMapApp({
       radiusKm: Math.max(radius, 12),
       fuelType,
       sortBy,
-      favouritesOnly: view === "favourites",
+      favouritesOnly: listMode === "favourites" && sheet === "list",
       favouriteIds: prefs.favourites,
       bounds,
       discounts: prefs.discounts,
@@ -419,7 +433,8 @@ export function FuelMapApp({
     radius,
     fuelType,
     sortBy,
-    view,
+    listMode,
+    sheet,
     prefs.favourites,
     prefs.discounts,
     prefs.filters,
@@ -435,24 +450,18 @@ export function FuelMapApp({
   const nearbyAverage = prices.length
     ? prices.reduce((sum, price) => sum + price, 0) / prices.length
     : Infinity;
-  const nearbyMedian = median(prices);
   const cheapest = stations.find(
     (station) => stationNetPrice(station, fuelType, prefs.discounts) === lowestPrice,
   );
-  const selectedStation =
-    snapshots
-      .flatMap((snapshot) =>
-        filterSnapshotStations([snapshot], {
-          lat,
-          lng,
-          radiusKm: 5000,
-          fuelType,
-          sortBy: "distance",
-        }),
-      )
-      .find((station) => station.id === selectedId) ??
-    stations.find((station) => station.id === selectedId) ??
-    null;
+
+  const selectedStation = useMemo(() => {
+    if (selectedId == null) return null;
+    const snapshot = snapshotById.get(selectedId);
+    if (snapshot) {
+      return snapshotStationToSearchResult(snapshot, { lat, lng });
+    }
+    return stations.find((station) => station.id === selectedId) ?? null;
+  }, [selectedId, snapshotById, lat, lng, stations]);
 
   const mapStations = useMemo(() => {
     const origin = { lat, lng };
@@ -460,7 +469,7 @@ export function FuelMapApp({
     return snapshots
       .flatMap((snapshot) => snapshot.stations)
       .filter((station) =>
-        view === "favourites" ? favouriteIds.has(station.id) : true,
+        listMode === "favourites" && sheet === "list" ? favouriteIds.has(station.id) : true,
       )
       .filter((station) =>
         stationMatchesFilters(
@@ -481,79 +490,19 @@ export function FuelMapApp({
         const price = truePriceOn
           ? netPriceForStation(pump, prefs.discounts, station.brand, station.name).net
           : pump;
-        return [
-          {
-            ...result,
-            price,
-            upgrade: octaneUpgradeHint(fuelType, station.prices),
-          },
-        ];
+        return [{ ...result, price }];
       });
-  }, [snapshots, lat, lng, fuelType, view, prefs.favourites, prefs.filters, prefs.discounts, truePriceOn]);
-
-  const activeSnapshot = snapshots.find((snapshot) => snapshot.state === activeState) ?? snapshots[0] ?? null;
-  const spotlight = useMemo(
-    () => (activeSnapshot ? buildSpotlight(activeSnapshot, fuelType) : null),
-    [activeSnapshot, fuelType],
-  );
-
-  useEffect(() => {
-    const priced = snapshots.flatMap((snapshot) =>
-      snapshot.stations.flatMap((station) => {
-        const price = station.prices[fuelType];
-        return price === undefined ? [] : [{ id: station.id, name: station.name, price }];
-      }),
-    );
-    const nextAlerts = evaluateWatchlistAlerts({
-      favourites: prefs.favourites,
-      targets: prefs.watchTargets,
-      stations: priced,
-    });
-
-    const apply = (hike?: HikeWatch, verdict?: CycleVerdict) => {
-      const combined = [...nextAlerts];
-      if (prefs.hikeWatchAlerts && hike?.detected) {
-        combined.push(hikeAlert(activeState, hike.jumpedShare));
-      } else if (prefs.hikeWatchAlerts && verdict?.id === "hike") {
-        combined.push(hikeAlert(activeState, hike?.jumpedShare ?? 0));
-      }
-      setAlerts((current) =>
-        current.length === combined.length &&
-        current.every((alert, index) => alert.id === combined[index]?.id)
-          ? current
-          : combined,
-      );
-      for (const alert of combined) {
-        if (seenAlerts.current.has(alert.id)) continue;
-        seenAlerts.current.add(alert.id);
-        void showBrowserAlert(alert);
-      }
-    };
-
-    if (!prefs.hikeWatchAlerts) {
-      apply();
-      return;
-    }
-
-    let cancelled = false;
-    void fetch(`/api/trends?state=${activeState}&fuelType=${fuelType}&days=30`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { hike?: HikeWatch; verdict?: CycleVerdict } | null) => {
-        if (!cancelled) apply(payload?.hike, payload?.verdict);
-      })
-      .catch(() => {
-        if (!cancelled) apply();
-      });
-    return () => {
-      cancelled = true;
-    };
   }, [
     snapshots,
+    lat,
+    lng,
     fuelType,
+    listMode,
+    sheet,
     prefs.favourites,
-    prefs.watchTargets,
-    prefs.hikeWatchAlerts,
-    activeState,
+    prefs.filters,
+    prefs.discounts,
+    truePriceOn,
   ]);
 
   const locate = () => {
@@ -567,43 +516,27 @@ export function FuelMapApp({
     });
   };
 
-  const openList = (next: AppView) => {
-    setView((current) => (current === next ? "map" : next));
-    setSheet("half");
-    setSelectedId(null);
-    setOverlay(null);
-  };
-
-  const sheetHeightPx = () => {
-    if (typeof window === "undefined") return 116;
-    if (sheet === "peek") return 188;
-    if (sheet === "half") return window.innerHeight * 0.52;
-    return window.innerHeight * 0.86;
-  };
-
-  const snapFromHeight = (height: number) => {
-    const viewport = window.innerHeight;
-    const peek = 188;
-    const half = viewport * 0.52;
-    const full = viewport * 0.86;
-    const snaps: Array<[SheetSnap, number]> = [
-      ["peek", peek],
-      ["half", half],
-      ["full", full],
-    ];
-    const nearest = snaps.reduce((best, candidate) =>
-      Math.abs(height - candidate[1]) < Math.abs(height - best[1]) ? candidate : best,
-    )[0];
-    setSheet(nearest);
-    if (nearest === "peek") {
-      setView("map");
-      setSelectedId(null);
-    }
+  const closeSheet = () => {
+    setSheet("none");
   };
 
   const cheapestNet = cheapest
     ? stationNetPrice(cheapest, fuelType, prefs.discounts) ?? 0
     : 0;
+  const cheapestVerdict = verdictFor(cheapest ? cheapestNet : undefined);
+  useEffect(() => {
+    if (sheet !== "none") {
+      setRenderedSheet(sheet);
+      const frame = window.requestAnimationFrame(() => setSheetEntered(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    setSheetEntered(false);
+    const timer = window.setTimeout(() => {
+      setRenderedSheet("none");
+      setSelectedId(null);
+    }, 340);
+    return () => window.clearTimeout(timer);
+  }, [sheet]);
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-background text-foreground">
@@ -614,7 +547,7 @@ export function FuelMapApp({
         selectedId={selectedId}
         onSelect={(id) => {
           setSelectedId(id);
-          setSheet("half");
+          setSheet("station");
         }}
         onMoveEnd={handleMoveEnd}
         className="absolute inset-0 h-full rounded-none"
@@ -624,7 +557,7 @@ export function FuelMapApp({
         fitKey={fitKey}
       />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
           <div className="flex items-center gap-2">
             <Link
@@ -677,16 +610,6 @@ export function FuelMapApp({
             </button>
           </div>
 
-          {alerts[0] ? (
-            <div
-              data-testid="alert-banner"
-              className="rounded-xl border border-border bg-card/95 px-3 py-2 text-xs"
-            >
-              <p className="font-medium">{alerts[0].title}</p>
-              <p className="text-muted-foreground">{alerts[0].body}</p>
-            </div>
-          ) : null}
-
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none]">
             {MAP_FUEL_PILLS.map((code) => (
               <button
@@ -710,335 +633,226 @@ export function FuelMapApp({
               testId="open-filters"
               label="Filters"
               icon="filter"
-              active={filtersActive(prefs.filters) || overlay === "filters"}
-              onClick={() => setOverlay((current) => (current === "filters" ? null : "filters"))}
-            />
-            <ToolChip
-              testId="open-discounts"
-              label="True Price"
-              icon="discount"
-              active={truePriceOn || overlay === "discounts"}
-              onClick={() => setOverlay((current) => (current === "discounts" ? null : "discounts"))}
+              active={filtersActive(prefs.filters) || truePriceOn || filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
             />
             <ToolChip
               testId="open-trends"
-              label="Trends"
+              label="Cycle"
               icon="trends"
-              active={overlay === "trends"}
-              onClick={() => setOverlay((current) => (current === "trends" ? null : "trends"))}
+              active={sheet === "cycle"}
+              onClick={() => {
+                setFiltersOpen(false);
+                setSelectedId(null);
+                setSheet((current) => (current === "cycle" ? "none" : "cycle"));
+              }}
             />
-            <ToolChip
-              testId="open-spotlight"
-              label="Spotlight"
-              icon="spotlight"
-              active={view === "spotlight"}
-              onClick={() => openList("spotlight")}
-            />
-            <button
-              type="button"
-              className={cn(
-                "hidden shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium md:inline-flex md:items-center",
-                view === "list"
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-card/95",
-              )}
-              onClick={() => openList("list")}
-            >
-              <List className="mr-1 inline h-3.5 w-3.5" />
-              List
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "hidden shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium md:inline-flex md:items-center",
-                view === "favourites"
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-card/95",
-              )}
-              onClick={() => openList("favourites")}
-            >
-              <Star className="mr-1 inline h-3.5 w-3.5" />
-              Favourites
-            </button>
           </div>
 
-          {overlay === "filters" ? (
+          {filtersOpen ? (
             <FilterPanel
               filters={prefs.filters}
-              onChange={(filters) => setPrefs(writePrefs({ filters }))}
-              onClose={() => setOverlay(null)}
-            />
-          ) : null}
-          {overlay === "discounts" ? (
-            <DiscountPanel
               discounts={prefs.discounts}
-              tankSize={tankSize}
-              consumption={prefs.consumption}
-              onChange={(discounts) => setPrefs(writePrefs({ discounts }))}
-              onCarChange={({ tankSize: nextTank, consumption }) => {
-                setTankSize(nextTank);
-                setPrefs(writePrefs({ tankSize: nextTank, consumption }));
-              }}
-              onClose={() => setOverlay(null)}
-            />
-          ) : null}
-          {overlay === "trends" ? (
-            <TrendsPanel
-              state={activeState}
-              fuelType={fuelType}
-              onClose={() => setOverlay(null)}
+              onFiltersChange={(filters) => setPrefs(writePrefs({ filters }))}
+              onDiscountsChange={(discounts) => setPrefs(writePrefs({ discounts }))}
+              onClose={() => setFiltersOpen(false)}
             />
           ) : null}
         </div>
       </div>
 
-      <div className="absolute left-3 z-20 flex items-center gap-2" style={{ bottom: `calc(${SHEET_HEIGHT[sheet]} + 0.75rem)` }}>
-        <button
-          type="button"
-          className="rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs text-muted-foreground"
-          onClick={() => void revalidateActive(true)}
-        >
-          {freshness}
-          <RefreshCw className="ml-1 inline h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          className="rounded-full border border-border bg-card/95 p-1.5 text-muted-foreground"
-          onClick={() => setCoverageOpen((open) => !open)}
-          aria-label="Coverage information"
-        >
-          <Info className="h-4 w-4" />
-        </button>
-      </div>
-
-      {coverageOpen ? (
-        <div
-          className="absolute left-3 z-30 max-w-xs rounded-xl border border-border bg-card p-3 text-sm"
-          style={{ bottom: `calc(${SHEET_HEIGHT[sheet]} + 3.25rem)` }}
-        >
-          <p className="font-medium">Coverage</p>
-          <p className="mt-1 text-muted-foreground">
-            Live prices in NSW, ACT, TAS and WA. Victoria, Queensland, South
-            Australia and the NT turn on when API tokens are configured.
-          </p>
-        </div>
-      ) : null}
-
-      <section
-        className="fuel-sheet absolute inset-x-0 bottom-0 z-30 mx-auto flex max-w-3xl flex-col rounded-t-2xl border border-border bg-card md:right-4 md:left-auto md:w-[400px] md:rounded-2xl"
-        style={{ height: dragHeight ?? SHEET_HEIGHT[sheet] }}
-      >
-        <button
-          type="button"
-          className="flex w-full flex-col items-center px-4 pb-2 pt-2"
-          aria-label="Resize station sheet"
-          onPointerDown={(event) => {
-            dragStartY.current = event.clientY;
-            dragStartHeight.current = sheetHeightPx();
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerMove={(event) => {
-            if (dragStartY.current == null) return;
-            const next = Math.min(
-              window.innerHeight * 0.86,
-              Math.max(96, dragStartHeight.current + (dragStartY.current - event.clientY)),
-            );
-            dragHeightRef.current = next;
-            setDragHeight(next);
-          }}
-          onPointerUp={() => {
-            if (dragStartY.current == null) return;
-            snapFromHeight(dragHeightRef.current ?? dragStartHeight.current);
-            dragStartY.current = null;
-            dragHeightRef.current = null;
-            setDragHeight(null);
-          }}
-          onPointerCancel={() => {
-            dragStartY.current = null;
-            dragHeightRef.current = null;
-            setDragHeight(null);
-          }}
-        >
-          <span className="h-1 w-10 rounded-full bg-border" />
-        </button>
-
-        {selectedStation ? (
-          <StationSheet
-            station={selectedStation}
-            fuelType={fuelType}
-            tankSize={tankSize}
-            nearbyMedian={nearbyMedian}
-            discounts={prefs.discounts}
-            tomorrowPrice={snapshotById.get(selectedStation.id)?.tomorrow?.[fuelType]}
-            favourite={prefs.favourites.includes(selectedStation.id)}
-            watchTarget={prefs.watchTargets[String(selectedStation.id)]}
-            onToggleFavourite={() => setPrefs(toggleFavourite(selectedStation.id))}
-            onSetWatchTarget={(price) => setPrefs(setWatchTarget(selectedStation.id, price))}
-            onClose={() => {
-              setSelectedId(null);
-              setSheet(view === "map" ? "peek" : "half");
-            }}
-          />
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {renderedSheet === "none" ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
             {cheapest ? (
               <button
                 type="button"
                 data-testid="cheapest-nearby"
-                className="mb-2 flex items-center justify-between rounded-xl border border-border px-3 py-2 text-left"
+                className="flex items-center justify-between rounded-2xl border border-border bg-card/95 px-3 py-2.5 text-left shadow-sm"
                 onClick={() => {
                   setSelectedId(cheapest.id);
-                  setSheet("half");
+                  setSheet("station");
                 }}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <BrandLogo brand={cheapest.brand} name={cheapest.name} size={26} />
+                  <BrandLogo brand={cheapest.brand} name={cheapest.name} size={28} />
                   <div className="min-w-0">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                      Cheapest nearby
+                      Cheapest in view
                     </p>
                     <p className="truncate text-sm font-medium">{cheapest.name}</p>
-                    <StationHours
-                      openingHours={cheapest.openingHours}
-                      is24Hours={cheapest.is24Hours}
-                      state={cheapest.state}
-                      compact
-                    />
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="flex items-center gap-2">
+                  <PriceVerdictBadge verdict={cheapestVerdict} compact />
                   <p className="font-mono text-lg font-semibold tabular-nums">
                     {formatPrice(cheapestNet)}
-                  </p>
-                  <p className="font-mono text-xs tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {formatSavings(tankSavings(cheapestNet, nearbyAverage, tankSize))}
                   </p>
                 </div>
               </button>
             ) : (
-              <p className="px-1 py-2 text-sm text-muted-foreground">
+              <p className="rounded-2xl border border-border bg-card/95 px-3 py-2 text-sm text-muted-foreground">
                 {snapshots.length === 0 || !bounds ? "Loading prices…" : "No stations in view"}
               </p>
             )}
-
-            <div className="mb-2 flex gap-2 md:hidden">
+            <div className="flex gap-2">
               <button
                 type="button"
-                className={cn(
-                  "inline-flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-medium",
-                  view === "list"
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border",
-                )}
-                onClick={() => openList("list")}
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-card/95 text-sm font-medium"
+                onClick={() => {
+                  setListMode("list");
+                  setSelectedId(null);
+                  setSheet("list");
+                }}
               >
                 <List className="mr-1 h-3.5 w-3.5" />
                 List
               </button>
               <button
                 type="button"
-                className={cn(
-                  "inline-flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-medium",
-                  view === "favourites"
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border",
-                )}
-                onClick={() => openList("favourites")}
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-card/95 text-sm font-medium"
+                onClick={() => {
+                  setSelectedId(null);
+                  setSheet("cycle");
+                }}
               >
-                <Star className="mr-1 h-3.5 w-3.5" />
-                Favourites
+                <TrendingUp className="mr-1 h-3.5 w-3.5" />
+                Price Cycle
+              </button>
+            </div>
+            <p className="text-center text-[11px] text-muted-foreground">{freshness}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {renderedSheet !== "none" ? (
+        <>
+          <button
+            type="button"
+            aria-label="Dismiss panel"
+            className={cn(
+              "fuel-sheet-backdrop absolute inset-0 z-30 bg-black/25",
+              sheetEntered && "is-open",
+            )}
+            onClick={closeSheet}
+          />
+          <section
+            data-testid="app-sheet"
+            className={cn(
+              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[86dvh] max-w-3xl flex-col rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              sheetEntered && "is-open",
+            )}
+          >
+            <div className="flex items-center justify-between px-4 pb-1 pt-3">
+              <span className="mx-auto h-1 w-10 rounded-full bg-border md:hidden" />
+              <button
+                type="button"
+                className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground"
+                onClick={closeSheet}
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            {sheet !== "peek" && view !== "spotlight" ? (
-              <div className="mb-2 flex gap-1.5">
-                {(
-                  [
-                    ["price", "Cheapest"],
-                    ["distance", "Closest"],
-                    ["best", "Best"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    data-testid={`sort-${value}`}
-                    className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs",
-                      sortBy === value
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border",
-                    )}
-                    onClick={() => {
-                      setSortBy(value);
-                      setPrefs(writePrefs({ sortBy: value }));
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {view === "favourites" && sheet !== "peek" ? (
-              <label className="mb-2 flex items-center justify-between rounded-xl border border-border px-3 py-2 text-xs">
-                <span>Hike Watch alerts</span>
-                <input
-                  data-testid="hike-watch-toggle"
-                  type="checkbox"
-                  checked={prefs.hikeWatchAlerts}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    setPrefs(writePrefs({ hikeWatchAlerts: enabled }));
-                    if (enabled && "Notification" in window && Notification.permission === "default") {
-                      void Notification.requestPermission();
-                    }
-                  }}
-                />
-              </label>
-            ) : null}
-
-            {sheet !== "peek" && view === "spotlight" ? (
-              <SpotlightPanel
-                spotlight={spotlight}
-                onSelect={(id) => {
-                  setSelectedId(id);
-                  setSheet("half");
-                }}
-                onClose={() => {
-                  setView("map");
-                  setSheet("peek");
-                }}
+            {renderedSheet === "station" && selectedStation ? (
+              <StationSheet
+                station={selectedStation}
+                fuelType={fuelType}
+                tankSize={tankSize}
+                nearbyAverage={nearbyAverage}
+                discounts={prefs.discounts}
+                tomorrowPrice={snapshotById.get(selectedStation.id)?.tomorrow?.[fuelType]}
+                favourite={prefs.favourites.includes(selectedStation.id)}
+                verdict={verdictFor(
+                  stationNetPrice(selectedStation, fuelType, prefs.discounts),
+                )}
+                historySeries={historySeries}
+                onToggleFavourite={() => setPrefs(toggleFavourite(selectedStation.id))}
+                onClose={closeSheet}
               />
             ) : null}
 
-            {sheet !== "peek" && view !== "spotlight" ? (
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-2">
-                {stations.map((station) => (
-                  <StationCard
-                    key={station.id}
-                    station={station}
-                    primaryFuelType={fuelType}
-                    lowestPrice={lowestPrice}
-                    nearbyAverage={nearbyAverage}
-                    tankSize={tankSize}
-                    displayPrice={stationNetPrice(station, fuelType, prefs.discounts)}
-                    pumpPrice={stationPumpPrice(station, fuelType)}
-                    tomorrowPrice={snapshotById.get(station.id)?.tomorrow?.[fuelType]}
-                    selected={station.id === selectedId}
-                    favourite={prefs.favourites.includes(station.id)}
-                    onSelect={(id) => {
-                      setSelectedId(id);
-                      setSheet("half");
-                    }}
-                    onToggleFavourite={(id) => setPrefs(toggleFavourite(id))}
-                  />
-                ))}
+            {renderedSheet === "list" ? (
+              <div className="flex min-h-0 flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <p className="text-sm font-medium">
+                    {listMode === "favourites" ? "Favourites" : "Stations in view"}
+                  </p>
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground"
+                    onClick={() =>
+                      setListMode((current) => (current === "favourites" ? "list" : "favourites"))
+                    }
+                  >
+                    {listMode === "favourites" ? "Show all" : "Favourites"}
+                  </button>
+                </div>
+                <div className="mb-2 flex gap-1.5">
+                  {(
+                    [
+                      ["price", "Cheapest"],
+                      ["distance", "Closest"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      data-testid={`sort-${value}`}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-xs",
+                        sortBy === value
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border",
+                      )}
+                      onClick={() => {
+                        setSortBy(value);
+                        setPrefs(writePrefs({ sortBy: value }));
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-2">
+                  {stations.map((station) => (
+                    <StationCard
+                      key={station.id}
+                      station={station}
+                      primaryFuelType={fuelType}
+                      lowestPrice={lowestPrice}
+                      nearbyAverage={nearbyAverage}
+                      tankSize={tankSize}
+                      displayPrice={stationNetPrice(station, fuelType, prefs.discounts)}
+                      pumpPrice={stationPumpPrice(station, fuelType)}
+                      verdict={verdictFor(stationNetPrice(station, fuelType, prefs.discounts))}
+                      selected={station.id === selectedId}
+                      favourite={prefs.favourites.includes(station.id)}
+                      onSelect={(id) => {
+                        setSelectedId(id);
+                        setSheet("station");
+                      }}
+                      onToggleFavourite={(id) => setPrefs(toggleFavourite(id))}
+                    />
+                  ))}
+                </div>
               </div>
             ) : null}
-          </div>
-        )}
-      </section>
+
+            {renderedSheet === "cycle" ? (
+              <PriceCycleSheet
+                lat={lat}
+                lng={lng}
+                fuelType={fuelType}
+                regionKey={regionKey}
+                onRegionChange={setRegionKey}
+                onClose={closeSheet}
+              />
+            ) : null}
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -1047,32 +861,32 @@ function StationSheet({
   station,
   fuelType,
   tankSize,
-  nearbyMedian,
+  nearbyAverage,
   discounts,
   tomorrowPrice,
   favourite,
-  watchTarget,
+  verdict,
+  historySeries,
   onToggleFavourite,
-  onSetWatchTarget,
   onClose,
 }: {
   station: StationWithPricesAndDistance;
   fuelType: string;
   tankSize: number;
-  nearbyMedian: number;
+  nearbyAverage: number;
   discounts: FuelPrefs["discounts"];
   tomorrowPrice?: number;
   favourite: boolean;
-  watchTarget?: number;
+  verdict: PriceVerdict | null;
+  historySeries: DailyHistoryPoint[];
   onToggleFavourite: () => void;
-  onSetWatchTarget: (price: number | null) => void;
   onClose: () => void;
 }) {
   const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
   if (pump === undefined) return null;
   const priced = netPriceForStation(pump, discounts, station.brand, station.name);
   const price = discountsActive(discounts) ? priced.net : pump;
-  const savings = tankSavings(price, nearbyMedian, tankSize);
+  const savings = tankSavings(price, nearbyAverage, tankSize);
   const upgrade = octaneUpgradeHint(fuelType, station.prices);
   const age = formatPriceAge(
     station.prices.find((entry) => entry.fuelType === fuelType)?.lastUpdatedUTC,
@@ -1083,7 +897,7 @@ function StationSheet({
   return (
     <div
       data-testid="station-sheet"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
@@ -1104,21 +918,21 @@ function StationSheet({
             />
           </div>
         </div>
-        <button type="button" onClick={onToggleFavourite} aria-label="Toggle favourite">
+        <button
+          type="button"
+          className="relative z-10 mr-7"
+          onClick={onToggleFavourite}
+          aria-label="Toggle favourite"
+        >
           <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
         </button>
       </div>
       {upgrade ? (
-        <p data-testid="octane-upgrade" className="mt-2 text-xs font-medium">
+        <p data-testid="octane-upgrade" className="mt-2 text-xs text-muted-foreground">
           {upgrade} is the same price or cheaper
         </p>
       ) : null}
-      {station.priceDelayHours > 0 ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {station.priceDelayHours}h delayed
-        </p>
-      ) : null}
-      <div className="mt-4 flex items-end justify-between">
+      <div className="mt-4 flex items-end justify-between gap-3">
         <div>
           <div className="font-mono text-3xl font-semibold tabular-nums">
             {formatPrice(price)}
@@ -1129,40 +943,38 @@ function StationSheet({
               {breakdown ? ` − ${breakdown}` : ""}
             </div>
           ) : null}
-          <div className="text-sm text-muted-foreground">
-            {formatTankCost(price, tankSize)} for {tankSize}L
-          </div>
         </div>
-        <div className="text-right font-mono text-sm tabular-nums text-emerald-700 dark:text-emerald-400">
-          {savings > 0
-            ? `${formatSavings(savings)} vs median`
-            : "Around median"}
-        </div>
+        <PriceVerdictBadge verdict={verdict} />
       </div>
+      {verdict ? (
+        <p data-testid="price-verdict-detail" className="mt-2 text-sm text-muted-foreground">
+          {verdict.detail}
+        </p>
+      ) : null}
+      {historySeries.length ? (
+        <div className="mt-3">
+          <PriceCycleChart
+            series={historySeries}
+            days={30}
+            stationPrice={price}
+            compact
+          />
+        </div>
+      ) : null}
+      <p className="mt-2 text-xs text-muted-foreground">
+        {formatTankCost(price, tankSize)} for {tankSize}L
+        {savings > 0.05 ? ` · ${Math.abs(savings).toFixed(2)} under nearby average` : ""}
+      </p>
       {age ? (
         <p data-testid="price-age" className="mt-2 text-xs text-muted-foreground">
           {age}
         </p>
       ) : null}
       {tomorrowPrice !== undefined ? (
-        <p data-testid="tomorrow-price" className="mt-1 text-xs font-medium">
+        <p data-testid="tomorrow-price" className="mt-1 text-xs text-muted-foreground">
           {formatTomorrowDelta(pump, tomorrowPrice)}
         </p>
       ) : null}
-      <label className="mt-3 block text-xs text-muted-foreground">
-        Alert under
-        <input
-          data-testid="watch-target"
-          className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 font-mono text-sm tabular-nums"
-          inputMode="decimal"
-          placeholder="175.0"
-          defaultValue={watchTarget ?? ""}
-          onBlur={(event) => {
-            const value = Number(event.target.value);
-            onSetWatchTarget(Number.isFinite(value) && value > 0 ? value : null);
-          }}
-        />
-      </label>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <a
           href={directionsUrl(station.latitude, station.longitude, station.name)}
@@ -1178,7 +990,7 @@ function StationSheet({
           params={{ slug: String(station.id) }}
           className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background"
         >
-          Price history
+          Station details
         </Link>
       </div>
       <button

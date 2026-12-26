@@ -79,6 +79,183 @@ body[style] {
   font-variant-numeric: tabular-nums;
 }
 
+:root {
+  --chart-fill-top: rgba(5, 150, 105, 0.34);
+  --chart-fill-bottom: rgba(5, 150, 105, 0.02);
+  --chart-band-top: rgba(15, 23, 42, 0.1);
+  --chart-band-bottom: rgba(15, 23, 42, 0.03);
+  --chart-line: #047857;
+  --chart-today: #0f766e;
+  --chart-station: #b45309;
+}
+
+.dark {
+  --chart-fill-top: rgba(52, 211, 153, 0.38);
+  --chart-fill-bottom: rgba(16, 185, 129, 0.03);
+  --chart-band-top: rgba(226, 232, 240, 0.14);
+  --chart-band-bottom: rgba(226, 232, 240, 0.04);
+  --chart-line: #6ee7b7;
+  --chart-today: #5eead4;
+  --chart-station: #fbbf24;
+}
+
+.price-cycle-chart {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(16, 185, 129, 0.08), transparent 46%),
+    hsl(var(--card));
+}
+
+.dark .price-cycle-chart {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(52, 211, 153, 0.12), transparent 48%),
+    hsl(var(--card));
+}
+
+.price-cycle-grid {
+  stroke: hsl(var(--border));
+  stroke-width: 1;
+}
+
+.price-cycle-axis,
+.price-cycle-today-label,
+.price-cycle-station-label,
+.price-cycle-marker-label {
+  fill: hsl(var(--muted-foreground));
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-cycle-line {
+  stroke: var(--chart-line);
+}
+
+.price-cycle-today-glow {
+  stroke: var(--chart-today);
+  stroke-width: 6;
+  stroke-opacity: 0.18;
+}
+
+.price-cycle-today {
+  stroke: var(--chart-today);
+  stroke-width: 1.6;
+  stroke-dasharray: 3.5 4.5;
+}
+
+.price-cycle-today-dot {
+  fill: var(--chart-today);
+}
+
+.price-cycle-today-label,
+.price-cycle-station-label {
+  fill: var(--chart-today);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.price-cycle-station-glow {
+  stroke: var(--chart-station);
+  stroke-width: 6;
+  stroke-opacity: 0.2;
+}
+
+.price-cycle-station {
+  stroke: var(--chart-station);
+  stroke-width: 1.7;
+  stroke-dasharray: 5 4;
+}
+
+.price-cycle-station-label {
+  fill: var(--chart-station);
+}
+
+.price-cycle-low {
+  fill: #059669;
+}
+
+.price-cycle-avg {
+  fill: hsl(var(--foreground));
+}
+
+.price-cycle-high {
+  fill: #d97706;
+}
+
+.price-cycle-crosshair {
+  stroke: hsl(var(--foreground));
+  stroke-opacity: 0.28;
+  stroke-width: 1;
+}
+
+.price-cycle-active-glow {
+  fill: var(--chart-line);
+  opacity: 0.22;
+}
+
+.price-cycle-active-dot {
+  fill: hsl(var(--card));
+  stroke: var(--chart-line);
+  stroke-width: 2.4;
+}
+
+.price-cycle-readout {
+  background: hsl(var(--card) / 0.94);
+  border-color: hsl(var(--border));
+  backdrop-filter: blur(10px);
+  transition: opacity 160ms ease;
+  will-change: transform, opacity;
+}
+
+.fuel-sheet-backdrop {
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.fuel-sheet-backdrop.is-open {
+  opacity: 1;
+}
+
+.fuel-sheet-panel {
+  transform: translate3d(0, 18px, 0);
+  opacity: 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.fuel-sheet-panel.is-open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+@media (min-width: 768px) {
+  .fuel-sheet-panel {
+    transform: translate3d(16px, 10px, 0) scale(0.98);
+  }
+
+  .fuel-sheet-panel.is-open {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.price-cycle-swap {
+  animation: price-cycle-swap 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes price-cycle-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .fuel-price-pill {
   display: inline-flex;
   align-items: center;
@@ -201,21 +378,14 @@ body[style] {
   background: hsl(var(--card)) !important;
 }
 
-.maplibregl-ctrl-bottom-left {
-  bottom: calc(11.75rem + 0.85rem) !important;
-}
-
+.maplibregl-ctrl-bottom-left,
 .maplibregl-ctrl-bottom-right {
-  bottom: calc(11.75rem + 0.35rem) !important;
+  bottom: 8.5rem !important;
 }
 
 @media (min-width: 768px) {
   .maplibregl-ctrl-bottom-left,
   .maplibregl-ctrl-bottom-right {
-    bottom: 0.75rem !important;
+    bottom: 8.5rem !important;
   }
-}
-
-.fuel-sheet {
-  touch-action: none;
 }

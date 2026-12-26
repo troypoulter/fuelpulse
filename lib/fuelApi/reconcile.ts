@@ -6,6 +6,7 @@ import {
   type IngestProvider,
 } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
+import { rebuildPriceHistory } from "../history";
 
 const SAFETY_THRESHOLDS: Record<string, number> = {
   nsw_fuelcheck: 1500,
@@ -54,5 +55,10 @@ export async function reconcileStations(provider: IngestProvider = "all") {
   }
 
   const rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+  try {
+    await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
+  } catch (error) {
+    console.error("Price history rebuild failed", error);
+  }
   return { success: true, provider, results, rebuilt };
 }

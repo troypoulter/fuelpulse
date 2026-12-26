@@ -32,7 +32,7 @@ jobs:
 
           start_reconcile() {
             local query="$1"
-            echo "POST ${BASE_URL}?${query}"
+            echo "POST ${BASE_URL}?${query}" >&2
             curl --fail --show-error --silent \
               -X POST "${BASE_URL}?${query}" \
               -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \

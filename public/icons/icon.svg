@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fuel Pulse">
+  <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
+  <path d="M168 128h128c18 0 32 14 32 32v192h24c13 0 24 11 24 24v24H136v-24c0-13 11-24 24-24h8V160c0-18 14-32 32-32z" fill="#fafafa"/>
+  <rect x="196" y="168" width="72" height="56" rx="8" fill="#0a0a0a"/>
+  <path d="M328 176h28c18 0 32 14 32 32v96c0 18-14 32-32 32h-12" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="392" cy="120" r="28" fill="#059669"/>
+</svg>

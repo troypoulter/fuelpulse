@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@libsql/client";
 import { haversineDistance } from "../lib/utils";
 import { PRICE_QUERY_CHUNK_SIZE, chunkArray } from "../lib/chunk";
 
@@ -35,15 +34,9 @@ describe("search queries", () => {
     process.env.DATABASE_AUTH_TOKEN = "notarealtoken";
     process.env.SKIP_ENV_VALIDATION = "true";
 
-    const client = createClient({ url: DB_URL });
-    await client.execute(`
-      CREATE INDEX IF NOT EXISTS stations_lat_lng_idx
-        ON stations (latitude, longitude)
-    `);
-    await client.execute(`
-      CREATE INDEX IF NOT EXISTS prices_stationCode_id_idx
-        ON prices (stationCode, id)
-    `);
+    const { runMigrations } = await import("../scripts/migrate.mjs");
+    const client = await runMigrations({ databaseUrl: DB_URL });
+    await client.close();
   });
 
   it("counts stations without loading every row", async () => {

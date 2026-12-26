@@ -5,8 +5,8 @@ export const Logo = () => {
   return (
     <Link to="/">
       <div className="flex flex-row items-center gap-x-1 hover:opacity-75 transition-opacity">
-        <ActivitySquare size={28} color="#007DFC" />
-        <div className="font-semibold text-lg text-[#007DFC]">Fuel Pulse</div>
+        <ActivitySquare size={22} className="text-foreground" />
+        <div className="text-[15px] font-medium tracking-tight">Fuel Pulse</div>
       </div>
     </Link>
   );

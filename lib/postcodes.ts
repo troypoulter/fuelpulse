@@ -54,8 +54,10 @@ function scoreMatch(row: PostcodeMatch, query: string, numeric: boolean): number
     return -1;
   }
 
-  if (row.state === "NSW") {
+  if (row.state === "NSW" || row.state === "ACT") {
     score += 25;
+  } else if (row.state === "TAS" || row.state === "WA") {
+    score += 15;
   }
 
   // Delivery-area postcodes usually cover several localities; PO-box codes

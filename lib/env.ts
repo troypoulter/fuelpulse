@@ -30,6 +30,15 @@ export const env = {
   get QSTASH_NEXT_SIGNING_KEY() {
     return readEnv("QSTASH_NEXT_SIGNING_KEY", "notarealtoken");
   },
+  get SERVICE_VIC_CONSUMER_ID() {
+    return readOptionalEnv("SERVICE_VIC_CONSUMER_ID");
+  },
+  get FPDAPI_SUBSCRIBER_TOKEN() {
+    return readOptionalEnv("FPDAPI_SUBSCRIBER_TOKEN");
+  },
+  get RECONCILE_API_TOKEN() {
+    return readOptionalEnv("RECONCILE_API_TOKEN");
+  },
   get NODE_ENV() {
     return process.env.NODE_ENV ?? "development";
   },

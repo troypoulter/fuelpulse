@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getCachedStationCount } from "@/lib/snapshot";
 import {
-  getStationCount,
   getStationWithLatestPrices,
   searchNearbyStations,
 } from "@/lib/db/queries";
@@ -17,7 +17,7 @@ async function withSafeFuelErrors<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export const fetchStationCount = createServerFn({ method: "GET" }).handler(
-  async () => withSafeFuelErrors(() => getStationCount()),
+  async () => withSafeFuelErrors(() => getCachedStationCount()),
 );
 
 export const fetchSearchResults = createServerFn({ method: "GET" })

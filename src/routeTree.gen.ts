@@ -13,9 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ApiIngestRouteImport } from './routes/api.ingest'
 import { Route as ApiOgRouteImport } from './routes/api.og'
 import { Route as ApiQstashRouteImport } from './routes/api.qstash'
+import { Route as ApiReconcileStationsRouteImport } from './routes/api.reconcile-stations'
+import { Route as ApiSnapshotRouteImport } from './routes/api.snapshot'
 import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
+import { Route as ApiSnapshotManifestRouteImport } from './routes/api.snapshot.manifest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,6 +41,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIngestRoute = ApiIngestRouteImport.update({
+  id: '/api/ingest',
+  path: '/api/ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOgRoute = ApiOgRouteImport.update({
   id: '/api/og',
   path: '/api/og',
@@ -47,10 +56,25 @@ const ApiQstashRoute = ApiQstashRouteImport.update({
   path: '/api/qstash',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReconcileStationsRoute = ApiReconcileStationsRouteImport.update({
+  id: '/api/reconcile-stations',
+  path: '/api/reconcile-stations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSnapshotRoute = ApiSnapshotRouteImport.update({
+  id: '/api/snapshot',
+  path: '/api/snapshot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StationsSlugRoute = StationsSlugRouteImport.update({
   id: '/stations/$slug',
   path: '/stations/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSnapshotManifestRoute = ApiSnapshotManifestRouteImport.update({
+  id: '/manifest',
+  path: '/manifest',
+  getParentRoute: () => ApiSnapshotRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -58,18 +82,26 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/ingest': typeof ApiIngestRoute
   '/api/og': typeof ApiOgRoute
   '/api/qstash': typeof ApiQstashRoute
+  '/api/reconcile-stations': typeof ApiReconcileStationsRoute
+  '/api/snapshot': typeof ApiSnapshotRouteWithChildren
   '/stations/$slug': typeof StationsSlugRoute
+  '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/ingest': typeof ApiIngestRoute
   '/api/og': typeof ApiOgRoute
   '/api/qstash': typeof ApiQstashRoute
+  '/api/reconcile-stations': typeof ApiReconcileStationsRoute
+  '/api/snapshot': typeof ApiSnapshotRouteWithChildren
   '/stations/$slug': typeof StationsSlugRoute
+  '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,9 +109,13 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/ingest': typeof ApiIngestRoute
   '/api/og': typeof ApiOgRoute
   '/api/qstash': typeof ApiQstashRoute
+  '/api/reconcile-stations': typeof ApiReconcileStationsRoute
+  '/api/snapshot': typeof ApiSnapshotRouteWithChildren
   '/stations/$slug': typeof StationsSlugRoute
+  '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -88,27 +124,39 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/search'
     | '/sitemap.xml'
+    | '/api/ingest'
     | '/api/og'
     | '/api/qstash'
+    | '/api/reconcile-stations'
+    | '/api/snapshot'
     | '/stations/$slug'
+    | '/api/snapshot/manifest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/analytics'
     | '/search'
     | '/sitemap.xml'
+    | '/api/ingest'
     | '/api/og'
     | '/api/qstash'
+    | '/api/reconcile-stations'
+    | '/api/snapshot'
     | '/stations/$slug'
+    | '/api/snapshot/manifest'
   id:
     | '__root__'
     | '/'
     | '/analytics'
     | '/search'
     | '/sitemap.xml'
+    | '/api/ingest'
     | '/api/og'
     | '/api/qstash'
+    | '/api/reconcile-stations'
+    | '/api/snapshot'
     | '/stations/$slug'
+    | '/api/snapshot/manifest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -116,8 +164,11 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiIngestRoute: typeof ApiIngestRoute
   ApiOgRoute: typeof ApiOgRoute
   ApiQstashRoute: typeof ApiQstashRoute
+  ApiReconcileStationsRoute: typeof ApiReconcileStationsRoute
+  ApiSnapshotRoute: typeof ApiSnapshotRouteWithChildren
   StationsSlugRoute: typeof StationsSlugRoute
 }
 
@@ -151,6 +202,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ingest': {
+      id: '/api/ingest'
+      path: '/api/ingest'
+      fullPath: '/api/ingest'
+      preLoaderRoute: typeof ApiIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/og': {
       id: '/api/og'
       path: '/api/og'
@@ -165,6 +223,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQstashRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reconcile-stations': {
+      id: '/api/reconcile-stations'
+      path: '/api/reconcile-stations'
+      fullPath: '/api/reconcile-stations'
+      preLoaderRoute: typeof ApiReconcileStationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/snapshot': {
+      id: '/api/snapshot'
+      path: '/api/snapshot'
+      fullPath: '/api/snapshot'
+      preLoaderRoute: typeof ApiSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stations/$slug': {
       id: '/stations/$slug'
       path: '/stations/$slug'
@@ -172,16 +244,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/snapshot/manifest': {
+      id: '/api/snapshot/manifest'
+      path: '/manifest'
+      fullPath: '/api/snapshot/manifest'
+      preLoaderRoute: typeof ApiSnapshotManifestRouteImport
+      parentRoute: typeof ApiSnapshotRoute
+    }
   }
 }
+
+interface ApiSnapshotRouteChildren {
+  ApiSnapshotManifestRoute: typeof ApiSnapshotManifestRoute
+}
+
+const ApiSnapshotRouteChildren: ApiSnapshotRouteChildren = {
+  ApiSnapshotManifestRoute: ApiSnapshotManifestRoute,
+}
+
+const ApiSnapshotRouteWithChildren = ApiSnapshotRoute._addFileChildren(
+  ApiSnapshotRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiIngestRoute: ApiIngestRoute,
   ApiOgRoute: ApiOgRoute,
   ApiQstashRoute: ApiQstashRoute,
+  ApiReconcileStationsRoute: ApiReconcileStationsRoute,
+  ApiSnapshotRoute: ApiSnapshotRouteWithChildren,
   StationsSlugRoute: StationsSlugRoute,
 }
 export const routeTree = rootRouteImport

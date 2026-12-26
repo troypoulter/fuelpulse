@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798267703341,
+      "tag": "0000_multi_state_schema",
+      "breakpoints": true
+    }
+  ]
+}

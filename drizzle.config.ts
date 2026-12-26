@@ -4,7 +4,7 @@ const url = process.env.DATABASE_URL ?? "file:./fuelpulse_example.db";
 
 export default defineConfig({
   schema: "./lib/db/schema.ts",
-  out: "./lib/db/migrations",
+  out: "./lib/db/drizzle",
   dialect: url.startsWith("file:") ? "sqlite" : "turso",
   dbCredentials: {
     url,

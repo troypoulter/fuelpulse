@@ -3,7 +3,7 @@ export const SYDNEY_SEARCH = {
   long: 151.2093,
   fuelType: "E10",
   radius: 5,
-  tankSize: 30,
+  tankSize: 50,
   sortBy: "price",
   location: "Sydney NSW 2000",
 } as const;
@@ -11,7 +11,7 @@ export const SYDNEY_SEARCH = {
 export const DEFAULT_SEARCH_FILTERS = {
   fuelType: "E10",
   radius: 5,
-  tankSize: 30,
+  tankSize: 50,
   sortBy: "price",
 } as const;
 

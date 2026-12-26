@@ -1,0 +1,92 @@
+import { createHash } from "node:crypto";
+import { namespacedStationCode, normalizeWaProductId } from "../normalize";
+import { waDateToUtc } from "../time";
+import type { FeedPrice, FeedSnapshot, FeedStation, FuelAdapter } from "../types";
+import { readXmlTag, splitXmlItems } from "../xml";
+
+const FUELWATCH_RSS = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS";
+const PRODUCTS = [1, 2, 4, 5, 6, 7, 10, 11];
+const STATE_REGIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 98];
+
+function waExternalId(name: string, lat: number, lng: number): string {
+  return createHash("sha1")
+    .update(`${name}|${lat.toFixed(5)}|${lng.toFixed(5)}`)
+    .digest("hex")
+    .slice(0, 12);
+}
+
+async function fetchRss(product: number, stateRegion: number): Promise<string> {
+  const url = `${FUELWATCH_RSS}?Product=${product}&StateRegion=${stateRegion}&Day=today`;
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/rss+xml, application/xml, text/xml",
+      "User-Agent": "FuelPulse/1.0 (+https://fuelpulse.troypoulter.com)",
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`WA FuelWatch HTTP ${response.status} for ${url}`);
+  }
+  return response.text();
+}
+
+export const waAdapter: FuelAdapter = {
+  id: "wa_fuelwatch",
+  enabled: () => true,
+  async fetchAll(): Promise<FeedSnapshot> {
+    const stations = new Map<string, FeedStation>();
+    const prices: FeedPrice[] = [];
+
+    for (const product of PRODUCTS) {
+      const fuelType = normalizeWaProductId(product);
+      if (!fuelType) continue;
+
+      for (const region of STATE_REGIONS) {
+        const xml = await fetchRss(product, region);
+        for (const item of splitXmlItems(xml)) {
+          const name = readXmlTag(item, "trading-name") || readXmlTag(item, "title");
+          const lat = Number.parseFloat(readXmlTag(item, "latitude"));
+          const lng = Number.parseFloat(readXmlTag(item, "longitude"));
+          const price = Number.parseFloat(readXmlTag(item, "price"));
+          if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(price)) {
+            continue;
+          }
+
+          const externalId = waExternalId(name, lat, lng);
+          const code = namespacedStationCode("WA", externalId);
+          if (!stations.has(code)) {
+            const suburb = readXmlTag(item, "location");
+            const street = readXmlTag(item, "address");
+            stations.set(code, {
+              code,
+              externalId,
+              name,
+              brand: readXmlTag(item, "brand") || "Independent",
+              address: [street, suburb, "WA"].filter(Boolean).join(", "),
+              state: "WA",
+              latitude: lat,
+              longitude: lng,
+              source: "wa_fuelwatch",
+              priceDelayHours: 0,
+            });
+          }
+
+          const date = readXmlTag(item, "date") || new Date().toISOString().slice(0, 10);
+          prices.push({
+            stationCode: code,
+            fuelType,
+            price,
+            state: "WA",
+            lastUpdatedRaw: date,
+            lastUpdatedUTC: waDateToUtc(date),
+          });
+        }
+      }
+    }
+
+    return {
+      source: "wa_fuelwatch",
+      stations: [...stations.values()],
+      prices,
+    };
+  },
+};

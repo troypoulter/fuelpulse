@@ -32,13 +32,31 @@ describe("database migrations", () => {
     await client.batch([
       `CREATE TABLE stations (
         id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        state TEXT,
+        address TEXT NOT NULL,
+        code TEXT NOT NULL UNIQUE,
+        brand TEXT NOT NULL,
         latitude REAL NOT NULL,
-        longitude REAL NOT NULL
+        longitude REAL NOT NULL,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE TABLE prices (
         id INTEGER PRIMARY KEY,
-        stationCode TEXT NOT NULL
+        stationCode TEXT NOT NULL,
+        fuelType TEXT NOT NULL,
+        price REAL NOT NULL,
+        state TEXT,
+        lastUpdatedRaw TEXT NOT NULL,
+        lastUpdatedUTC TEXT NOT NULL,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP
       )`,
+      `INSERT INTO stations (id, name, state, address, code, brand, latitude, longitude)
+       VALUES (1, 'Bondi Beach 7-Eleven', 'NSW', 'Campbell Parade', '1001', '7-Eleven', -33.89, 151.27)`,
+      `INSERT INTO prices (stationCode, fuelType, price, state, lastUpdatedRaw, lastUpdatedUTC)
+       VALUES ('1001', 'E10', 189.9, 'NSW', '01/01/2026 10:00:00', '2026-01-01T00:00:00Z')`,
+      `INSERT INTO prices (stationCode, fuelType, price, state, lastUpdatedRaw, lastUpdatedUTC)
+       VALUES ('1001', 'E10', 185.5, 'NSW', '02/01/2026 10:00:00', '2026-01-02T00:00:00Z')`,
     ]);
     await client.close();
   });
@@ -47,7 +65,7 @@ describe("database migrations", () => {
     await rm(databasePath, { recursive: true, force: true });
   });
 
-  it("applies 0001_search_indexes.sql and records _migrations", async () => {
+  it("applies search indexes and the zero-loss multi-state migration", async () => {
     const client = await runMigrations({
       databaseUrl,
       migrationsDir: defaultMigrationsDir,
@@ -60,6 +78,26 @@ describe("database migrations", () => {
 
     const applied = await getAppliedMigrationNames(client);
     expect(applied.has("0001_search_indexes.sql")).toBe(true);
+    expect(applied.has("0002_multi_state.sql")).toBe(true);
+
+    const stations = await client.execute("SELECT COUNT(*) AS count FROM stations");
+    const prices = await client.execute("SELECT COUNT(*) AS count FROM prices");
+    expect(Number(stations.rows[0]?.count)).toBe(1);
+    expect(Number(prices.rows[0]?.count)).toBe(2);
+
+    const current = await client.execute(
+      "SELECT price FROM current_prices WHERE stationCode = '1001' AND fuelType = 'E10'",
+    );
+    expect(Number(current.rows[0]?.price)).toBe(185.5);
+
+    const station = await client.execute(
+      "SELECT source, externalId, isActive, priceDelayHours FROM stations WHERE code = '1001'",
+    );
+    expect(station.rows[0]?.source).toBe("nsw_fuelcheck");
+    expect(station.rows[0]?.externalId).toBe("1001");
+    expect(Number(station.rows[0]?.isActive)).toBe(1);
+    expect(Number(station.rows[0]?.priceDelayHours)).toBe(0);
+
     await client.close();
   });
 

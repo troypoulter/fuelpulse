@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -22,12 +23,20 @@ export const stations = sqliteTable(
     latitude: real("latitude").notNull(),
     longitude: real("longitude").notNull(),
     createdAt: text("createdAt").default(sql`CURRENT_TIMESTAMP`),
+    source: text("source").notNull().default("nsw_fuelcheck"),
+    externalId: text("externalId"),
+    isActive: integer("isActive", { mode: "boolean" }).notNull().default(true),
+    priceDelayHours: integer("priceDelayHours").notNull().default(0),
   },
-  (t) => [index("stations_lat_lng_idx").on(t.latitude, t.longitude)],
+  (t) => [
+    index("stations_lat_lng_idx").on(t.latitude, t.longitude),
+    index("stations_state_active_idx").on(t.state, t.isActive),
+  ],
 );
 
 export const stationsRelations = relations(stations, ({ many }) => ({
   prices: many(prices),
+  currentPrices: many(currentPrices),
 }));
 
 export const insertStationSchema = createInsertSchema(stations);
@@ -72,3 +81,45 @@ export const pricesRelations = relations(prices, ({ one }) => ({
 export const insertPriceSchema = createInsertSchema(prices);
 export const selectPriceSchema = createSelectSchema(prices);
 export type Price = z.infer<typeof selectPriceSchema>;
+
+export const currentPrices = sqliteTable(
+  "current_prices",
+  {
+    stationCode: text("stationCode")
+      .notNull()
+      .references(() => stations.code),
+    fuelType: text("fuelType").notNull(),
+    price: real("price").notNull(),
+    state: text("state"),
+    lastUpdatedRaw: text("lastUpdatedRaw"),
+    lastUpdatedUTC: text("lastUpdatedUTC").notNull(),
+    updatedAt: text("updatedAt").default(sql`CURRENT_TIMESTAMP`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.stationCode, t.fuelType] }),
+    index("current_prices_state_idx").on(t.state),
+  ],
+);
+
+export const currentPricesRelations = relations(currentPrices, ({ one }) => ({
+  station: one(stations, {
+    fields: [currentPrices.stationCode],
+    references: [stations.code],
+  }),
+}));
+
+export const insertCurrentPriceSchema = createInsertSchema(currentPrices);
+export const selectCurrentPriceSchema = createSelectSchema(currentPrices);
+export type CurrentPrice = z.infer<typeof selectCurrentPriceSchema>;
+
+export const snapshotCache = sqliteTable("snapshot_cache", {
+  key: text("key").primaryKey(),
+  etag: text("etag").notNull(),
+  stationCount: integer("stationCount").notNull(),
+  payloadJson: text("payloadJson").notNull(),
+  updatedAt: text("updatedAt").notNull(),
+});
+
+export const insertSnapshotCacheSchema = createInsertSchema(snapshotCache);
+export const selectSnapshotCacheSchema = createSelectSchema(snapshotCache);
+export type SnapshotCacheRow = z.infer<typeof selectSnapshotCacheSchema>;

@@ -1,0 +1,24 @@
+name: Reconcile stations
+
+on:
+  schedule:
+    # 18:00 UTC = 5:00 AM AEDT
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call production reconcile endpoint
+        env:
+          RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
+        run: |
+          if [ -z "$RECONCILE_API_TOKEN" ]; then
+            echo "Skipping station reconciliation: secrets.RECONCILE_API_TOKEN is not set on this repository or fork."
+            exit 0
+          fi
+          curl --fail --show-error --silent \
+            -X POST "https://fuelpulse.troypoulter.com/api/reconcile-stations" \
+            -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
+            -H "Accept: application/json"

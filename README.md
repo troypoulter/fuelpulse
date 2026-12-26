@@ -12,7 +12,9 @@ Effortlessly locate the most economical fuel prices near you. Streamlined. User-
 - List and map views, with a split layout on desktop
 - Sort by price or by distance
 - Responsive design, working well on all screen sizes
-- NSW supported, more states and territories support coming in the future!
+- Map-first home with clustered MapLibre pins, a draggable station sheet, and an installable PWA
+- Live coverage for NSW, ACT, Tasmania and Western Australia, with Victoria, Queensland, South Australia and the NT adapters ready to enable
+- Provider ingest via `POST /api/ingest?provider=nsw_tas|wa|vic|qld_sa_nt|all`
 
 ## Tech Stack
 
@@ -50,6 +52,17 @@ Schema changes and performance indexes live as SQL files under `lib/db/migration
 - **Vercel production:** the build runs `npm run db:migrate` automatically before `npm run build` when `VERCEL_ENV=production` and `DATABASE_URL` is set. A failed migration fails the deploy.
 
 Applied migrations are tracked in the `_migrations` table. Migrations are idempotent where possible (for example `CREATE INDEX IF NOT EXISTS` in `0001_search_indexes.sql`).
+
+`0002_multi_state.sql` is a zero-loss upgrade: it adds station metadata, backfills `externalId`, and copies the latest historical price per station and fuel type into `current_prices` without deleting any `stations` or `prices` rows. If a single backfill statement times out on the live Turso database, run `npm run db:backfill-current-prices`.
+
+## Ingest schedule
+
+- NSW / ACT / TAS stay on the existing QStash webhook (`POST /api/qstash`) plus the daily `POST /api/reconcile-stations` job.
+- WA FuelWatch runs at 6:00 AM AWST (`0 22 * * *` UTC) and 2:35 PM AWST (`35 6 * * *` UTC).
+- VIC runs every 6 hours and skips until `SERVICE_VIC_CONSUMER_ID` is set.
+- QLD / SA / NT run every 20 minutes and skip until `FPDAPI_SUBSCRIBER_TOKEN` is set.
+
+Each ingest rebuilds only the affected state rows in `snapshot_cache`, so ETags change surgically.
 
 ## Contributing
 

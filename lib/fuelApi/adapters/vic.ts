@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { env } from "../../env";
 import { centsPrice, namespacedStationCode, normalizeFuelType } from "../normalize";
 import { isoToUtc } from "../time";
+import { parseProviderHours } from "../../hours";
 import type { FeedSnapshot, FuelAdapter } from "../types";
 
 const VIC_PRICES_URL =
@@ -21,9 +22,16 @@ type VicStation = {
     brandId?: string;
     address?: string;
     location?: { latitude?: number; longitude?: number };
+    openingHours?: unknown;
+    tradingHours?: unknown;
+    is24Hours?: unknown;
+    isOpen24Hours?: unknown;
+    workingHours?: unknown;
   };
   fuelPrices?: VicPrice[];
   updatedAt?: string;
+  openingHours?: unknown;
+  tradingHours?: unknown;
 };
 
 export const vicAdapter: FuelAdapter = {
@@ -64,6 +72,10 @@ export const vicAdapter: FuelAdapter = {
       }
 
       const code = namespacedStationCode("VIC", externalId);
+      const hours = parseProviderHours({
+        ...(station as Record<string, unknown>),
+        ...(row as Record<string, unknown>),
+      });
       stations.push({
         code,
         externalId,
@@ -75,6 +87,8 @@ export const vicAdapter: FuelAdapter = {
         longitude: lng,
         source: "vic_servo_saver",
         priceDelayHours: 24,
+        openingHours: hours.openingHours,
+        is24Hours: hours.is24Hours,
       });
 
       for (const price of row.fuelPrices ?? []) {

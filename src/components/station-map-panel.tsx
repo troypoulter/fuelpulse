@@ -31,6 +31,8 @@ export function StationMapPanel(props: {
   className?: string;
   initialZoom?: number;
   dark?: boolean;
+  fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
+  fitKey?: number;
 }) {
   return (
     <ClientOnly fallback={<MapFallback />}>

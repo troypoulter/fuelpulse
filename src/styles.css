@@ -80,9 +80,15 @@ body[style] {
 }
 
 .fuel-price-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  padding: 5px 8px;
+  padding: 0 7px 0 4px;
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -91,6 +97,39 @@ body[style] {
   color: white;
   box-shadow: 0 1px 0 rgba(10, 10, 10, 0.08);
   cursor: pointer;
+  appearance: none;
+}
+
+.fuel-price-pill-logo,
+.fuel-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.fuel-price-pill-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.fuel-price-pill-logo svg,
+.fuel-brand-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fuel-price-pill-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .fuel-price-pill-cheap {

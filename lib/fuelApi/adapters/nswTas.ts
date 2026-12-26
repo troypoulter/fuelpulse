@@ -4,6 +4,7 @@ import {
   normalizeFuelType,
 } from "../normalize";
 import { fuelCheckTimestampToUtc } from "../time";
+import { parseProviderHours } from "../../hours";
 import type { FeedSnapshot, FuelAdapter } from "../types";
 
 function toSnapshot(
@@ -12,6 +13,7 @@ function toSnapshot(
   const stations = payload.stations.map((station) => {
     const state = station.state.toUpperCase();
     const externalId = station.code;
+    const hours = parseProviderHours(station as Record<string, unknown>);
     return {
       code: namespacedStationCode(state, externalId),
       externalId,
@@ -23,6 +25,8 @@ function toSnapshot(
       longitude: station.location.longitude,
       source: "nsw_fuelcheck",
       priceDelayHours: 0,
+      openingHours: hours.openingHours,
+      is24Hours: hours.is24Hours,
     };
   });
 

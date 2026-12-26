@@ -11,6 +11,8 @@ import {
   formatSavings,
   formatTankCost,
 } from "@/lib/format";
+import { BrandLogo } from "@/src/components/brand-logo";
+import { StationHours } from "@/src/components/station-hours";
 
 export const StationCard = ({
   station,
@@ -47,6 +49,8 @@ export const StationCard = ({
 
   return (
     <article
+      data-testid="station-card"
+      data-station-name={station.name}
       className={cn(
         "rounded-xl border border-border bg-card p-3.5",
         isCheapest && "border-emerald-600/40",
@@ -73,9 +77,18 @@ export const StationCard = ({
           <h3 className="truncate text-[15px] font-medium tracking-tight">
             {station.name}
           </h3>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
-            {station.brand} · {station.address}
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-muted-foreground">
+            <BrandLogo brand={station.brand} name={station.name} size={18} />
+            <span className="truncate">
+              {station.brand} · {station.address}
+            </span>
           </p>
+          <StationHours
+            openingHours={station.openingHours}
+            is24Hours={station.is24Hours}
+            state={station.state}
+            compact
+          />
         </div>
         <div className="flex flex-col items-end gap-2">
           <span className="font-mono text-xs tabular-nums text-muted-foreground">

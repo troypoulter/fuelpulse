@@ -66,6 +66,24 @@ export function stateFromLatLng(lat: number, lng: number): AuState {
   return "NSW";
 }
 
+export function statesOverlappingBounds(bounds: {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}): AuState[] {
+  const matches = STATE_BOXES.filter(
+    (box) =>
+      bounds.minLat <= box.maxLat &&
+      bounds.maxLat >= box.minLat &&
+      bounds.minLng <= box.maxLng &&
+      bounds.maxLng >= box.minLng,
+  ).map((box) => box.state);
+
+  if (matches.length > 0) return matches;
+  return [stateFromLatLng((bounds.minLat + bounds.maxLat) / 2, (bounds.minLng + bounds.maxLng) / 2)];
+}
+
 export function isOutsideCoverage(lat: number, lng: number): boolean {
   const state = stateFromLatLng(lat, lng);
   return !ACTIVE_STATES.includes(state) && !UPCOMING_STATES.includes(state);

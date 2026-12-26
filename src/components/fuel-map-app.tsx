@@ -13,6 +13,8 @@ import {
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { StationCard } from "@/src/components/station-card";
 import { StationMapPanel } from "@/src/components/station-map-panel";
+import { BrandLogo } from "@/src/components/brand-logo";
+import { StationHours } from "@/src/components/station-hours";
 import { directionsUrl } from "@/lib/directions";
 import {
   formatDistance,
@@ -29,6 +31,7 @@ import {
 import {
   filterSnapshotStations,
   median,
+  snapshotStationToSearchResult,
   tankSavings,
 } from "@/lib/search-local";
 import {
@@ -43,14 +46,20 @@ import {
   resolveInitialState,
   type CachedStateSnapshot,
 } from "@/lib/snapshot-client";
-import { stateFromLatLng, type AuState } from "@/lib/states";
+import { stateFromLatLng, statesOverlappingBounds, type AuState } from "@/lib/states";
 import { applyTheme, cycleTheme, resolveTheme } from "@/lib/theme";
 import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
+import {
+  boundsAroundPoint,
+  boundsForPostcodeMatch,
+  type GeoBounds,
+} from "@/lib/postcodes";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
+const VIEWPORT_DEBOUNCE_MS = 120;
 
 type Bounds = {
   minLat: number;
@@ -114,13 +123,21 @@ export function FuelMapApp({
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  const [fitBounds, setFitBounds] = useState<GeoBounds | null>(null);
+  const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
   const [coverageOpen, setCoverageOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const dragStartY = useRef<number | null>(null);
   const dragStartHeight = useRef<number>(0);
   const dragHeightRef = useRef<number | null>(null);
+  const viewportTimer = useRef<number | null>(null);
+  const snapshotsRef = useRef(snapshots);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    snapshotsRef.current = snapshots;
+  }, [snapshots]);
 
   useLayoutEffect(() => {
     const stored = readPrefs();
@@ -171,12 +188,20 @@ export function FuelMapApp({
   }, [prefs.theme]);
 
   const persistLocation = useCallback(
-    (nextLat: number, nextLng: number, nextLocation?: string, nextState?: AuState) => {
+    (
+      nextLat: number,
+      nextLng: number,
+      nextLocation?: string,
+      nextState?: AuState,
+      areaBounds?: GeoBounds,
+    ) => {
       setLat(nextLat);
       setLng(nextLng);
       if (nextLocation) setLocation(nextLocation);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
       setActiveState(state);
+      setFitBounds(areaBounds ?? boundsAroundPoint(nextLat, nextLng));
+      setFitKey((current) => current + 1);
       const next = writePrefs({
         lastLat: nextLat,
         lastLng: nextLng,
@@ -206,8 +231,32 @@ export function FuelMapApp({
     [activeState, mergeSnapshot],
   );
 
-  const handleMoveEnd = useCallback((next: { bounds: Bounds }) => {
-    setBounds((current) => (boundsEqual(current, next.bounds) ? current : next.bounds));
+  const handleMoveEnd = useCallback(
+    (next: { lat: number; lng: number; bounds: Bounds }) => {
+      if (viewportTimer.current != null) {
+        window.clearTimeout(viewportTimer.current);
+      }
+      viewportTimer.current = window.setTimeout(() => {
+        setBounds((current) => (boundsEqual(current, next.bounds) ? current : next.bounds));
+        const visibleStates = statesOverlappingBounds(next.bounds);
+        const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
+        for (const state of visibleStates) {
+          if (loaded.has(state)) continue;
+          void loadStateSnapshot(state)
+            .then(mergeSnapshot)
+            .catch(() => undefined);
+        }
+        const centreState = stateFromLatLng(next.lat, next.lng);
+        setActiveState((current) => (current === centreState ? current : centreState));
+      }, VIEWPORT_DEBOUNCE_MS);
+    },
+    [mergeSnapshot],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (viewportTimer.current != null) window.clearTimeout(viewportTimer.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -279,6 +328,7 @@ export function FuelMapApp({
   }, [lat, lng, activeState, mergeSnapshot]);
 
   const stations = useMemo(() => {
+    if (!bounds) return [];
     return filterSnapshotStations(snapshots, {
       lat,
       lng,
@@ -287,9 +337,9 @@ export function FuelMapApp({
       sortBy,
       favouritesOnly: view === "favourites",
       favouriteIds: prefs.favourites,
-      bounds: view === "map" && sheet === "peek" && bounds ? bounds : undefined,
+      bounds,
     });
-  }, [snapshots, lat, lng, radius, fuelType, sortBy, view, prefs.favourites, bounds, sheet]);
+  }, [snapshots, lat, lng, radius, fuelType, sortBy, view, prefs.favourites, bounds]);
 
   const prices = stations
     .map((station) => station.prices.find((price) => price.fuelType === fuelType)?.price)
@@ -318,10 +368,20 @@ export function FuelMapApp({
     stations.find((station) => station.id === selectedId) ??
     null;
 
-  const mapStations = stations.flatMap((station) => {
-    const price = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
-    return price === undefined ? [] : [{ ...station, price }];
-  });
+  const mapStations = useMemo(() => {
+    const origin = { lat, lng };
+    const favouriteIds = new Set(prefs.favourites);
+    return snapshots
+      .flatMap((snapshot) => snapshot.stations)
+      .filter((station) =>
+        view === "favourites" ? favouriteIds.has(station.id) : true,
+      )
+      .flatMap((station) => {
+        const price = station.prices[fuelType];
+        if (price === undefined) return [];
+        return [{ ...snapshotStationToSearchResult(station, origin), price }];
+      });
+  }, [snapshots, lat, lng, fuelType, view, prefs.favourites]);
 
   const locate = () => {
     if (!navigator.geolocation) return;
@@ -382,6 +442,8 @@ export function FuelMapApp({
         className="absolute inset-0 h-full rounded-none"
         initialZoom={13}
         dark={theme === "dark"}
+        fitBounds={fitBounds}
+        fitKey={fitKey}
       />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -397,7 +459,13 @@ export function FuelMapApp({
               <SuburbSearch
                 defaultValue={location === "Near you" ? "" : location}
                 onSelect={(match) =>
-                  persistLocation(match.lat, match.lng, match.label, match.state as AuState)
+                  persistLocation(
+                    match.lat,
+                    match.lng,
+                    match.label,
+                    match.state as AuState,
+                    boundsForPostcodeMatch(match),
+                  )
                 }
               />
               <button
@@ -560,17 +628,27 @@ export function FuelMapApp({
             {cheapest ? (
               <button
                 type="button"
+                data-testid="cheapest-nearby"
                 className="mb-2 flex items-center justify-between rounded-xl border border-border px-3 py-2 text-left"
                 onClick={() => {
                   setSelectedId(cheapest.id);
                   setSheet("half");
                 }}
               >
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                    Cheapest nearby
-                  </p>
-                  <p className="truncate text-sm font-medium">{cheapest.name}</p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <BrandLogo brand={cheapest.brand} name={cheapest.name} size={22} />
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+                      Cheapest nearby
+                    </p>
+                    <p className="truncate text-sm font-medium">{cheapest.name}</p>
+                    <StationHours
+                      openingHours={cheapest.openingHours}
+                      is24Hours={cheapest.is24Hours}
+                      state={cheapest.state}
+                      compact
+                    />
+                  </div>
                 </div>
                 <div className="text-right">
                   <p className="font-mono text-lg font-semibold tabular-nums">
@@ -591,7 +669,7 @@ export function FuelMapApp({
               </button>
             ) : (
               <p className="px-1 py-2 text-sm text-muted-foreground">
-                {snapshots.length === 0 ? "Loading prices…" : "No stations in view"}
+                {snapshots.length === 0 || !bounds ? "Loading prices…" : "No stations in view"}
               </p>
             )}
 
@@ -674,17 +752,28 @@ function StationSheet({
   const savings = tankSavings(price, nearbyMedian, tankSize);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div
+      data-testid="station-sheet"
+      className="flex min-h-0 flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-            {station.brand}
-          </p>
-          <h2 className="truncate text-lg font-medium tracking-tight">{station.name}</h2>
-          <p className="truncate text-sm text-muted-foreground">{station.address}</p>
-          <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDistance(station.distance)}
-          </p>
+        <div className="flex min-w-0 items-start gap-2">
+          <BrandLogo brand={station.brand} name={station.name} size={28} />
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              {station.brand}
+            </p>
+            <h2 className="truncate text-lg font-medium tracking-tight">{station.name}</h2>
+            <p className="truncate text-sm text-muted-foreground">{station.address}</p>
+            <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+              {formatDistance(station.distance)}
+            </p>
+            <StationHours
+              openingHours={station.openingHours}
+              is24Hours={station.is24Hours}
+              state={station.state}
+            />
+          </div>
         </div>
         <button type="button" onClick={onToggleFavourite} aria-label="Toggle favourite">
           <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />

@@ -12,6 +12,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import { quartileTone } from "@/lib/search-local";
+import { brandLogoMarkup } from "@/lib/brands";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -28,9 +29,13 @@ function createPriceMarker(
   price: number,
   tone: "cheap" | "mid" | "high",
   selected: boolean,
+  brand: string,
+  name: string,
 ) {
   const el = document.createElement("button");
   el.type = "button";
+  el.setAttribute("aria-label", `${name} ${price.toFixed(1)}c`);
+  el.dataset.stationName = name;
   el.className = cn(
     "fuel-price-pill",
     tone === "cheap" && "fuel-price-pill-cheap",
@@ -38,7 +43,14 @@ function createPriceMarker(
     tone === "high" && "fuel-price-pill-high",
     selected && "fuel-price-pill-selected",
   );
-  el.textContent = `${price.toFixed(1)}c`;
+  const logo = document.createElement("span");
+  logo.className = "fuel-price-pill-logo fuel-brand-logo";
+  logo.setAttribute("aria-hidden", "true");
+  logo.innerHTML = brandLogoMarkup(brand, name);
+  const label = document.createElement("span");
+  label.className = "fuel-price-pill-price";
+  label.textContent = `${price.toFixed(1)}c`;
+  el.append(logo, label);
   return el;
 }
 
@@ -78,6 +90,8 @@ export function StationMap({
   className,
   initialZoom = 13,
   dark = false,
+  fitBounds = null,
+  fitKey = 0,
 }: {
   stations: MapStation[];
   origin: { lat: number; lng: number };
@@ -95,6 +109,8 @@ export function StationMap({
   className?: string;
   initialZoom?: number;
   dark?: boolean;
+  fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
+  fitKey?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -103,6 +119,7 @@ export function StationMap({
   const onSelectRef = useRef(onSelect);
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
+  const originRef = useRef(origin);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -110,7 +127,8 @@ export function StationMap({
     onSelectRef.current = onSelect;
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
-  }, [onHover, onMoveEnd, onSelect]);
+    originRef.current = origin;
+  }, [onHover, onMoveEnd, onSelect, origin]);
 
   useEffect(() => {
     if (!containerRef.current || failed) return;
@@ -127,7 +145,7 @@ export function StationMap({
       map = new MapLibreMap({
         container: containerRef.current,
         style: dark ? MAP_STYLE_DARK : MAP_STYLE_LIGHT,
-        center: [origin.lng, origin.lat],
+        center: [originRef.current.lng, originRef.current.lat],
         zoom: initialZoom,
         attributionControl: { compact: true },
       });
@@ -190,6 +208,12 @@ export function StationMap({
               "c",
             ],
             "text-size": 11,
+            "text-anchor": "center",
+            "text-justify": "center",
+            "text-offset": [0, 0.05],
+            "text-allow-overlap": true,
+            "text-ignore-placement": true,
+            "text-padding": 0,
           },
           paint: { "text-color": "#ffffff" },
         });
@@ -264,13 +288,26 @@ export function StationMap({
       mapRef.current = null;
       setReady(false);
     };
-  }, [dark, failed, initialZoom, origin.lat, origin.lng]);
+  }, [dark, failed, initialZoom]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    if (fitBounds) {
+      map.fitBounds(
+        [
+          [fitBounds.minLng, fitBounds.minLat],
+          [fitBounds.maxLng, fitBounds.maxLat],
+        ],
+        {
+          duration: 400,
+          maxZoom: 14,
+        },
+      );
+      return;
+    }
     map.easeTo({ center: [origin.lng, origin.lat], duration: 400 });
-  }, [origin.lat, origin.lng, ready]);
+  }, [fitBounds, fitKey, origin.lat, origin.lng, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -319,7 +356,13 @@ export function StationMap({
       for (const station of visible) {
         const selected = station.id === selectedId || station.id === hoveredId;
         const tone = quartileTone(station.price, prices);
-        const element = createPriceMarker(station.price, tone, selected);
+        const element = createPriceMarker(
+          station.price,
+          tone,
+          selected,
+          station.brand,
+          station.name,
+        );
         element.addEventListener("click", (event) => {
           event.stopPropagation();
           onSelectRef.current?.(station.id);

@@ -46,7 +46,9 @@ CREATE TABLE `stations` (
 	`source` text DEFAULT 'nsw_fuelcheck' NOT NULL,
 	`externalId` text,
 	`isActive` integer DEFAULT true NOT NULL,
-	`priceDelayHours` integer DEFAULT 0 NOT NULL
+	`priceDelayHours` integer DEFAULT 0 NOT NULL,
+	`openingHours` text,
+	`is24Hours` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `stations_code_unique` ON `stations` (`code`);--> statement-breakpoint

@@ -8,6 +8,8 @@ import { formatDistanceToNow } from "date-fns";
 import { LAST_SEARCH_STORAGE_KEY, SYDNEY_SEARCH } from "@/lib/search-defaults";
 import { directionsUrl } from "@/lib/directions";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/src/components/brand-logo";
+import { StationHours } from "@/src/components/station-hours";
 
 export const Route = createFileRoute("/stations/$slug")({
   loader: async ({ params }) => {
@@ -90,9 +92,19 @@ function StationPage() {
         Back to search
       </button>
       <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
-        <p className="text-sm font-medium text-muted-foreground">{station.brand}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{station.name}</h1>
-        <p className="mt-2 text-muted-foreground">{station.address}</p>
+        <div className="flex items-start gap-3">
+          <BrandLogo brand={station.brand} name={station.name} size={32} />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground">{station.brand}</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight">{station.name}</h1>
+            <p className="mt-2 text-muted-foreground">{station.address}</p>
+            <StationHours
+              openingHours={station.openingHours}
+              is24Hours={station.is24Hours}
+              state={station.state}
+            />
+          </div>
+        </div>
         {latestUpdate ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Prices updated {formatDistanceToNow(new Date(latestUpdate))} ago

@@ -5,6 +5,7 @@ import {
   normalizeFuelType,
 } from "../normalize";
 import { isoToUtc } from "../time";
+import { parseProviderHours } from "../../hours";
 import type { FeedSnapshot, FuelAdapter } from "../types";
 
 type InformedSourcesRegion = {
@@ -115,6 +116,7 @@ async function fetchRegion(
     if (!externalId || !Number.isFinite(lat) || !Number.isFinite(lng)) {
       return [];
     }
+    const hours = parseProviderHours(site);
     return [
       {
         code: namespacedStationCode(region.state, externalId),
@@ -127,6 +129,8 @@ async function fetchRegion(
         longitude: lng,
         source: "informed_sources",
         priceDelayHours: 0,
+        openingHours: hours.openingHours,
+        is24Hours: hours.is24Hours,
       },
     ];
   });

@@ -79,6 +79,7 @@ describe("database migrations", () => {
     const applied = await getAppliedMigrationNames(client);
     expect(applied.has("0001_search_indexes.sql")).toBe(true);
     expect(applied.has("0002_multi_state.sql")).toBe(true);
+    expect(applied.has("0003_station_hours.sql")).toBe(true);
 
     const stations = await client.execute("SELECT COUNT(*) AS count FROM stations");
     const prices = await client.execute("SELECT COUNT(*) AS count FROM prices");
@@ -91,12 +92,14 @@ describe("database migrations", () => {
     expect(Number(current.rows[0]?.price)).toBe(185.5);
 
     const station = await client.execute(
-      "SELECT source, externalId, isActive, priceDelayHours FROM stations WHERE code = '1001'",
+      "SELECT source, externalId, isActive, priceDelayHours, openingHours, is24Hours FROM stations WHERE code = '1001'",
     );
     expect(station.rows[0]?.source).toBe("nsw_fuelcheck");
     expect(station.rows[0]?.externalId).toBe("1001");
     expect(Number(station.rows[0]?.isActive)).toBe(1);
     expect(Number(station.rows[0]?.priceDelayHours)).toBe(0);
+    expect(station.rows[0]?.openingHours).toBeNull();
+    expect(station.rows[0]?.is24Hours).toBeNull();
 
     await client.close();
   });

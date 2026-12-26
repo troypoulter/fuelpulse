@@ -24,16 +24,24 @@ export const LocationSchema = z.object({
 });
 export type Location = z.infer<typeof LocationSchema>;
 
-export const StationSchema = z.object({
-  brandid: z.string(),
-  stationid: z.string(),
-  brand: z.string(),
-  code: z.string(),
-  name: z.string(),
-  address: z.string(),
-  location: LocationSchema,
-  state: z.string(),
-});
+export const StationSchema = z
+  .object({
+    brandid: z.string(),
+    stationid: z.string(),
+    brand: z.string(),
+    code: z.string(),
+    name: z.string(),
+    address: z.string(),
+    location: LocationSchema,
+    state: z.string(),
+    is24hours: z.union([z.boolean(), z.string(), z.number()]).optional(),
+    is24Hours: z.union([z.boolean(), z.string(), z.number()]).optional(),
+    tradinghours: z.unknown().optional(),
+    tradingHours: z.unknown().optional(),
+    openinghours: z.unknown().optional(),
+    openingHours: z.unknown().optional(),
+  })
+  .passthrough();
 export type Station = z.infer<typeof StationSchema>;
 
 export const PriceSchema = z.object({

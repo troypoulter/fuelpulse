@@ -27,6 +27,9 @@ export async function upsertStations(rows: FeedStation[]) {
           externalId: station.externalId,
           isActive: true,
           priceDelayHours: station.priceDelayHours,
+          openingHours: station.openingHours ?? null,
+          is24Hours:
+            station.is24Hours == null ? null : station.is24Hours ? 1 : 0,
         })),
       )
       .onConflictDoUpdate({
@@ -42,6 +45,8 @@ export async function upsertStations(rows: FeedStation[]) {
           externalId: sql`excluded.externalId`,
           isActive: sql`excluded.isActive`,
           priceDelayHours: sql`excluded.priceDelayHours`,
+          openingHours: sql`COALESCE(excluded.openingHours, ${stations.openingHours})`,
+          is24Hours: sql`COALESCE(excluded.is24Hours, ${stations.is24Hours})`,
         },
       });
   }

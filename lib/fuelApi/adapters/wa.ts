@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { namespacedStationCode, normalizeWaProductId } from "../normalize";
 import { waDateToUtc } from "../time";
 import type { FeedPrice, FeedSnapshot, FeedStation, FuelAdapter } from "../types";
+import { parseProviderHours } from "../../hours";
 import { readXmlTag, splitXmlItems } from "../xml";
 
 const FUELWATCH_RSS = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS";
@@ -56,6 +57,12 @@ export const waAdapter: FuelAdapter = {
           if (!stations.has(code)) {
             const suburb = readXmlTag(item, "location");
             const street = readXmlTag(item, "address");
+            const hours = parseProviderHours({
+              site_features:
+                readXmlTag(item, "site_features") ||
+                readXmlTag(item, "site-features") ||
+                readXmlTag(item, "description"),
+            });
             stations.set(code, {
               code,
               externalId,
@@ -67,6 +74,8 @@ export const waAdapter: FuelAdapter = {
               longitude: lng,
               source: "wa_fuelwatch",
               priceDelayHours: 0,
+              openingHours: hours.openingHours,
+              is24Hours: hours.is24Hours,
             });
           }
 

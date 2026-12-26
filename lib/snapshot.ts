@@ -24,6 +24,8 @@ export type SnapshotStation = {
   delay: number;
   prices: Record<string, number>;
   updated: Record<string, string>;
+  hours?: string;
+  h24?: 1;
 };
 
 export type StateSnapshot = {
@@ -66,8 +68,10 @@ function compactStation(row: {
   latitude: number;
   longitude: number;
   priceDelayHours: number;
+  openingHours?: string | null;
+  is24Hours?: number | boolean | null;
 }): SnapshotStation {
-  return {
+  const station: SnapshotStation = {
     id: row.id,
     code: row.code,
     name: row.name,
@@ -80,6 +84,9 @@ function compactStation(row: {
     prices: {},
     updated: {},
   };
+  if (row.openingHours) station.hours = row.openingHours;
+  if (row.is24Hours === true || row.is24Hours === 1) station.h24 = 1;
+  return station;
 }
 
 export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot> {

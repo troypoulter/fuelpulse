@@ -89,6 +89,54 @@ export function searchPostcodes(query: string, limit = 8): PostcodeMatch[] {
     .map((entry) => entry.row);
 }
 
+export type GeoBounds = {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+};
+
+const MIN_AREA_PAD_DEG = 0.025;
+
+export function boundsAroundPoint(
+  lat: number,
+  lng: number,
+  padDeg = 0.04,
+): GeoBounds {
+  return {
+    minLat: lat - padDeg,
+    maxLat: lat + padDeg,
+    minLng: lng - padDeg,
+    maxLng: lng + padDeg,
+  };
+}
+
+export function boundsForPostcodeMatch(match: PostcodeMatch): GeoBounds {
+  const area = getAllPostcodes().filter(
+    (row) => row.postcode === match.postcode && row.state === match.state,
+  );
+  const points = area.length > 0 ? area : [match];
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  for (const point of points) {
+    minLat = Math.min(minLat, point.lat);
+    maxLat = Math.max(maxLat, point.lat);
+    minLng = Math.min(minLng, point.lng);
+    maxLng = Math.max(maxLng, point.lng);
+  }
+
+  const latPad = Math.max(MIN_AREA_PAD_DEG, (maxLat - minLat) * 0.2);
+  const lngPad = Math.max(MIN_AREA_PAD_DEG, (maxLng - minLng) * 0.2);
+  return {
+    minLat: minLat - latPad,
+    maxLat: maxLat + latPad,
+    minLng: minLng - lngPad,
+    maxLng: maxLng + lngPad,
+  };
+}
+
 export function findPostcodeByLabel(label: string): PostcodeMatch | undefined {
   const normalized = label.trim().toLowerCase();
   return getAllPostcodes().find((row) => row.label.toLowerCase() === normalized);

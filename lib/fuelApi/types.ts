@@ -11,6 +11,8 @@ export type FeedStation = {
   longitude: number;
   source: string;
   priceDelayHours: number;
+  openingHours?: string | null;
+  is24Hours?: boolean | null;
 };
 
 export type FeedPrice = {

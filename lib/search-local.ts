@@ -33,6 +33,8 @@ export function snapshotStationToSearchResult(
     externalId: station.code,
     isActive: true,
     priceDelayHours: station.delay,
+    openingHours: station.hours ?? null,
+    is24Hours: station.h24 === 1 ? 1 : null,
     prices,
     distance: haversineDistance(origin.lat, origin.lng, station.lat, station.lng),
   };

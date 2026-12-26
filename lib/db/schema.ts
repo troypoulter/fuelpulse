@@ -27,6 +27,8 @@ export const stations = sqliteTable(
     externalId: text("externalId"),
     isActive: integer("isActive", { mode: "boolean" }).notNull().default(true),
     priceDelayHours: integer("priceDelayHours").notNull().default(0),
+    openingHours: text("openingHours"),
+    is24Hours: integer("is24Hours"),
   },
   (t) => [
     index("stations_lat_lng_idx").on(t.latitude, t.longitude),

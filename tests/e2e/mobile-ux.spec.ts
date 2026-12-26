@@ -65,12 +65,35 @@ test.describe("Fuel Pulse mobile UX", () => {
     await page.goto("/");
     await waitForApp(page);
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
-    await expect(page.getByTestId("price-verdict")).toBeVisible({ timeout: 15_000 });
+    const cheapestVerdict = page.getByTestId("cheapest-verdict");
+    await expect(cheapestVerdict).toBeVisible({ timeout: 15_000 });
+    await expect(cheapestVerdict).toHaveCSS("white-space", "nowrap");
+    const verdictBox = await cheapestVerdict.boundingBox();
+    expect(verdictBox).toBeTruthy();
+    if (verdictBox) {
+      expect(verdictBox.height).toBeLessThan(24);
+    }
     await expect(page.getByTestId("cycle-sparkline")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "List" })).toBeVisible();
     await page.getByTestId("open-cycle-bar").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
+  });
+
+  test("station sheet opens with 90d price history chart after tapping cheapest", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Bondi%20NSW%202026",
+    );
+    await waitForApp(page);
+    await page.getByTestId("cheapest-nearby").click();
+    const sheet = page.getByTestId("station-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId("station-price-history")).toBeVisible();
+    await expect(page.getByTestId("station-history-days-90")).toHaveClass(/bg-foreground/);
+    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({ timeout: 15_000 });
+    await expect(sheet.getByTestId("station-history-stats")).toBeVisible({ timeout: 15_000 });
   });
 
   test("panning then switching to light mode preserves the map viewport", async ({

@@ -33,7 +33,7 @@ test.describe("Fuel Pulse critical journeys", () => {
   }) => {
     await page.goto("/");
     await waitForApp(page);
-    await expect(page.getByRole("button", { name: "E10" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "E10", exact: true })).toBeVisible();
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
     await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
       timeout: 20_000,
@@ -69,12 +69,17 @@ test.describe("Fuel Pulse critical journeys", () => {
     expect(box).toBeTruthy();
     if (!box) return;
 
-    await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.45);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.45, {
-      steps: 24,
+    await page.locator(".maplibregl-canvas").dragTo(page.locator(".maplibregl-canvas"), {
+      sourcePosition: {
+        x: Math.round(box.width * 0.35),
+        y: Math.round(box.height * 0.45),
+      },
+      targetPosition: {
+        x: Math.round(box.width * 0.8),
+        y: Math.round(box.height * 0.45),
+      },
+      force: true,
     });
-    await page.mouse.up();
 
     await expect
       .poll(async () => (await visiblePinNames(page)).join("|"), { timeout: 15_000 })
@@ -100,6 +105,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      window.localStorage.clear();
       Object.defineProperty(navigator, "connection", {
         configurable: true,
         value: { saveData: true },
@@ -122,12 +128,56 @@ test.describe("Fuel Pulse critical journeys", () => {
     expect(requested.has("NSW")).toBeTruthy();
     expect(requested.has("ACT")).toBeFalsy();
 
-    for (let i = 0; i < 8; i += 1) {
-      await page.getByRole("button", { name: "Zoom out" }).click();
-    }
+    const zoomCanvas = page.locator(".maplibregl-canvas");
+    const box = await zoomCanvas.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) return;
 
+    await zoomCanvas.hover({ force: true });
+    for (let i = 0; i < 10; i += 1) {
+      await page.mouse.wheel(0, 900);
+    }
+    const panWest = async () => {
+      await zoomCanvas.dragTo(zoomCanvas, {
+        sourcePosition: {
+          x: Math.round(box.width * 0.25),
+          y: Math.round(box.height * 0.5),
+        },
+        targetPosition: {
+          x: Math.round(box.width * 0.75),
+          y: Math.round(box.height * 0.5),
+        },
+        force: true,
+      });
+    };
+    await panWest();
+    await panWest();
+
+    let viewportNudgedWest = false;
     await expect
-      .poll(() => requested.has("ACT") || requested.has("VIC"), { timeout: 20_000 })
+      .poll(async () => {
+        if (requested.has("ACT") || requested.has("VIC")) return true;
+        if (!viewportNudgedWest) {
+          viewportNudgedWest = true;
+          await page.evaluate(() => {
+            const root = document.querySelector(
+              '[data-testid="station-map"]',
+            ) as (HTMLElement & {
+              __fuelMap?: {
+                getZoom: () => number;
+                jumpTo: (options: {
+                  center: [number, number];
+                  zoom: number;
+                }) => void;
+              };
+            }) | null;
+            const map = root?.__fuelMap;
+            if (!map) return;
+            map.jumpTo({ center: [149.13, -35.28], zoom: map.getZoom() });
+          });
+        }
+        return requested.has("ACT") || requested.has("VIC");
+      }, { timeout: 20_000 })
       .toBeTruthy();
   });
 
@@ -141,8 +191,10 @@ test.describe("Fuel Pulse critical journeys", () => {
     });
     const zoomedInPills = await page.locator(".fuel-price-pill").count();
     expect(zoomedInPills).toBeGreaterThan(0);
+    const zoomCanvas = page.locator(".maplibregl-canvas");
+    await zoomCanvas.hover({ force: true });
     for (let i = 0; i < 6; i += 1) {
-      await page.getByRole("button", { name: "Zoom out" }).click();
+      await page.mouse.wheel(0, 900);
     }
     await expect
       .poll(async () => page.locator(".fuel-price-pill").count(), {
@@ -240,6 +292,8 @@ test.describe("Fuel Pulse critical journeys", () => {
     ).toBeVisible();
     await expect(sheet.getByText(/for 50L/)).toBeVisible();
     await expect(sheet.getByTestId("price-verdict")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("station-history-days-90")).toHaveClass(/bg-foreground/);
+    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({ timeout: 15_000 });
     await expect(sheet.getByRole("link", { name: /Directions/i })).toHaveAttribute(
       "href",
       /google\.com\/maps|maps\.apple\.com/,

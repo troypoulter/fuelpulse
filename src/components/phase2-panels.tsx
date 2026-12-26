@@ -329,3 +329,134 @@ export function PriceCycleSheet({
     </div>
   );
 }
+
+export function StationPriceHistory({
+  lat,
+  lng,
+  fuelType,
+  regionKey,
+  stationPrice,
+}: {
+  lat: number;
+  lng: number;
+  fuelType: string;
+  regionKey: string;
+  stationPrice: number;
+}) {
+  const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
+  const [payload, setPayload] = useState<TrendsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chartKey, setChartKey] = useState(0);
+  const loading = !payload && !error;
+
+  useEffect(() => {
+    let cancelled = false;
+    setPayload(null);
+    setError(null);
+    const params = new URLSearchParams({
+      fuelType,
+      days: String(days),
+      region: regionKey,
+      lat: String(lat),
+      lng: String(lng),
+      price: String(stationPrice),
+    });
+    void fetch(`/api/trends?${params.toString()}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Trends unavailable");
+        return response.json() as Promise<TrendsResponse>;
+      })
+      .then((next) => {
+        if (!cancelled) {
+          setPayload(next);
+          setChartKey((current) => current + 1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load price history.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [days, fuelType, lat, lng, regionKey, stationPrice]);
+
+  return (
+    <div data-testid="station-price-history" className="mt-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Price history</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {payload?.regionLabel ?? "Local area"}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1.5">
+          {[30, 90].map((value) => (
+            <button
+              key={value}
+              type="button"
+              data-testid={`station-history-days-${value}`}
+              className={cn(
+                "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
+                days === value
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border",
+              )}
+              onClick={() => setDays(value as 30 | 90)}
+            >
+              {value}d
+            </button>
+          ))}
+        </div>
+      </div>
+      {loading ? (
+        <p className="mb-2 text-xs text-muted-foreground">Loading history…</p>
+      ) : null}
+      {payload?.verdict ? (
+        <div className="mb-2 flex min-w-0 items-center gap-2">
+          <PriceVerdictBadge verdict={payload.verdict} compact testId="station-history-verdict" />
+          <p className="min-w-0 truncate text-xs text-muted-foreground">{payload.cycle.label}</p>
+        </div>
+      ) : null}
+      {payload?.series.length ? (
+        <div
+          key={chartKey}
+          className="price-cycle-swap overscroll-contain"
+          onTouchMove={(event) => {
+            if (event.target instanceof Element && event.target.closest(".price-cycle-chart")) {
+              event.stopPropagation();
+            }
+          }}
+        >
+          <PriceCycleChart
+            series={payload.series}
+            days={days}
+            stationPrice={stationPrice}
+            compact
+          />
+        </div>
+      ) : null}
+      {payload?.stats ? (
+        <div
+          data-testid="station-history-stats"
+          className="mt-2 grid grid-cols-3 gap-2 text-center"
+        >
+          <div className="rounded-xl border border-border px-2 py-2">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Low</p>
+            <p className="font-mono text-sm tabular-nums">{payload.stats.low.toFixed(1)}c</p>
+          </div>
+          <div className="rounded-xl border border-border px-2 py-2">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Average</p>
+            <p className="font-mono text-sm tabular-nums">
+              {payload.stats.average.toFixed(1)}c
+            </p>
+          </div>
+          <div className="rounded-xl border border-border px-2 py-2">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">High</p>
+            <p className="font-mono text-sm tabular-nums">{payload.stats.high.toFixed(1)}c</p>
+          </div>
+        </div>
+      ) : null}
+      {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
+    </div>
+  );
+}

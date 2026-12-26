@@ -18,10 +18,10 @@ import { StationHours } from "@/src/components/station-hours";
 import {
   FilterPanel,
   PriceCycleSheet,
+  StationPriceHistory,
   ToolChip,
 } from "@/src/components/phase2-panels";
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
-import { PriceCycleChart } from "@/src/components/price-cycle-chart";
 import { directionsUrl } from "@/lib/directions";
 import {
   formatDistance,
@@ -98,11 +98,12 @@ type SheetKind = "none" | "station" | "list" | "cycle";
 
 function boundsEqual(left: Bounds | null, right: Bounds) {
   if (!left) return false;
+  const close = (a: number, b: number) => Math.abs(a - b) < 0.000_05;
   return (
-    left.minLat === right.minLat &&
-    left.maxLat === right.maxLat &&
-    left.minLng === right.minLng &&
-    left.maxLng === right.maxLng
+    close(left.minLat, right.minLat) &&
+    close(left.maxLat, right.maxLat) &&
+    close(left.minLng, right.minLng) &&
+    close(left.maxLng, right.maxLng)
   );
 }
 
@@ -139,7 +140,11 @@ export function FuelMapApp({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
-  const [bounds, setBounds] = useState<Bounds | null>(null);
+  const [bounds, setBounds] = useState<Bounds | null>(() => {
+    const startLat = initialSearch?.lat ?? SYDNEY_SEARCH.lat;
+    const startLng = initialSearch?.long ?? SYDNEY_SEARCH.long;
+    return boundsAroundPoint(startLat, startLng, 0.06);
+  });
   const [fitBounds, setFitBounds] = useState<GeoBounds | null>(null);
   const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
@@ -150,7 +155,14 @@ export function FuelMapApp({
   const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
   const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
   const viewportTimer = useRef<number | null>(null);
+  const trendsTimer = useRef<number | null>(null);
   const snapshotsRef = useRef(snapshots);
+  const snapshotLoadsRef = useRef<Set<AuState>>(new Set());
+  const viewportPendingRef = useRef<{
+    lat: number;
+    lng: number;
+    bounds: Bounds;
+  } | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -273,35 +285,53 @@ export function FuelMapApp({
     [activeState, mergeSnapshot],
   );
 
+  const ensureViewportSnapshots = useCallback(
+    (bounds: Bounds, lat: number, lng: number) => {
+      const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
+      const states = new Set(statesOverlappingBounds(bounds));
+      states.add(stateFromLatLng(lat, lng));
+      for (const state of states) {
+        if (loaded.has(state) || snapshotLoadsRef.current.has(state)) continue;
+        snapshotLoadsRef.current.add(state);
+        void loadStateSnapshot(state)
+          .then((snapshot) => {
+            mergeSnapshot(snapshot);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            snapshotLoadsRef.current.delete(state);
+          });
+      }
+    },
+    [mergeSnapshot],
+  );
+
   const handleMoveEnd = useCallback(
     (next: { lat: number; lng: number; bounds: Bounds }) => {
+      viewportPendingRef.current = next;
+      ensureViewportSnapshots(next.bounds, next.lat, next.lng);
+
       if (viewportTimer.current != null) {
         window.clearTimeout(viewportTimer.current);
       }
-      const applyViewport = () => {
-        setViewLat(next.lat);
-        setViewLng(next.lng);
-        setBounds((current) => (boundsEqual(current, next.bounds) ? current : next.bounds));
-        const visibleStates = statesOverlappingBounds(next.bounds);
-        const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
-        for (const state of visibleStates) {
-          if (loaded.has(state)) continue;
-          void loadStateSnapshot(state)
-            .then(mergeSnapshot)
-            .catch(() => undefined);
-        }
-        const centreState = stateFromLatLng(next.lat, next.lng);
-        setActiveState((current) => (current === centreState ? current : centreState));
-      };
-      viewportTimer.current = window.setTimeout(applyViewport, VIEWPORT_DEBOUNCE_MS);
+      viewportTimer.current = window.setTimeout(() => {
+        const pending = viewportPendingRef.current;
+        if (!pending) return;
+        setViewLat(pending.lat);
+        setViewLng(pending.lng);
+        setBounds((current) =>
+          boundsEqual(current, pending.bounds) ? current : pending.bounds,
+        );
+      }, VIEWPORT_DEBOUNCE_MS);
       setBounds((current) => current ?? next.bounds);
     },
-    [mergeSnapshot],
+    [ensureViewportSnapshots],
   );
 
   useEffect(() => {
     return () => {
       if (viewportTimer.current != null) window.clearTimeout(viewportTimer.current);
+      if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
     };
   }, []);
 
@@ -365,13 +395,11 @@ export function FuelMapApp({
 
   useEffect(() => {
     const needed = stateFromLatLng(lat, lng);
-    if (needed !== activeState) {
-      setActiveState(needed);
-    }
+    setActiveState((current) => (current === needed ? current : needed));
     const cached = readCachedState(needed);
     if (cached) mergeSnapshot(cached);
     else void loadStateSnapshot(needed).then(mergeSnapshot).catch(() => undefined);
-  }, [lat, lng, activeState, mergeSnapshot]);
+  }, [lat, lng, mergeSnapshot]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -385,24 +413,39 @@ export function FuelMapApp({
   }, []);
 
   useEffect(() => {
+    if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
     let cancelled = false;
-    const params = new URLSearchParams({
-      fuelType,
-      days: String(DEFAULT_HISTORY_DAYS),
-      region: viewportRegion.key,
-      lat: String(viewLat),
-      lng: String(viewLng),
-    });
-    void fetch(`/api/trends?${params.toString()}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { series?: DailyHistoryPoint[]; regionLabel?: string } | null) => {
-        if (cancelled || !payload) return;
-        setHistorySeries(payload.series ?? []);
-        if (payload.regionLabel) setHistoryLabel(payload.regionLabel);
-      })
-      .catch(() => undefined);
+    const run = () => {
+      const params = new URLSearchParams({
+        fuelType,
+        days: String(DEFAULT_HISTORY_DAYS),
+        region: viewportRegion.key,
+        lat: String(viewLat),
+        lng: String(viewLng),
+      });
+      void fetch(`/api/trends?${params.toString()}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload: { series?: DailyHistoryPoint[]; regionLabel?: string } | null) => {
+          if (cancelled || !payload) return;
+          const nextSeries = payload.series ?? [];
+          setHistorySeries((current) =>
+            current.length === nextSeries.length &&
+            current.at(-1)?.date === nextSeries.at(-1)?.date
+              ? current
+              : nextSeries,
+          );
+          if (payload.regionLabel) {
+            setHistoryLabel((current) =>
+              current === payload.regionLabel ? current : payload.regionLabel!,
+            );
+          }
+        })
+        .catch(() => undefined);
+    };
+    trendsTimer.current = window.setTimeout(run, VIEWPORT_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
     };
   }, [fuelType, viewportRegion.key, viewLat, viewLng]);
 
@@ -705,24 +748,29 @@ export function FuelMapApp({
               <button
                 type="button"
                 data-testid="cheapest-nearby"
-                className="flex items-center justify-between rounded-xl px-1.5 py-1 text-left"
+                aria-label={`Cheapest in view: ${cheapest.name}`}
+                className="flex min-w-0 items-center gap-2 rounded-xl px-1.5 py-1 text-left"
                 onClick={() => {
                   setSelectedId(cheapest.id);
                   setSheet("station");
                 }}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <BrandLogo brand={cheapest.brand} name={cheapest.name} size={28} />
                   <div className="min-w-0">
-                    <p className="text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+                    <p className="truncate text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                       Cheapest in view · {fuelType}
                     </p>
                     <p className="truncate text-sm font-medium">{cheapest.name}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <PriceVerdictBadge verdict={cheapestVerdict} compact />
-                  <p className="font-mono text-lg font-semibold tabular-nums">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <PriceVerdictBadge
+                    verdict={cheapestVerdict}
+                    compact
+                    testId="cheapest-verdict"
+                  />
+                  <p className="shrink-0 font-mono text-lg font-semibold tabular-nums">
                     {formatPrice(cheapestNet)}
                   </p>
                 </div>
@@ -828,7 +876,9 @@ export function FuelMapApp({
                 verdict={verdictFor(
                   stationNetPrice(selectedStation, fuelType, prefs.discounts),
                 )}
-                historySeries={historySeries}
+                lat={viewLat}
+                lng={viewLng}
+                regionKey={regionKey}
                 onToggleFavourite={() => setPrefs(toggleFavourite(selectedStation.id))}
                 onClose={closeSheet}
               />
@@ -927,7 +977,9 @@ function StationSheet({
   tomorrowPrice,
   favourite,
   verdict,
-  historySeries,
+  lat,
+  lng,
+  regionKey,
   onToggleFavourite,
   onClose,
 }: {
@@ -939,7 +991,9 @@ function StationSheet({
   tomorrowPrice?: number;
   favourite: boolean;
   verdict: PriceVerdict | null;
-  historySeries: DailyHistoryPoint[];
+  lat: number;
+  lng: number;
+  regionKey: string;
   onToggleFavourite: () => void;
   onClose: () => void;
 }) {
@@ -1012,16 +1066,13 @@ function StationSheet({
           {verdict.detail}
         </p>
       ) : null}
-      {historySeries.length ? (
-        <div className="mt-3">
-          <PriceCycleChart
-            series={historySeries}
-            days={DEFAULT_HISTORY_DAYS}
-            stationPrice={price}
-            compact
-          />
-        </div>
-      ) : null}
+      <StationPriceHistory
+        lat={lat}
+        lng={lng}
+        fuelType={fuelType}
+        regionKey={regionKey}
+        stationPrice={price}
+      />
       <p className="mt-2 text-xs text-muted-foreground">
         {formatTankCost(price, tankSize)} for {tankSize}L
         {savings > 0.05 ? ` · ${Math.abs(savings).toFixed(2)} under nearby average` : ""}

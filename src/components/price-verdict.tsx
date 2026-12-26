@@ -17,17 +17,19 @@ const TONE: Record<PriceVerdict["id"], string> = {
 export function PriceVerdictBadge({
   verdict,
   compact = false,
+  testId = "price-verdict",
 }: {
   verdict: PriceVerdict | null | undefined;
   compact?: boolean;
+  testId?: string;
 }) {
   if (!verdict) return null;
   return (
     <span
-      data-testid="price-verdict"
+      data-testid={testId}
       data-verdict={verdict.id}
       className={cn(
-        "inline-flex items-center rounded-full font-medium tracking-tight",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-medium leading-none tracking-tight",
         compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs",
         TONE[verdict.id],
       )}

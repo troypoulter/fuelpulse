@@ -20,6 +20,7 @@ const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
+const MAX_MAP_FEATURES = 900;
 const MAP_PADDING = { top: 132, bottom: 168, left: 12, right: 12 };
 
 export type MapStation = StationWithPricesAndDistance & {
@@ -160,6 +161,61 @@ function restoreCamera(map: MapLibreMap, camera: MapCamera | null) {
 
 function mapStyleUrl(dark: boolean) {
   return dark ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
+}
+
+function stationsDataKey(stations: MapStation[]) {
+  if (stations.length === 0) return "0";
+  let acc = stations.length;
+  const step = Math.max(1, Math.floor(stations.length / 16));
+  for (let i = 0; i < stations.length; i += step) {
+    const row = stations[i]!;
+    acc = (acc * 33 + row.id + Math.round(row.price * 10)) | 0;
+  }
+  return `${stations.length}:${acc}`;
+}
+
+function stationsForMapView(map: MapLibreMap, stations: MapStation[]) {
+  const bounds = map.getBounds();
+  const south = bounds.getSouth();
+  const north = bounds.getNorth();
+  const west = bounds.getWest();
+  const east = bounds.getEast();
+  const latPad = Math.max(0.04, (north - south) * 0.45);
+  const lngPad = Math.max(0.04, (east - west) * 0.45);
+  const minLat = south - latPad;
+  const maxLat = north + latPad;
+  const minLng = west - lngPad;
+  const maxLng = east + lngPad;
+  const filtered = stations.filter(
+    (station) =>
+      station.latitude >= minLat &&
+      station.latitude <= maxLat &&
+      station.longitude >= minLng &&
+      station.longitude <= maxLng,
+  );
+  if (filtered.length <= MAX_MAP_FEATURES) return filtered;
+  const centre = map.getCenter();
+  return filtered
+    .slice()
+    .sort((left, right) => {
+      const leftDelta =
+        (left.latitude - centre.lat) ** 2 + (left.longitude - centre.lng) ** 2;
+      const rightDelta =
+        (right.latitude - centre.lat) ** 2 + (right.longitude - centre.lng) ** 2;
+      return leftDelta - rightDelta;
+    })
+    .slice(0, MAX_MAP_FEATURES);
+}
+
+function mapBoundsKey(map: MapLibreMap) {
+  const bounds = map.getBounds();
+  return [
+    bounds.getSouth().toFixed(3),
+    bounds.getWest().toFixed(3),
+    bounds.getNorth().toFixed(3),
+    bounds.getEast().toFixed(3),
+    map.getZoom().toFixed(2),
+  ].join(":");
 }
 
 function installStationOverlays(
@@ -349,6 +405,9 @@ export function StationMap({
   const appliedFitKeyRef = useRef<number | null>(null);
   const appliedOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   const styleUrlRef = useRef(mapStyleUrl(resolvedDark));
+  const stationsDataKeyRef = useRef("");
+  const syncFrameRef = useRef<number | null>(null);
+  const refreshDataTimerRef = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
@@ -469,27 +528,58 @@ export function StationMap({
     }
   };
 
-  const refreshStationData = useCallback((map: MapLibreMap) => {
-    const prices = stationsRef.current.map((station) => station.price);
-    const thresholds = priceToneThresholds(prices);
-    const source = map.getSource("stations") as GeoJSONSource | undefined;
-    source?.setData(toGeoJson(stationsRef.current, thresholds));
-    const originSource = map.getSource("origin") as GeoJSONSource | undefined;
-    originSource?.setData({
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          geometry: {
-            type: "Point",
-            coordinates: [originRef.current.lng, originRef.current.lat],
-          },
-          properties: {},
-        },
-      ],
+  const scheduleMarkerSync = useCallback(() => {
+    if (syncFrameRef.current != null) return;
+    syncFrameRef.current = window.requestAnimationFrame(() => {
+      syncFrameRef.current = null;
+      const current = mapRef.current;
+      if (!current) return;
+      syncMarkers(current);
     });
-    syncMarkers(map);
   }, []);
+
+  const refreshStationData = useCallback(
+    (map: MapLibreMap, force = false) => {
+      const inView = stationsForMapView(map, stationsRef.current);
+      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}`;
+      const prices = inView.map((station) => station.price);
+      const thresholds = priceToneThresholds(prices);
+      const source = map.getSource("stations") as GeoJSONSource | undefined;
+      if (force || key !== stationsDataKeyRef.current) {
+        stationsDataKeyRef.current = key;
+        const nextData = toGeoJson(inView, thresholds);
+        source?.setData(nextData);
+      }
+      const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+      originSource?.setData({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: {
+              type: "Point",
+              coordinates: [originRef.current.lng, originRef.current.lat],
+            },
+            properties: {},
+          },
+        ],
+      });
+      scheduleMarkerSync();
+    },
+    [scheduleMarkerSync],
+  );
+
+  const scheduleStationRefresh = useCallback(() => {
+    if (refreshDataTimerRef.current != null) {
+      window.clearTimeout(refreshDataTimerRef.current);
+    }
+    refreshDataTimerRef.current = window.setTimeout(() => {
+      refreshDataTimerRef.current = null;
+      const current = mapRef.current;
+      if (!current) return;
+      refreshStationData(current);
+    }, 48);
+  }, [refreshStationData]);
 
   useEffect(() => {
     if (!containerRef.current || failed) return;
@@ -572,6 +662,14 @@ export function StationMap({
 
     return () => {
       cancelled = true;
+      if (syncFrameRef.current != null) {
+        window.cancelAnimationFrame(syncFrameRef.current);
+        syncFrameRef.current = null;
+      }
+      if (refreshDataTimerRef.current != null) {
+        window.clearTimeout(refreshDataTimerRef.current);
+        refreshDataTimerRef.current = null;
+      }
       if (map) cameraRef.current = readCamera(map);
       for (const record of markers.values()) record.marker.remove();
       markers.clear();
@@ -596,11 +694,12 @@ export function StationMap({
       const current = mapRef.current;
       if (!current) return;
       installStationOverlays(current, resolvedDark, originRef.current);
+      stationsDataKeyRef.current = "";
       restoreCamera(current, cameraRef.current);
       current.setPadding(MAP_PADDING);
-      refreshStationData(current);
-      emitViewport(current);
-      setStyleEpoch((value) => value + 1);
+        refreshStationData(current, true);
+        emitViewport(current);
+        setStyleEpoch((value) => value + 1);
     };
 
     map.once("style.load", onStyleLoad);
@@ -644,30 +743,36 @@ export function StationMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-
     refreshStationData(map);
+  }, [stations, origin.lat, origin.lng, ready, styleEpoch, refreshStationData]);
 
-    const refresh = () => {
-      const current = mapRef.current;
-      if (!current) return;
-      syncMarkers(current);
-    };
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    scheduleMarkerSync();
+  }, [selectedId, hoveredId, ready, scheduleMarkerSync]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+
     const onMoveEndInternal = () => {
       const current = mapRef.current;
       if (!current) return;
       emitViewport(current);
-      syncMarkers(current);
+      scheduleStationRefresh();
+    };
+    const onZoomEnd = () => {
+      scheduleStationRefresh();
     };
 
     map.on("moveend", onMoveEndInternal);
-    map.on("zoomend", refresh);
-    map.on("idle", refresh);
+    map.on("zoomend", onZoomEnd);
     return () => {
       map.off("moveend", onMoveEndInternal);
-      map.off("zoomend", refresh);
-      map.off("idle", refresh);
+      map.off("zoomend", onZoomEnd);
     };
-  }, [stations, origin.lat, origin.lng, selectedId, hoveredId, ready, styleEpoch, refreshStationData]);
+  }, [ready, styleEpoch, scheduleStationRefresh]);
 
   if (failed) {
     return (

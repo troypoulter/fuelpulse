@@ -115,8 +115,10 @@ function RootError({ reset }: ErrorComponentProps) {
         <main className="container relative my-4 h-full flex-1 pt-[56px]">
           <ErrorState reset={reset} />
         </main>
-        <OfflineBanner />
-        <InstallPrompt />
+        <div className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 top-[max(4.25rem,calc(env(safe-area-inset-top)+3.75rem))]">
+          <OfflineBanner />
+          <InstallPrompt />
+        </div>
       </div>
     </RootDocument>
   );
@@ -151,8 +153,17 @@ function RootComponent() {
           <Outlet />
         </main>
         {mapFirst ? null : <Footer commitSha={commitSha} />}
-        <OfflineBanner />
-        <InstallPrompt />
+        <div
+          className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3"
+          style={{
+            top: mapFirst
+              ? "max(7.45rem, calc(env(safe-area-inset-top) + 6.95rem))"
+              : "max(4.25rem, calc(env(safe-area-inset-top) + 3.75rem))",
+          }}
+        >
+          <OfflineBanner />
+          <InstallPrompt />
+        </div>
       </div>
     </RootDocument>
   );

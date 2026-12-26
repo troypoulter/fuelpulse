@@ -373,8 +373,8 @@ export function PriceCycleChart({
         endScrub();
       }}
       onPointerCancel={endScrub}
-      onPointerLeave={() => {
-        if (!scrubbing) setActiveIndex(null);
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !scrubbing) setActiveIndex(null);
       }}
     >
       <svg

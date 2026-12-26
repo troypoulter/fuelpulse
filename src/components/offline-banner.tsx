@@ -34,7 +34,7 @@ export function OfflineBanner() {
     <div
       data-testid="offline-banner"
       role="status"
-      className="fixed inset-x-0 top-0 z-[70] border-b border-border bg-card/95 px-3 pb-1.5 pt-[max(0.4rem,env(safe-area-inset-top))] text-center text-[11px] font-medium text-foreground shadow-sm backdrop-blur"
+      className="pointer-events-auto w-full max-w-[min(100%,22.5rem)] rounded-full border border-border bg-card/95 px-3 py-1.5 text-center text-[11px] font-medium text-foreground shadow-sm backdrop-blur"
     >
       {message}
     </div>

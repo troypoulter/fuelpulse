@@ -76,42 +76,37 @@ export function InstallPrompt() {
   return (
     <div
       data-testid="install-prompt"
-      className="pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-3"
-      style={{
-        top: "max(4.85rem, calc(env(safe-area-inset-top) + 4.35rem))",
-      }}
+      className="pointer-events-auto flex w-full max-w-[min(100%,22.5rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-card-foreground shadow-sm backdrop-blur"
     >
-      <div className="pointer-events-auto flex w-full max-w-[min(100%,22.5rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-card-foreground shadow-sm backdrop-blur">
-        {mode === "chromium" ? (
-          <>
-            <p className="min-w-0 flex-1 truncate text-xs font-medium">
-              Install Fuel Pulse
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 shrink-0 rounded-full px-3 text-xs"
-              onClick={() => {
-                void install();
-              }}
-            >
-              Install
-            </Button>
-          </>
-        ) : (
-          <p className="min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground">
-            {IOS_INSTALL_HINT}
+      {mode === "chromium" ? (
+        <>
+          <p className="min-w-0 flex-1 truncate text-xs font-medium">
+            Install Fuel Pulse
           </p>
-        )}
-        <button
-          type="button"
-          aria-label="Dismiss install prompt"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={dismiss}
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 shrink-0 rounded-full px-3 text-xs"
+            onClick={() => {
+              void install();
+            }}
+          >
+            Install
+          </Button>
+        </>
+      ) : (
+        <p className="min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground">
+          {IOS_INSTALL_HINT}
+        </p>
+      )}
+      <button
+        type="button"
+        aria-label="Dismiss install prompt"
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={dismiss}
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
     </div>
   );
 }

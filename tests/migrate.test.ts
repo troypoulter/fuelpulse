@@ -2,6 +2,7 @@ import { createClient, type Client } from "@libsql/client";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   defaultMigrationsDir,
@@ -26,7 +27,7 @@ describe("database migrations", () => {
 
   beforeAll(async () => {
     databasePath = await mkdtemp(join(tmpdir(), "fuelpulse-migrate-"));
-    databaseUrl = `file:${join(databasePath, "test.db")}`;
+    databaseUrl = `file:${join(databasePath, `${randomUUID()}.db`)}`;
 
     const client = createClient({ url: databaseUrl });
     await client.batch([

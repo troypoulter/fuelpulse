@@ -1,8 +1,10 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { haversineDistance } from "../lib/utils";
 import { PRICE_QUERY_CHUNK_SIZE, chunkArray } from "../lib/chunk";
-
-const DB_URL = process.env.DATABASE_URL ?? "file:./fuelpulse_example.db";
+import {
+  createIsolatedExampleDb,
+  type IsolatedExampleDb,
+} from "./helpers/isolated-example-db";
 
 describe("haversineDistance", () => {
   it("returns ~0 for the same point", () => {
@@ -29,14 +31,14 @@ describe("query chunking", () => {
 });
 
 describe("search queries", () => {
-  beforeAll(async () => {
-    process.env.DATABASE_URL = DB_URL;
-    process.env.DATABASE_AUTH_TOKEN = "notarealtoken";
-    process.env.SKIP_ENV_VALIDATION = "true";
+  let isolated: IsolatedExampleDb;
 
-    const { runMigrations } = await import("../scripts/migrate.mjs");
-    const client = await runMigrations({ databaseUrl: DB_URL });
-    await client.close();
+  beforeAll(async () => {
+    isolated = await createIsolatedExampleDb();
+  });
+
+  afterAll(async () => {
+    await isolated?.cleanup();
   });
 
   it("counts stations without loading every row", async () => {

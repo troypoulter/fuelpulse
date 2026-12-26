@@ -39,6 +39,23 @@ async function readMapCamera(page: Page) {
   });
 }
 
+async function waitForStableCamera(page: Page) {
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const camera = await readMapCamera(page);
+        if (!camera?.styleLoaded) return false;
+        const key = `${camera.lat.toFixed(5)}:${camera.lng.toFixed(5)}:${camera.zoom.toFixed(3)}:${camera.bearing.toFixed(2)}:${camera.pitch.toFixed(2)}`;
+        const stable = previous !== "" && key === previous;
+        previous = key;
+        return stable;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+}
+
 test.describe("Fuel Pulse mobile UX", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -87,7 +104,7 @@ test.describe("Fuel Pulse mobile UX", () => {
       steps: 20,
     });
     await page.mouse.up();
-    await page.waitForTimeout(500);
+    await waitForStableCamera(page);
 
     const before = await readMapCamera(page);
     expect(before).toBeTruthy();
@@ -101,7 +118,7 @@ test.describe("Fuel Pulse mobile UX", () => {
         timeout: 20_000,
       })
       .toBeTruthy();
-    await page.waitForTimeout(400);
+    await waitForStableCamera(page);
 
     const after = await readMapCamera(page);
     expect(after).toBeTruthy();

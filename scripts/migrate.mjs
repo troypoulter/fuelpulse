@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const defaultMigrationsDir = join(packageRoot, "lib/db/migrations");
+export const SQLITE_BUSY_TIMEOUT_MS = 5000;
 
 const MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS _migrations (
   name TEXT PRIMARY KEY,
@@ -28,8 +29,49 @@ export async function listMigrationFiles(migrationsDir = defaultMigrationsDir) {
   return entries.filter((name) => name.endsWith(".sql")).sort();
 }
 
+export function isSqliteBusyError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? String(error.code)
+      : "";
+  return (
+    code === "SQLITE_BUSY" ||
+    /SQLITE_BUSY|database is locked/i.test(message)
+  );
+}
+
+export async function executeWithBusyRetry(client, statement, attempts = 6) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await client.execute(statement);
+    } catch (error) {
+      lastError = error;
+      if (!isSqliteBusyError(error) || attempt >= attempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
+  }
+  throw lastError;
+}
+
+export async function configureSqliteClient(client, databaseUrl) {
+  await executeWithBusyRetry(
+    client,
+    `PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`,
+  );
+  if (typeof databaseUrl === "string" && databaseUrl.startsWith("file:")) {
+    await executeWithBusyRetry(client, "PRAGMA journal_mode = WAL");
+  }
+}
+
 export async function getAppliedMigrationNames(client) {
-  const result = await client.execute("SELECT name FROM _migrations");
+  const result = await executeWithBusyRetry(
+    client,
+    "SELECT name FROM _migrations",
+  );
   return new Set(result.rows.map((row) => String(row.name)));
 }
 
@@ -48,7 +90,8 @@ export async function runMigrations(options = {}) {
     authToken: authToken || undefined,
   });
 
-  await client.execute(MIGRATIONS_TABLE);
+  await configureSqliteClient(client, databaseUrl);
+  await executeWithBusyRetry(client, MIGRATIONS_TABLE);
 
   const applied = await getAppliedMigrationNames(client);
   const files = await listMigrationFiles(migrationsDir);
@@ -62,11 +105,11 @@ export async function runMigrations(options = {}) {
     const statements = splitSqlStatements(sql);
 
     for (const statement of statements) {
-      await client.execute(statement);
+      await executeWithBusyRetry(client, statement);
     }
 
-    await client.execute({
-      sql: "INSERT INTO _migrations (name, applied_at) VALUES (?, ?)",
+    await executeWithBusyRetry(client, {
+      sql: "INSERT OR IGNORE INTO _migrations (name, applied_at) VALUES (?, ?)",
       args: [fileName, new Date().toISOString()],
     });
   }

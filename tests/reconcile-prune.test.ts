@@ -1,15 +1,11 @@
-import { createClient } from "@libsql/client";
+import { createClient, type Client } from "@libsql/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  COMPLETE_REFRESH_MIN_RATIO,
-  fuelsMissingFromRefresh,
-  isCompleteProviderRefresh,
-  maybePruneRemovedFuels,
-} from "../lib/fuelApi/persist";
-import { parseSkipSnapshots } from "../lib/fuelApi/reconcile";
 import type { FeedSnapshot } from "../lib/fuelApi/types";
+import {
+  createIsolatedExampleDb,
+  type IsolatedExampleDb,
+} from "./helpers/isolated-example-db";
 
-const DB_URL = process.env.DATABASE_URL ?? "file:./fuelpulse_example.db";
 const STATION_CODE = "NSW-PRUNE-TEST";
 
 const partialSnapshot: FeedSnapshot = {
@@ -40,29 +36,50 @@ const partialSnapshot: FeedSnapshot = {
   ],
 };
 
-describe("complete provider refresh guard", () => {
+describe("fuel prune guards and current_prices cleanup", () => {
+  let isolated: IsolatedExampleDb;
+  let client: Client;
+  let persist: typeof import("../lib/fuelApi/persist");
+  let parseSkipSnapshots: typeof import("../lib/fuelApi/reconcile").parseSkipSnapshots;
+
+  beforeAll(async () => {
+    isolated = await createIsolatedExampleDb();
+    persist = await import("../lib/fuelApi/persist");
+    ({ parseSkipSnapshots } = await import("../lib/fuelApi/reconcile"));
+    client = createClient({
+      url: isolated.url,
+      authToken: "notarealtoken",
+    });
+    await client.execute("PRAGMA busy_timeout = 5000");
+  });
+
+  afterAll(async () => {
+    await client?.close();
+    await isolated?.cleanup();
+  });
+
   it("requires a non-empty fetch covering at least half of active stations", () => {
-    expect(COMPLETE_REFRESH_MIN_RATIO).toBe(0.5);
+    expect(persist.COMPLETE_REFRESH_MIN_RATIO).toBe(0.5);
     expect(
-      isCompleteProviderRefresh({
+      persist.isCompleteProviderRefresh({
         fetchedStationCount: 0,
         existingActiveStationCount: 2000,
       }),
     ).toBe(false);
     expect(
-      isCompleteProviderRefresh({
+      persist.isCompleteProviderRefresh({
         fetchedStationCount: 900,
         existingActiveStationCount: 2000,
       }),
     ).toBe(false);
     expect(
-      isCompleteProviderRefresh({
+      persist.isCompleteProviderRefresh({
         fetchedStationCount: 1000,
         existingActiveStationCount: 2000,
       }),
     ).toBe(true);
     expect(
-      isCompleteProviderRefresh({
+      persist.isCompleteProviderRefresh({
         fetchedStationCount: 12,
         existingActiveStationCount: 0,
       }),
@@ -70,10 +87,10 @@ describe("complete provider refresh guard", () => {
   });
 
   it("identifies discontinued fuels that a complete refresh no longer reports", () => {
-    expect(fuelsMissingFromRefresh(["E10", "P95"], ["E10", "U91", "P95"])).toEqual([
-      "U91",
-    ]);
-    expect(fuelsMissingFromRefresh(["E10"], ["E10"])).toEqual([]);
+    expect(
+      persist.fuelsMissingFromRefresh(["E10", "P95"], ["E10", "U91", "P95"]),
+    ).toEqual(["U91"]);
+    expect(persist.fuelsMissingFromRefresh(["E10"], ["E10"])).toEqual([]);
   });
 
   it("parses skipSnapshots query flags", () => {
@@ -82,11 +99,9 @@ describe("complete provider refresh guard", () => {
     expect(parseSkipSnapshots("false")).toBe(false);
     expect(parseSkipSnapshots(null)).toBe(false);
   });
-});
 
-describe("prune removed fuels", () => {
   it("skips pruning when the provider refresh looks partial or failed", async () => {
-    const result = await maybePruneRemovedFuels(partialSnapshot, 2000);
+    const result = await persist.maybePruneRemovedFuels(partialSnapshot, 2000);
     expect(result).toEqual({
       skipped: true,
       pruned: 0,
@@ -96,23 +111,15 @@ describe("prune removed fuels", () => {
   });
 
   it("does not treat an empty fetch as a complete refresh", async () => {
-    const result = await maybePruneRemovedFuels(
+    const result = await persist.maybePruneRemovedFuels(
       { ...partialSnapshot, stations: [], prices: [] },
       2000,
     );
     expect(result.skipped).toBe(true);
     expect(result.pruned).toBe(0);
   });
-});
 
-describe("prune removed fuels against current_prices", () => {
-  const client = createClient({
-    url: DB_URL,
-    authToken: process.env.DATABASE_AUTH_TOKEN ?? "notarealtoken",
-  });
-
-  beforeAll(async () => {
-    process.env.SKIP_ENV_VALIDATION = "true";
+  async function seedStationAndFuels() {
     await client.execute({
       sql: `INSERT OR REPLACE INTO stations (
         name, state, address, code, brand, latitude, longitude, source, isActive, priceDelayHours
@@ -130,21 +137,6 @@ describe("prune removed fuels against current_prices", () => {
         0,
       ],
     });
-  });
-
-  afterAll(async () => {
-    await client.execute({
-      sql: "DELETE FROM current_prices WHERE stationCode = ?",
-      args: [STATION_CODE],
-    });
-    await client.execute({
-      sql: "DELETE FROM stations WHERE code = ?",
-      args: [STATION_CODE],
-    });
-    await client.close();
-  });
-
-  async function seedFuels() {
     await client.execute({
       sql: "DELETE FROM current_prices WHERE stationCode = ?",
       args: [STATION_CODE],
@@ -160,15 +152,15 @@ describe("prune removed fuels against current_prices", () => {
           fuelType === "E10" ? 179.9 : 181.9,
           "NSW",
           "25/12/2026 10:00:00",
-          "2026-12-25T00:00:00.000Z",
+          new Date().toISOString(),
         ],
       });
     }
   }
 
   it("keeps discontinued fuels when the refresh is incomplete", async () => {
-    await seedFuels();
-    const result = await maybePruneRemovedFuels(partialSnapshot, 2000);
+    await seedStationAndFuels();
+    const result = await persist.maybePruneRemovedFuels(partialSnapshot, 2000);
     expect(result.skipped).toBe(true);
     const remaining = await client.execute({
       sql: "SELECT fuelType FROM current_prices WHERE stationCode = ? ORDER BY fuelType",
@@ -181,8 +173,8 @@ describe("prune removed fuels against current_prices", () => {
   });
 
   it("prunes discontinued fuels after a complete successful refresh", async () => {
-    await seedFuels();
-    const result = await maybePruneRemovedFuels(partialSnapshot, 1);
+    await seedStationAndFuels();
+    const result = await persist.maybePruneRemovedFuels(partialSnapshot, 1);
     expect(result.skipped).toBe(false);
     expect(result.pruned).toBeGreaterThan(0);
     const remaining = await client.execute({
@@ -192,4 +184,3 @@ describe("prune removed fuels against current_prices", () => {
     expect(remaining.rows.map((row) => String(row.fuelType))).toEqual(["E10"]);
   });
 });
-

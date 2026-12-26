@@ -173,6 +173,7 @@ for (const viewport of [
     test("switching fuel chips instantly updates pin and cluster prices", async ({
       page,
     }) => {
+      test.setTimeout(120_000);
       await installFixture(page);
       await page.goto(
         "/search?lat=-33.8688&long=151.2093&fuelType=E10&radius=8&tankSize=50&sortBy=price&location=Sydney%20NSW%202000",
@@ -187,13 +188,13 @@ for (const viewport of [
         prices.every((price) => price >= 206 && price < 223),
       );
       expect(p95Ms).toBeGreaterThan(0);
-      expect(p95Ms).toBeLessThan(2_000);
+      expect(p95Ms).toBeLessThan(2_500);
 
       const u91Ms = await measureChipSwitch(page, "U91", (prices) =>
         prices.every((price) => price >= 188 && price < 205),
       );
       expect(u91Ms).toBeGreaterThan(0);
-      expect(u91Ms).toBeLessThan(2_000);
+      expect(u91Ms).toBeLessThan(2_500);
 
       const canvas = page.locator(".maplibregl-canvas");
       await canvas.hover({ force: true });

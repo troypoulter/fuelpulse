@@ -109,10 +109,12 @@ function RootError({ reset }: ErrorComponentProps) {
   return (
     <RootDocument>
       <div className="relative flex min-h-dvh flex-col bg-background">
-        <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
-          <Navbar />
+        <div className="fixed inset-x-0 top-0 z-[49] w-full pt-[env(safe-area-inset-top)]">
+          <div className="h-[56px] w-full">
+            <Navbar />
+          </div>
         </div>
-        <main className="container relative my-4 h-full flex-1 pt-[56px]">
+        <main className="container relative my-4 h-full flex-1 pt-[calc(56px+env(safe-area-inset-top))]">
           <ErrorState reset={reset} />
         </main>
         <div className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 top-[max(4.25rem,calc(env(safe-area-inset-top)+3.75rem))]">
@@ -139,15 +141,17 @@ function RootComponent() {
         }
       >
         {mapFirst ? null : (
-          <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
-            <Navbar />
+          <div className="fixed inset-x-0 top-0 z-[49] w-full pt-[env(safe-area-inset-top)]">
+            <div className="h-[56px] w-full">
+              <Navbar />
+            </div>
           </div>
         )}
         <main
           className={
             mapFirst
               ? "relative h-dvh overflow-hidden"
-              : "container relative my-4 h-full flex-1 pt-[56px]"
+              : "container relative my-4 h-full flex-1 pt-[calc(56px+env(safe-area-inset-top))]"
           }
         >
           <Outlet />
@@ -162,8 +166,18 @@ function RootComponent() {
           }}
         >
           <OfflineBanner />
-          <InstallPrompt />
+          {mapFirst ? null : <InstallPrompt />}
         </div>
+        {mapFirst ? (
+          <div
+            className="pointer-events-none fixed inset-x-0 z-[55] flex justify-center px-3"
+            style={{
+              bottom: "calc(var(--fuel-bottom-chrome, 5.75rem) + 0.5rem)",
+            }}
+          >
+            <InstallPrompt />
+          </div>
+        ) : null}
       </div>
     </RootDocument>
   );

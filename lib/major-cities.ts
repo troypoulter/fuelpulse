@@ -1,0 +1,68 @@
+import type { PostcodeMatch } from "./postcodes";
+
+export const MAJOR_AU_CITIES: PostcodeMatch[] = [
+  {
+    suburb: "Sydney",
+    state: "NSW",
+    postcode: "2000",
+    lat: -33.8688,
+    lng: 151.2093,
+    label: "Sydney NSW",
+  },
+  {
+    suburb: "Melbourne",
+    state: "VIC",
+    postcode: "3000",
+    lat: -37.8136,
+    lng: 144.9631,
+    label: "Melbourne VIC",
+  },
+  {
+    suburb: "Brisbane",
+    state: "QLD",
+    postcode: "4000",
+    lat: -27.4698,
+    lng: 153.0251,
+    label: "Brisbane QLD",
+  },
+  {
+    suburb: "Perth",
+    state: "WA",
+    postcode: "6000",
+    lat: -31.9523,
+    lng: 115.8613,
+    label: "Perth WA",
+  },
+  {
+    suburb: "Adelaide",
+    state: "SA",
+    postcode: "5000",
+    lat: -34.9285,
+    lng: 138.6007,
+    label: "Adelaide SA",
+  },
+  {
+    suburb: "Hobart",
+    state: "TAS",
+    postcode: "7000",
+    lat: -42.8821,
+    lng: 147.3272,
+    label: "Hobart TAS",
+  },
+  {
+    suburb: "Canberra",
+    state: "ACT",
+    postcode: "2600",
+    lat: -35.2809,
+    lng: 149.13,
+    label: "Canberra ACT",
+  },
+  {
+    suburb: "Darwin",
+    state: "NT",
+    postcode: "0800",
+    lat: -12.4634,
+    lng: 130.8456,
+    label: "Darwin NT",
+  },
+];

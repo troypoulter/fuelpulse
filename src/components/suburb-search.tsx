@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { MapPin, Search } from "lucide-react";
+import { MapPin, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { MAJOR_AU_CITIES } from "@/lib/major-cities";
 import {
   loadPostcodes,
   postcodesReady,
@@ -45,10 +46,13 @@ export function SuburbSearch({
     });
   }, []);
 
+  const trimmed = query.trim();
+  const showCities = open && trimmed.length === 0;
   const matches = useMemo(
-    () => (ready ? searchPostcodes(query, 8) : []),
-    [query, ready],
+    () => (ready && trimmed ? searchPostcodes(query, 8) : []),
+    [query, ready, trimmed],
   );
+  const options = showCities ? MAJOR_AU_CITIES : matches;
 
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
@@ -57,7 +61,7 @@ export function SuburbSearch({
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query]);
+  }, [query, showCities]);
 
   useEffect(() => {
     if (ready) return;
@@ -71,13 +75,26 @@ export function SuburbSearch({
     return () => window.clearTimeout(timer);
   }, [ensureLoaded, ready]);
 
+  const dismissKeyboard = () => {
+    inputRef.current?.blur();
+  };
+
   const selectMatch = (match: PostcodeMatch) => {
     setQuery(match.label);
     setOpen(false);
     onSelect(match);
+    dismissKeyboard();
   };
 
-  const showLoading = open && loading && query.trim().length > 0 && matches.length === 0;
+  const clearQuery = () => {
+    setQuery("");
+    setOpen(true);
+    setActiveIndex(0);
+    inputRef.current?.focus();
+  };
+
+  const showLoading =
+    open && loading && trimmed.length > 0 && matches.length === 0;
 
   return (
     <div
@@ -92,18 +109,20 @@ export function SuburbSearch({
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
+        enterKeyHint="search"
         role="combobox"
-        aria-expanded={open && (matches.length > 0 || showLoading)}
+        aria-expanded={open && (options.length > 0 || showLoading)}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-busy={loading && !ready}
         aria-activedescendant={
-          open && matches[activeIndex]
-            ? `${listId}-${activeIndex}`
-            : undefined
+          open && options[activeIndex] ? `${listId}-${activeIndex}` : undefined
         }
         placeholder={placeholder}
-        className="h-11 rounded-full border-border bg-transparent pl-9 pr-3 text-base shadow-none"
+        className={cn(
+          "h-11 rounded-full border-border bg-transparent pl-9 text-base shadow-none",
+          query ? "pr-12" : "pr-3",
+        )}
         onChange={(event) => {
           ensureLoaded();
           setQuery(event.target.value);
@@ -111,7 +130,7 @@ export function SuburbSearch({
         }}
         onFocus={() => {
           ensureLoaded();
-          if (query.trim()) setOpen(true);
+          setOpen(true);
         }}
         onBlur={() => {
           window.setTimeout(() => setOpen(false), 120);
@@ -121,27 +140,42 @@ export function SuburbSearch({
             event.preventDefault();
             setOpen(true);
             setActiveIndex((index) =>
-              matches.length === 0 ? 0 : (index + 1) % matches.length,
+              options.length === 0 ? 0 : (index + 1) % options.length,
             );
           } else if (event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
             setActiveIndex((index) =>
-              matches.length === 0
+              options.length === 0
                 ? 0
-                : (index - 1 + matches.length) % matches.length,
+                : (index - 1 + options.length) % options.length,
             );
           } else if (event.key === "Enter") {
-            const match = matches[activeIndex];
+            event.preventDefault();
+            const match = options[activeIndex];
             if (open && match) {
-              event.preventDefault();
               selectMatch(match);
+              return;
             }
+            dismissKeyboard();
           } else if (event.key === "Escape") {
             setOpen(false);
+            dismissKeyboard();
           }
         }}
       />
+      {query ? (
+        <button
+          type="button"
+          data-testid="suburb-search-clear"
+          aria-label="Clear suburb search"
+          className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={clearQuery}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      ) : null}
       {showLoading ? (
         <p
           id={listId}
@@ -150,13 +184,19 @@ export function SuburbSearch({
           Loading suburbs…
         </p>
       ) : null}
-      {open && matches.length > 0 ? (
+      {open && options.length > 0 ? (
         <ul
           id={listId}
           role="listbox"
+          data-testid={showCities ? "major-city-picks" : "suburb-search-results"}
           className="absolute z-50 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-border bg-card py-1"
         >
-          {matches.map((match, index) => (
+          {showCities ? (
+            <li className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              Major cities
+            </li>
+          ) : null}
+          {options.map((match, index) => (
             <li key={`${match.postcode}-${match.suburb}-${match.state}`}>
               <button
                 type="button"
@@ -164,7 +204,7 @@ export function SuburbSearch({
                 role="option"
                 aria-selected={index === activeIndex}
                 className={cn(
-                  "flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-muted",
+                  "flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-muted",
                   index === activeIndex && "bg-muted",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
@@ -174,10 +214,14 @@ export function SuburbSearch({
                   <MapPin className="h-4 w-4 text-muted-foreground" />
                   <span>
                     <span className="font-medium">{match.suburb}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      {match.postcode}
-                    </span>
+                    {showCities ? (
+                      <span className="text-muted-foreground"> {match.state}</span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        {match.postcode}
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span

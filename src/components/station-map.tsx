@@ -15,6 +15,7 @@ import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
 import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
 import { mapPinFreshnessClass } from "@/lib/home-display";
 import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
+import { stationHoursStatus } from "@/lib/hours";
 import {
   mapCameraPadding,
   mapPaddingEquals,
@@ -25,7 +26,7 @@ import {
 
 setWorkerUrl(maplibreWorkerUrl);
 
-const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
+const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
 const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
@@ -51,6 +52,7 @@ export type MapStation = StationWithPricesAndDistance & {
   price: number;
   upgrade?: "98" | "U91" | null;
   freshnessTier?: FuelFreshnessTier;
+  hoursOpen?: boolean | null;
 };
 
 type MarkerRecord = {
@@ -62,6 +64,7 @@ type MarkerRecord = {
   brand: string;
   name: string;
   freshnessTier: FuelFreshnessTier | "";
+  closed: boolean;
 };
 
 type MapCamera = {
@@ -71,10 +74,27 @@ type MapCamera = {
   pitch: number;
 };
 
+function stationIsClosed(station: {
+  openingHours?: string | null;
+  is24Hours?: number | boolean | null;
+  state?: string | null;
+  hoursOpen?: boolean | null;
+}): boolean {
+  if (station.hoursOpen === false) return true;
+  if (station.hoursOpen === true) return false;
+  const status = stationHoursStatus({
+    openingHours: station.openingHours,
+    is24Hours: station.is24Hours,
+    state: station.state,
+  });
+  return status ? !status.open : false;
+}
+
 function markerClassName(
   tone: "cheap" | "mid" | "high",
   selected: boolean,
   freshnessTier: FuelFreshnessTier | "",
+  closed: boolean,
 ) {
   return cn(
     "fuel-price-pill",
@@ -82,6 +102,7 @@ function markerClassName(
     tone === "mid" && "fuel-price-pill-mid",
     tone === "high" && "fuel-price-pill-high",
     selected && "fuel-price-pill-selected",
+    closed && "fuel-price-pill-closed",
     mapPinFreshnessClass(freshnessTier || undefined),
   );
 }
@@ -94,6 +115,7 @@ function applyMarkerChrome(
   brand: string,
   name: string,
   freshnessTier: FuelFreshnessTier | "",
+  closed: boolean,
 ) {
   const { element } = record;
   const displayName = formatStationName(name);
@@ -107,13 +129,16 @@ function applyMarkerChrome(
   if (
     record.tone !== tone ||
     record.selected !== selected ||
-    record.freshnessTier !== freshnessTier
+    record.freshnessTier !== freshnessTier ||
+    record.closed !== closed
   ) {
-    element.className = markerClassName(tone, selected, freshnessTier);
+    element.className = markerClassName(tone, selected, freshnessTier, closed);
     element.dataset.freshnessTier = freshnessTier || "fresh";
+    element.dataset.openState = closed ? "closed" : "open";
     record.tone = tone;
     record.selected = selected;
     record.freshnessTier = freshnessTier;
+    record.closed = closed;
   }
   if (record.brand !== brand || record.name !== name) {
     const img = element.querySelector("img");
@@ -134,6 +159,7 @@ function createPriceMarker(
   brand: string,
   name: string,
   freshnessTier: FuelFreshnessTier | "",
+  closed: boolean,
 ) {
   const displayName = formatStationName(name);
   const el = document.createElement("button");
@@ -142,7 +168,8 @@ function createPriceMarker(
   el.dataset.stationName = displayName;
   el.dataset.price = price.toFixed(1);
   el.dataset.freshnessTier = freshnessTier || "fresh";
-  el.className = markerClassName(tone, selected, freshnessTier);
+  el.dataset.openState = closed ? "closed" : "open";
+  el.className = markerClassName(tone, selected, freshnessTier, closed);
   const logo = document.createElement("span");
   logo.className = "fuel-price-pill-logo fuel-brand-logo";
   logo.setAttribute("aria-hidden", "true");
@@ -182,6 +209,7 @@ function toGeoJson(
           freshness: station.freshnessTier ?? "fresh",
           selected: selected ? 1 : 0,
           cheapest: cheapest ? 1 : 0,
+          closed: stationIsClosed(station) ? 1 : 0,
           priority: pinPriority({ selected, cheapest }),
         },
       };
@@ -223,7 +251,8 @@ function stationsDataKey(stations: MapStation[]) {
       (acc * 33 +
         row.id +
         Math.round(row.price * 10) +
-        (row.freshnessTier ?? "fresh").length) |
+        (row.freshnessTier ?? "fresh").length +
+        (stationIsClosed(row) ? 7 : 0)) |
       0;
   }
   return `${stations.length}:${acc}`;
@@ -419,6 +448,8 @@ function installStationOverlays(
       ],
       "circle-opacity": [
         "case",
+        ["==", ["get", "closed"], 1],
+        0.38,
         ["==", ["get", "freshness"], "stale"],
         0.45,
         ["==", ["get", "freshness"], "expired"],
@@ -441,6 +472,21 @@ function installStationOverlays(
   });
 }
 
+function applyDarkMapAccents(map: MapLibreMap) {
+  const setFill = (layer: string, color: string) => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, "fill-color", color);
+  };
+  const setLine = (layer: string, color: string) => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, "line-color", color);
+  };
+  setFill("water", "#16344a");
+  setFill("landuse_park", "#1b3326");
+  setFill("landcover_wood", "#1a2c22");
+  setLine("waterway", "#1d4a66");
+  setLine("highway_motorway_inner", "#3d4a3a");
+  setLine("highway_major_inner", "#2a3330");
+}
+
 function restoreMapAfterStyleLoad(
   map: MapLibreMap,
   dark: boolean,
@@ -448,6 +494,7 @@ function restoreMapAfterStyleLoad(
 ) {
   try {
     installStationOverlays(map, dark, origin);
+    if (dark) applyDarkMapAccents(map);
     map.resize();
     applyMapPadding(map);
   } catch {
@@ -523,6 +570,9 @@ export function StationMap({
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
+  const [bearing, setBearing] = useState(0);
+  const [pitch, setPitch] = useState(0);
+  const showCompass = Math.abs(bearing) > 1 || Math.abs(pitch) > 1;
 
   useEffect(() => {
     const sync = () => {
@@ -613,6 +663,7 @@ export function StationMap({
       const cheapest = station.id === cheapestIdRef.current;
       const tone = toneFromThresholds(station.price, thresholds);
       const freshnessTier = station.freshnessTier ?? "";
+      const closed = stationIsClosed(station);
       const current = existing.get(station.id);
       if (current) {
         applyMarkerChrome(
@@ -623,6 +674,7 @@ export function StationMap({
           station.brand,
           station.name,
           freshnessTier,
+          closed,
         );
         current.element.style.zIndex = pinZIndex({ selected, cheapest });
         current.element.dataset.pinPriority = pinZIndex({ selected, cheapest });
@@ -637,6 +689,7 @@ export function StationMap({
         station.brand,
         station.name,
         freshnessTier,
+        closed,
       );
       element.style.zIndex = pinZIndex({ selected, cheapest });
       element.dataset.pinPriority = pinZIndex({ selected, cheapest });
@@ -658,6 +711,7 @@ export function StationMap({
         brand: station.brand,
         name: station.name,
         freshnessTier,
+        closed,
       });
     }
   };
@@ -781,8 +835,11 @@ export function StationMap({
       map.on("load", () => {
         if (cancelled || !map) return;
         installStationOverlays(map, darkRef.current, originRef.current);
+        if (darkRef.current) applyDarkMapAccents(map);
         bindLayerClicks(map);
         restoreCamera(map, cameraRef.current);
+        setBearing(map.getBearing());
+        setPitch(map.getPitch());
         setReady(true);
         emitViewport(map);
         refreshStationData(map);
@@ -845,14 +902,14 @@ export function StationMap({
       restoreCamera(current, cameraRef.current);
       refreshStationData(current, true);
       emitViewport(current);
+      setBearing(current.getBearing());
+      setPitch(current.getPitch());
       setStyleEpoch((value) => value + 1);
     };
 
     map.on("style.load", finishStyleReload);
     map.setStyle(nextStyle);
-    const fallback = window.setTimeout(() => {
-      finishStyleReload();
-    }, 1200);
+    const fallback = window.setTimeout(finishStyleReload, 8_000);
 
     return () => {
       window.clearTimeout(fallback);
@@ -947,10 +1004,17 @@ export function StationMap({
     const map = mapRef.current;
     if (!map || !ready) return;
 
+    const syncOrientation = () => {
+      const current = mapRef.current;
+      if (!current) return;
+      setBearing(current.getBearing());
+      setPitch(current.getPitch());
+    };
     const onMoveEndInternal = () => {
       const current = mapRef.current;
       if (!current) return;
       emitViewport(current);
+      syncOrientation();
       scheduleStationRefresh();
     };
     const onZoomEnd = () => {
@@ -961,10 +1025,14 @@ export function StationMap({
     };
 
     map.on("moveend", onMoveEndInternal);
+    map.on("rotate", syncOrientation);
+    map.on("pitch", syncOrientation);
     map.on("zoomend", onZoomEnd);
     map.on("dragstart", onDragStart);
     return () => {
       map.off("moveend", onMoveEndInternal);
+      map.off("rotate", syncOrientation);
+      map.off("pitch", syncOrientation);
       map.off("zoomend", onZoomEnd);
       map.off("dragstart", onDragStart);
     };
@@ -994,6 +1062,25 @@ export function StationMap({
       data-testid="station-map"
     >
       <div ref={containerRef} className="h-full w-full" />
+      {showCompass ? (
+        <button
+          type="button"
+          data-testid="map-compass-reset"
+          aria-label="Reset map to north"
+          className="fuel-map-compass pointer-events-auto absolute right-3 z-[45] inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-sm"
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map) return;
+            map.resetNorthPitch({ duration: 400 });
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="fuel-map-compass-needle"
+            style={{ transform: `rotate(${-bearing}deg)` }}
+          />
+        </button>
+      ) : null}
     </div>
   );
 }

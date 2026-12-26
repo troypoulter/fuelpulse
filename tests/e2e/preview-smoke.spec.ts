@@ -3,12 +3,97 @@ import { expect, test, type Page } from "@playwright/test";
 const PREVIEW_BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
 const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const HORNSBY = { lat: -33.704, lng: 151.099 };
-const HORNSBY_LOCALITY = /Hornsby|Asquith|Waitara|Normanhurst/i;
-const FAR_FROM_HORNSBY = /Paddington|Redfern|Surry Hills|Bondi Beach|Newtown/i;
+const HORNSBY_CORE = /Hornsby|Asquith|Waitara|Normanhurst/i;
+const HORNSBY_UPPER_NORTH_SHORE =
+  /Hornsby|Asquith|Waitara|Normanhurst|Wahroonga|Thornleigh|Mount Colah|Turramurra|Pennant Hills|Berowra|Westleigh|Hornsby Heights|North Wahroonga|Cheltenham|Beecroft|North Epping|Gordon|Pymble|Warrawee|Roseville|Lindfield|Killara/i;
+const INNER_SYDNEY_LEAK =
+  /Mascot|Alexandria|Paddington|Redfern|Surry Hills|Bondi Beach|Newtown|Pyrmont|Darlinghurst|Zetland|Green Square|Ultimo|Haymarket|The Rocks|Waterloo NSW|Sydney NSW 2000/i;
+const HORNSBY_LIST_MAX_KM = 10;
+
+type StationCardSummary = {
+  name: string;
+  address: string;
+  text: string;
+  distanceKm: number | null;
+};
 
 function distanceKmFromCardText(text: string): number | null {
   const match = /([\d.]+)\s*km/i.exec(text);
   return match?.[1] != null ? Number.parseFloat(match[1]) : null;
+}
+
+function formatStationCardsForAssertion(cards: StationCardSummary[]): string {
+  return cards
+    .map(
+      (card, index) =>
+        `[${index + 1}] ${card.name || "(no name)"} | ${card.address || card.text.split("\n").slice(0, 3).join(" · ")}`,
+    )
+    .join("\n");
+}
+
+function diagnoseHornsbyList(
+  cards: StationCardSummary[],
+): { ok: true } | { ok: false; detail: string } {
+  if (cards.length === 0) {
+    return { ok: false, detail: "List has no station cards yet." };
+  }
+
+  const hasCoreStation = cards.some(
+    (card) =>
+      HORNSBY_CORE.test(card.name) ||
+      HORNSBY_CORE.test(card.address) ||
+      HORNSBY_CORE.test(card.text),
+  );
+  if (!hasCoreStation) {
+    return {
+      ok: false,
+      detail: `Expected at least one Hornsby/Asquith/Waitara/Normanhurst station.\n${formatStationCardsForAssertion(cards)}`,
+    };
+  }
+
+  const innerCity = cards.filter((card) => INNER_SYDNEY_LEAK.test(card.text));
+  if (innerCity.length > 0) {
+    return {
+      ok: false,
+      detail: `Inner Sydney stations leaked into Hornsby list:\n${formatStationCardsForAssertion(innerCity)}`,
+    };
+  }
+
+  const invalid = cards.filter((card) => {
+    const km = card.distanceKm ?? distanceKmFromCardText(card.text);
+    const inUpperNorthShore =
+      HORNSBY_UPPER_NORTH_SHORE.test(card.name) ||
+      HORNSBY_UPPER_NORTH_SHORE.test(card.address) ||
+      HORNSBY_UPPER_NORTH_SHORE.test(card.text);
+    if (km != null && km <= HORNSBY_LIST_MAX_KM) return false;
+    return !inUpperNorthShore;
+  });
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      detail: `Stations outside ~${HORNSBY_LIST_MAX_KM} km and not recognized upper-north-shore suburbs:\n${formatStationCardsForAssertion(invalid)}`,
+    };
+  }
+
+  return { ok: true };
+}
+
+async function readStationCards(page: Page): Promise<StationCardSummary[]> {
+  return page.getByTestId("station-card").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const element = node as HTMLElement;
+      const text = element.innerText;
+      const distanceMatch = /([\d.]+)\s*km/i.exec(text);
+      return {
+        name: element.dataset.stationName ?? "",
+        address:
+          element.querySelector('[data-testid="station-address"]')?.textContent ?? "",
+        text,
+        distanceKm:
+          distanceMatch?.[1] != null ? Number.parseFloat(distanceMatch[1]) : null,
+      };
+    }),
+  );
 }
 
 function previewUrl(path: string) {
@@ -179,7 +264,7 @@ test.describe("Preview deployment smoke", () => {
       .poll(
         async () => {
           const label = await page.getByTestId("cheapest-nearby").innerText();
-          return HORNSBY_LOCALITY.test(label);
+          return HORNSBY_CORE.test(label);
         },
         { timeout: 20_000 },
       )
@@ -189,39 +274,10 @@ test.describe("Preview deployment smoke", () => {
       timeout: 20_000,
     });
     await expect
-      .poll(
-        async () => {
-          const cards = await page.getByTestId("station-card").evaluateAll((nodes) =>
-            nodes.map((node) => {
-              const element = node as HTMLElement;
-              return {
-                name: element.dataset.stationName ?? "",
-                address:
-                  element.querySelector('[data-testid="station-address"]')?.textContent ??
-                  "",
-                text: element.innerText,
-              };
-            }),
-          );
-          if (cards.length === 0) return false;
-          const hasHornsbyArea = cards.some(
-            (card) =>
-              HORNSBY_LOCALITY.test(card.name) ||
-              HORNSBY_LOCALITY.test(card.address) ||
-              HORNSBY_LOCALITY.test(card.text),
-          );
-          const noInnerCityStale = !cards.some((card) =>
-            FAR_FROM_HORNSBY.test(card.text),
-          );
-          const distances = cards.map((card) => distanceKmFromCardText(card.text));
-          const allNearby =
-            distances.length > 0 &&
-            distances.every((km) => km != null && km <= 12);
-          return hasHornsbyArea && noInnerCityStale && allNearby;
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true);
+      .poll(async () => diagnoseHornsbyList(await readStationCards(page)), {
+        timeout: 20_000,
+      })
+      .toEqual({ ok: true });
     await assertNoHorizontalOverflow(page);
   });
 

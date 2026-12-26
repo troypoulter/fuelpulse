@@ -46,22 +46,25 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/**/*.{js,jsx,ts,tsx}"],
+    files: ["src/**/*.{js,jsx,ts,tsx}", "lib/**/*.{js,ts}"],
     plugins: {
       fuelpulse,
     },
     rules: {
       "fuelpulse/no-fixed-viewport-height": "error",
       "fuelpulse/no-maplibre-style-loaded-gate": "error",
+      "fuelpulse/no-good-price-copy": "error",
+      "fuelpulse/no-fuelpulse-eslint-disable": "error",
     },
   },
   {
-    files: ["tests/e2e/**/*.{js,ts}"],
+    files: ["tests/**/*.{js,ts,tsx}"],
     plugins: {
       fuelpulse,
     },
     rules: {
       "fuelpulse/no-wait-for-timeout": "error",
+      "fuelpulse/no-fuelpulse-eslint-disable": "error",
     },
   },
 );

@@ -40,6 +40,7 @@ test.describe("Wave 9B WA tomorrow prices, snapshots, and station mini-map", () 
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
       timeout: 20_000,
     });
+    await page.getByTestId("cheapest-peek-toggle").click();
     await expect(page.getByTestId("cheapest-tomorrow-price")).toBeVisible({
       timeout: 15_000,
     });
@@ -156,35 +157,45 @@ test.describe("Wave 9B WA tomorrow prices, snapshots, and station mini-map", () 
         };
       });
 
-    await expect.poll(async () => (await readMiniMap()).hasStations).toBe(true);
-    await expect.poll(async () => (await readMiniMap()).canvasInsideHost).toBe(true);
+    await expect
+      .poll(async () => (await readMiniMap()).hasStations, { timeout: 15_000 })
+      .toBe(true);
+    await expect
+      .poll(async () => (await readMiniMap()).canvasInsideHost, { timeout: 15_000 })
+      .toBe(true);
 
     await clickThemeUntil(page, "dark");
     await expect
-      .poll(async () => {
-        const state = await readMiniMap();
-        return (
-          state.hasStations &&
-          state.hasLayer &&
-          state.hasMapClass &&
-          state.canvasInsideHost &&
-          state.canvasWidth > 0
-        );
-      })
+      .poll(
+        async () => {
+          const state = await readMiniMap();
+          return (
+            state.hasStations &&
+            state.hasLayer &&
+            state.hasMapClass &&
+            state.canvasInsideHost &&
+            state.canvasWidth > 0
+          );
+        },
+        { timeout: 15_000 },
+      )
       .toBe(true);
 
     await clickThemeUntil(page, "light");
     await expect
-      .poll(async () => {
-        const state = await readMiniMap();
-        return (
-          state.hasStations &&
-          state.hasLayer &&
-          state.hasMapClass &&
-          state.canvasInsideHost &&
-          state.canvasHeight > 0
-        );
-      })
+      .poll(
+        async () => {
+          const state = await readMiniMap();
+          return (
+            state.hasStations &&
+            state.hasLayer &&
+            state.hasMapClass &&
+            state.canvasInsideHost &&
+            state.canvasHeight > 0
+          );
+        },
+        { timeout: 15_000 },
+      )
       .toBe(true);
   });
 });

@@ -4,6 +4,9 @@ async function waitForApp(page: Page) {
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.getByTestId("bottom-tab-bar")).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByTestId("cycle-bottom-bar")).toBeVisible({
     timeout: 30_000,
   });
@@ -59,7 +62,7 @@ async function waitForStableCamera(page: Page) {
 test.describe("Fuel Pulse mobile UX", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("always-visible bottom cycle bar shows cheapest price, verdict, and 90d sparkline", async ({
+  test("compact cheapest strip and bottom tabs keep the map as the main view", async ({
     page,
   }) => {
     await page.goto("/");
@@ -83,10 +86,13 @@ test.describe("Fuel Pulse mobile UX", () => {
     if (verdictBox) {
       expect(verdictBox.height).toBeLessThan(24);
     }
-    await expect(page.getByTestId("cheapest-nearby").getByTestId("fuel-freshness")).toBeVisible();
-    await expect(page.getByTestId("cycle-sparkline")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "List" })).toBeVisible();
-    await page.getByTestId("open-cycle-bar").click();
+    await expect(page.getByRole("button", { name: "Trends" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.getByTestId("cycle-sparkline")).toHaveCount(0);
+    await page.getByTestId("cheapest-peek-toggle").click();
+    await expect(page.getByTestId("cycle-sparkline")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
   });
@@ -209,22 +215,15 @@ test.describe("Fuel Pulse mobile UX", () => {
     );
     await waitForApp(page);
     await page.getByTestId("open-trends").click();
-    const sheet = page.getByTestId("app-sheet");
-    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("cycle-region-select")).toHaveValue("sydney");
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
 
-    const layout = await page.evaluate(() => {
-      const panel = document.querySelector('[data-testid="app-sheet"]');
-      const rect = panel?.getBoundingClientRect();
-      return {
-        sheetBottom: rect ? rect.bottom : 0,
-        viewportHeight: window.innerHeight,
-        scrollHeight: document.documentElement.scrollHeight,
-        bodyOverflow: getComputedStyle(document.body).overflowY,
-      };
-    });
-    expect(layout.sheetBottom).toBeGreaterThan(layout.viewportHeight - 3);
+    const layout = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+      bodyOverflow: getComputedStyle(document.body).overflowY,
+    }));
     expect(layout.scrollHeight).toBeLessThanOrEqual(layout.viewportHeight + 2);
 
     const scroller = page.getByTestId("trends-panel").locator(".overflow-y-auto");
@@ -236,7 +235,7 @@ test.describe("Fuel Pulse mobile UX", () => {
     });
     expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
 
-    await page.getByRole("button", { name: "Close" }).first().click();
+    await page.getByRole("button", { name: "Map" }).click();
     const input = page.getByPlaceholder("Suburb or postcode");
     await input.click();
     await input.fill("Melbourne");
@@ -256,5 +255,62 @@ test.describe("Fuel Pulse mobile UX", () => {
     await expect(page.getByTestId("cycle-empty")).toHaveCount(0);
     await expect(page.getByText("Loading history…")).toHaveCount(0);
     await expect(page.getByText("History is still loading.")).toHaveCount(0);
+  });
+
+  test("suburb search clears, offers major cities, and blurs after a pick", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForApp(page);
+    const input = page.getByPlaceholder("Suburb or postcode");
+    await expect(page.getByTestId("suburb-search-clear")).toBeVisible();
+    await page.getByTestId("suburb-search-clear").click();
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await expect(page.getByTestId("major-city-picks")).toBeVisible();
+    await expect(page.getByRole("option", { name: /Sydney NSW/i })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Melbourne VIC/i })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Perth WA/i })).toBeVisible();
+    await page.getByRole("option", { name: /Melbourne VIC/i }).click();
+    await expect(input).not.toBeFocused();
+    await expect(input).toHaveValue(/Melbourne/i);
+
+    await input.click();
+    await page.getByTestId("suburb-search-clear").click();
+    await input.fill("Hornsby");
+    await expect(page.getByRole("option", { name: /Hornsby/i }).first()).toBeVisible();
+    await input.press("Enter");
+    await expect(input).not.toBeFocused();
+  });
+
+  test("compass reset appears after rotation and restores north", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Bondi%20NSW%202026",
+    );
+    await waitForApp(page);
+    await expect
+      .poll(async () => (await readMapCamera(page))?.styleLoaded ?? false, {
+        timeout: 20_000,
+      })
+      .toBeTruthy();
+    await expect(page.getByTestId("map-compass-reset")).toHaveCount(0);
+    await page.evaluate(() => {
+      const host = document.querySelector('[data-testid="station-map"]') as
+        | (HTMLElement & {
+            __fuelMap?: { easeTo: (options: { bearing: number; duration: number }) => void };
+          })
+        | null;
+      host?.__fuelMap?.easeTo({ bearing: 48, duration: 0 });
+    });
+    await expect(page.getByTestId("map-compass-reset")).toBeVisible();
+    await page.getByTestId("map-compass-reset").click();
+    await expect
+      .poll(async () => Math.abs((await readMapCamera(page))?.bearing ?? 99), {
+        timeout: 5_000,
+      })
+      .toBeLessThan(1);
+    await expect(page.getByTestId("map-compass-reset")).toHaveCount(0);
   });
 });

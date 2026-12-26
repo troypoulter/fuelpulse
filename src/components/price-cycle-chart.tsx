@@ -101,14 +101,13 @@ export function PriceCycleChart({
   days,
   stationPrice,
   compact = false,
-  fill = false,
+  tall = false,
 }: {
   series: DailyHistoryPoint[];
   days: number;
   stationPrice?: number | null;
   compact?: boolean;
-  /** Grow to parent height (used in full-screen mobile trends). */
-  fill?: boolean;
+  tall?: boolean;
 }) {
   const reactId = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -119,7 +118,7 @@ export function PriceCycleChart({
   const animatePillRef = useRef<() => void>(() => undefined);
   const [size, setSize] = useState({
     width: 360,
-    height: fill ? 220 : compact ? 196 : 268,
+    height: compact ? 196 : tall ? 320 : 268,
   });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
@@ -152,14 +151,14 @@ export function PriceCycleChart({
       const rect = node.getBoundingClientRect();
       setSize({
         width: Math.max(280, Math.round(rect.width)),
-        height: Math.max(fill ? 120 : compact ? 180 : 240, Math.round(rect.height)),
+        height: Math.max(compact ? 180 : tall ? 280 : 240, Math.round(rect.height)),
       });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [compact, fill]);
+  }, [compact, tall]);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -182,8 +181,8 @@ export function PriceCycleChart({
     const height = size.height;
     const padL = 38;
     const padR = 16;
-    const padT = compact ? 24 : 28;
-    const padB = compact ? 28 : 32;
+    const padT = compact ? 24 : tall ? 32 : 28;
+    const padB = compact ? 28 : tall ? 36 : 32;
     const lows = series.map((point) => point.p10);
     const highs = series.map((point) => point.p90);
     const medians = series.map((point) => point.median);
@@ -254,7 +253,7 @@ export function PriceCycleChart({
       avgIndex,
       baseline: height - padB,
     };
-  }, [compact, series, size.height, size.width, stationPrice]);
+  }, [compact, series, size.height, size.width, stationPrice, tall]);
 
   const medianLine = monotonePath(layout.medianPts);
   const fillPath = areaPath(medianLine, layout.medianPts, layout.baseline);
@@ -363,8 +362,7 @@ export function PriceCycleChart({
       data-testid="price-cycle-chart"
       className={cn(
         "price-cycle-chart relative w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border/80",
-        fill && "h-full min-h-[120px]",
-        !fill && (compact ? "h-[196px]" : "h-[268px]"),
+        compact ? "h-[196px]" : tall ? "h-[min(42dvh,22rem)]" : "h-[268px]",
       )}
       onPointerDown={(event) => {
         pointerStartRef.current = {

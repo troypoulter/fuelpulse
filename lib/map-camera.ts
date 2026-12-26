@@ -7,7 +7,7 @@ export type MapPadding = {
 
 export const MAP_CAMERA_PADDING_DESKTOP: MapPadding = {
   top: 132,
-  bottom: 168,
+  bottom: 132,
   left: 12,
   right: 12,
 };
@@ -52,7 +52,7 @@ export function mapCameraPadding(viewport?: {
       ? MAP_CAMERA_PADDING_DESKTOP
       : {
           top: 132,
-          bottom: Math.max(236, Math.round(height * 0.3)),
+          bottom: Math.max(148, Math.round(height * 0.18)),
           left: 12,
           right: 12,
         };

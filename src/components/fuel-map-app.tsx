@@ -157,6 +157,12 @@ export function FuelMapApp({
   const viewportTimer = useRef<number | null>(null);
   const trendsTimer = useRef<number | null>(null);
   const snapshotsRef = useRef(snapshots);
+  const snapshotLoadsRef = useRef<Set<AuState>>(new Set());
+  const viewportPendingRef = useRef<{
+    lat: number;
+    lng: number;
+    bounds: Bounds;
+  } | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -279,28 +285,47 @@ export function FuelMapApp({
     [activeState, mergeSnapshot],
   );
 
+  const ensureViewportSnapshots = useCallback(
+    (bounds: Bounds, lat: number, lng: number) => {
+      const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
+      const states = new Set(statesOverlappingBounds(bounds));
+      states.add(stateFromLatLng(lat, lng));
+      for (const state of states) {
+        if (loaded.has(state) || snapshotLoadsRef.current.has(state)) continue;
+        snapshotLoadsRef.current.add(state);
+        void loadStateSnapshot(state)
+          .then((snapshot) => {
+            mergeSnapshot(snapshot);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            snapshotLoadsRef.current.delete(state);
+          });
+      }
+    },
+    [mergeSnapshot],
+  );
+
   const handleMoveEnd = useCallback(
     (next: { lat: number; lng: number; bounds: Bounds }) => {
+      viewportPendingRef.current = next;
+      ensureViewportSnapshots(next.bounds, next.lat, next.lng);
+
       if (viewportTimer.current != null) {
         window.clearTimeout(viewportTimer.current);
       }
-      const applyViewport = () => {
-        setViewLat(next.lat);
-        setViewLng(next.lng);
-        setBounds((current) => (boundsEqual(current, next.bounds) ? current : next.bounds));
-        const visibleStates = statesOverlappingBounds(next.bounds);
-        const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
-        for (const state of visibleStates) {
-          if (loaded.has(state)) continue;
-          void loadStateSnapshot(state)
-            .then(mergeSnapshot)
-            .catch(() => undefined);
-        }
-      };
-      viewportTimer.current = window.setTimeout(applyViewport, VIEWPORT_DEBOUNCE_MS);
+      viewportTimer.current = window.setTimeout(() => {
+        const pending = viewportPendingRef.current;
+        if (!pending) return;
+        setViewLat(pending.lat);
+        setViewLng(pending.lng);
+        setBounds((current) =>
+          boundsEqual(current, pending.bounds) ? current : pending.bounds,
+        );
+      }, VIEWPORT_DEBOUNCE_MS);
       setBounds((current) => current ?? next.bounds);
     },
-    [mergeSnapshot],
+    [ensureViewportSnapshots],
   );
 
   useEffect(() => {

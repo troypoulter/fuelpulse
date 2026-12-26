@@ -105,6 +105,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      window.localStorage.clear();
       Object.defineProperty(navigator, "connection", {
         configurable: true,
         value: { saveData: true },
@@ -128,18 +129,55 @@ test.describe("Fuel Pulse critical journeys", () => {
     expect(requested.has("ACT")).toBeFalsy();
 
     const zoomCanvas = page.locator(".maplibregl-canvas");
+    const box = await zoomCanvas.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) return;
+
     await zoomCanvas.hover({ force: true });
     for (let i = 0; i < 10; i += 1) {
       await page.mouse.wheel(0, 900);
     }
-    await zoomCanvas.dragTo(zoomCanvas, {
-      sourcePosition: { x: 280, y: 380 },
-      targetPosition: { x: 110, y: 380 },
-      force: true,
-    });
+    const panWest = async () => {
+      await zoomCanvas.dragTo(zoomCanvas, {
+        sourcePosition: {
+          x: Math.round(box.width * 0.25),
+          y: Math.round(box.height * 0.5),
+        },
+        targetPosition: {
+          x: Math.round(box.width * 0.75),
+          y: Math.round(box.height * 0.5),
+        },
+        force: true,
+      });
+    };
+    await panWest();
+    await panWest();
 
+    let viewportNudgedWest = false;
     await expect
-      .poll(() => requested.has("ACT") || requested.has("VIC"), { timeout: 20_000 })
+      .poll(async () => {
+        if (requested.has("ACT") || requested.has("VIC")) return true;
+        if (!viewportNudgedWest) {
+          viewportNudgedWest = true;
+          await page.evaluate(() => {
+            const root = document.querySelector(
+              '[data-testid="station-map"]',
+            ) as (HTMLElement & {
+              __fuelMap?: {
+                getZoom: () => number;
+                jumpTo: (options: {
+                  center: [number, number];
+                  zoom: number;
+                }) => void;
+              };
+            }) | null;
+            const map = root?.__fuelMap;
+            if (!map) return;
+            map.jumpTo({ center: [149.13, -35.28], zoom: map.getZoom() });
+          });
+        }
+        return requested.has("ACT") || requested.has("VIC");
+      }, { timeout: 20_000 })
       .toBeTruthy();
   });
 

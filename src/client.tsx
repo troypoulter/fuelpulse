@@ -12,3 +12,14 @@ startTransition(() => {
     </StrictMode>,
   );
 });
+
+if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+  const registerWorker = () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  };
+  if (document.readyState === "complete") {
+    registerWorker();
+  } else {
+    window.addEventListener("load", registerWorker);
+  }
+}

@@ -13,6 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:backfill-current-prices": "tsx scripts/backfill-current-prices.ts",
     "postcodes:update": "node scripts/update-postcodes.mjs",
     "db:studio": "drizzle-kit studio",
     "db:generate": "drizzle-kit generate",
@@ -49,12 +51,13 @@
     "tailwindcss-animate": "^1.0.7",
     "unstorage": "^2.0.0-beta.0",
     "uuid": "^13.0.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.19.3",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^6.4.0",
     "autoprefixer": "^10.4.23",
@@ -64,8 +67,9 @@
     "globals": "^17.15.1",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.50.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

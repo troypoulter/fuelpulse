@@ -1,0 +1,167 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db } from "../db";
+import {
+  currentPrices,
+  prices,
+  stations,
+} from "../db/schema";
+import { chunkArray } from "../chunk";
+import type { FeedPrice, FeedSnapshot, FeedStation } from "./types";
+
+const BATCH_SIZE = 200;
+
+export async function upsertStations(rows: FeedStation[]) {
+  for (const batch of chunkArray(rows, BATCH_SIZE)) {
+    await db
+      .insert(stations)
+      .values(
+        batch.map((station) => ({
+          name: station.name,
+          address: station.address,
+          state: station.state,
+          code: station.code,
+          brand: station.brand,
+          latitude: station.latitude,
+          longitude: station.longitude,
+          source: station.source,
+          externalId: station.externalId,
+          isActive: true,
+          priceDelayHours: station.priceDelayHours,
+          openingHours: station.openingHours ?? null,
+          is24Hours:
+            station.is24Hours == null ? null : station.is24Hours ? 1 : 0,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: stations.code,
+        set: {
+          name: sql`excluded.name`,
+          address: sql`excluded.address`,
+          state: sql`excluded.state`,
+          brand: sql`excluded.brand`,
+          latitude: sql`excluded.latitude`,
+          longitude: sql`excluded.longitude`,
+          source: sql`excluded.source`,
+          externalId: sql`excluded.externalId`,
+          isActive: sql`excluded.isActive`,
+          priceDelayHours: sql`excluded.priceDelayHours`,
+          openingHours: sql`COALESCE(excluded.openingHours, ${stations.openingHours})`,
+          is24Hours: sql`COALESCE(excluded.is24Hours, ${stations.is24Hours})`,
+        },
+      });
+  }
+}
+
+async function loadCurrentPriceMap(codes: string[]) {
+  const map = new Map<string, number>();
+  if (codes.length === 0) return map;
+
+  for (const batch of chunkArray([...new Set(codes)], BATCH_SIZE)) {
+    const rows = await db
+      .select({
+        stationCode: currentPrices.stationCode,
+        fuelType: currentPrices.fuelType,
+        price: currentPrices.price,
+      })
+      .from(currentPrices)
+      .where(inArray(currentPrices.stationCode, batch));
+    for (const row of rows) {
+      map.set(`${row.stationCode}|${row.fuelType}`, row.price);
+    }
+  }
+  return map;
+}
+
+export async function persistPriceChanges(rows: FeedPrice[]) {
+  const current = await loadCurrentPriceMap(rows.map((row) => row.stationCode));
+  const changed: FeedPrice[] = [];
+
+  for (const row of rows) {
+    const previous = current.get(`${row.stationCode}|${row.fuelType}`);
+    if (previous === undefined || previous !== row.price) {
+      changed.push(row);
+    }
+  }
+
+  for (const batch of chunkArray(changed, BATCH_SIZE)) {
+    await db
+      .insert(prices)
+      .values(
+        batch.map((price) => ({
+          stationCode: price.stationCode,
+          fuelType: price.fuelType,
+          price: price.price,
+          state: price.state,
+          lastUpdatedRaw: price.lastUpdatedRaw,
+          lastUpdatedUTC: price.lastUpdatedUTC,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  for (const batch of chunkArray(rows, BATCH_SIZE)) {
+    await db
+      .insert(currentPrices)
+      .values(
+        batch.map((price) => ({
+          stationCode: price.stationCode,
+          fuelType: price.fuelType,
+          price: price.price,
+          state: price.state,
+          lastUpdatedRaw: price.lastUpdatedRaw,
+          lastUpdatedUTC: price.lastUpdatedUTC,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [currentPrices.stationCode, currentPrices.fuelType],
+        set: {
+          price: sql`excluded.price`,
+          state: sql`excluded.state`,
+          lastUpdatedRaw: sql`excluded.lastUpdatedRaw`,
+          lastUpdatedUTC: sql`excluded.lastUpdatedUTC`,
+          updatedAt: sql`CURRENT_TIMESTAMP`,
+        },
+      });
+  }
+
+  return { changed: changed.length, upserted: rows.length };
+}
+
+export async function persistFeed(snapshot: FeedSnapshot) {
+  await upsertStations(snapshot.stations);
+  const priceResult = await persistPriceChanges(snapshot.prices);
+  return {
+    stations: snapshot.stations.length,
+    prices: snapshot.prices.length,
+    changedPrices: priceResult.changed,
+  };
+}
+
+export async function deactivateMissingStations(
+  source: string,
+  activeCodes: string[],
+  minCount: number,
+) {
+  if (activeCodes.length < minCount) {
+    return { skipped: true, deactivated: 0, fetched: activeCodes.length };
+  }
+
+  const existing = await db
+    .select({ code: stations.code })
+    .from(stations)
+    .where(and(eq(stations.source, source), eq(stations.isActive, true)));
+
+  const active = new Set(activeCodes);
+  const missing = existing
+    .map((row) => row.code)
+    .filter((code) => !active.has(code));
+
+  for (const batch of chunkArray(missing, BATCH_SIZE)) {
+    await db
+      .update(stations)
+      .set({ isActive: false })
+      .where(inArray(stations.code, batch));
+  }
+
+  return { skipped: false, deactivated: missing.length, fetched: activeCodes.length };
+}

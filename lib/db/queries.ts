@@ -1,6 +1,7 @@
-import { and, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "./index";
 import {
+  currentPrices,
   prices,
   stations,
   type Price,
@@ -26,10 +27,32 @@ export type SearchFilters = {
   sortBy: string;
 };
 
+function currentPriceAsPrice(row: {
+  stationCode: string;
+  fuelType: string;
+  price: number;
+  state: string | null;
+  lastUpdatedRaw: string | null;
+  lastUpdatedUTC: string;
+  updatedAt: string | null;
+}): Price {
+  return {
+    id: 0,
+    stationCode: row.stationCode,
+    fuelType: row.fuelType,
+    price: row.price,
+    state: row.state,
+    lastUpdatedRaw: row.lastUpdatedRaw ?? "",
+    lastUpdatedUTC: row.lastUpdatedUTC,
+    createdAt: row.updatedAt,
+  };
+}
+
 export async function getStationCount(): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)` })
-    .from(stations);
+    .from(stations)
+    .where(eq(stations.isActive, true));
   return Number(row?.count ?? 0);
 }
 
@@ -45,6 +68,15 @@ export async function getStationById(id: number): Promise<Station | undefined> {
 async function getLatestPricesForStationChunk(
   stationCodes: string[],
 ): Promise<Price[]> {
+  const current = await db
+    .select()
+    .from(currentPrices)
+    .where(inArray(currentPrices.stationCode, stationCodes));
+
+  if (current.length > 0) {
+    return current.map(currentPriceAsPrice);
+  }
+
   const latest = db
     .select({
       stationCode: prices.stationCode,
@@ -138,6 +170,7 @@ export async function searchNearbyStations(
     .from(stations)
     .where(
       and(
+        eq(stations.isActive, true),
         gte(stations.latitude, box.minLat),
         lte(stations.latitude, box.maxLat),
         gte(stations.longitude, box.minLng),

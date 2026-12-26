@@ -4,12 +4,14 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Navbar } from "@/src/components/navbar";
 import { Footer } from "@/src/components/footer";
 import { ErrorState } from "@/src/components/error-state";
 import { fetchCommitSha, fetchStationCount } from "@/src/server/fuel";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import appCss from "@/src/styles.css?url";
 
 export const Route = createRootRoute({
@@ -27,10 +29,17 @@ export const Route = createRootRoute({
     return {
       meta: [
         { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
         {
-          title: "Fuel Pulse",
+          name: "viewport",
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
         },
+        { name: "theme-color", content: "#fafafa" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+        { name: "apple-mobile-web-app-title", content: "Fuel Pulse" },
+        { name: "application-name", content: "Fuel Pulse" },
+        { title: "Fuel Pulse" },
         {
           name: "description",
           content:
@@ -65,13 +74,16 @@ export const Route = createRootRoute({
       links: [
         { rel: "stylesheet", href: appCss },
         { rel: "icon", href: "/favicon.ico" },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
         {
           rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
+          href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
         },
       ],
-      scripts:
-        process.env.NODE_ENV === "production"
+      scripts: [
+        { children: THEME_BOOT_SCRIPT },
+        ...(process.env.NODE_ENV === "production"
           ? [
               {
                 defer: true,
@@ -79,7 +91,8 @@ export const Route = createRootRoute({
                 src: "https://plausible.io/js/script.outbound-links.js",
               },
             ]
-          : [],
+          : []),
+      ],
     };
   },
   component: RootComponent,
@@ -89,11 +102,11 @@ export const Route = createRootRoute({
 function RootError({ reset }: ErrorComponentProps) {
   return (
     <RootDocument>
-      <div className="relative flex min-h-screen flex-col bg-gradient-to-b from-white to-blue-100">
-        <div className="fixed inset-y-0 z-[49] h-[64px] w-full">
+      <div className="relative flex min-h-screen flex-col bg-background">
+        <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
           <Navbar />
         </div>
-        <main className="container relative my-4 h-full flex-1 pt-[64px]">
+        <main className="container relative my-4 h-full flex-1 pt-[56px]">
           <ErrorState reset={reset} />
         </main>
       </div>
@@ -103,17 +116,27 @@ function RootError({ reset }: ErrorComponentProps) {
 
 function RootComponent() {
   const { commitSha } = Route.useLoaderData();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const mapFirst = pathname === "/" || pathname === "/search";
 
   return (
     <RootDocument>
-      <div className="relative flex min-h-screen flex-col bg-gradient-to-b from-white to-blue-50">
-        <div className="fixed inset-y-0 z-[49] h-[64px] w-full">
-          <Navbar />
-        </div>
-        <main className="container relative my-4 h-full flex-1 pt-[64px]">
+      <div className="relative flex min-h-screen flex-col bg-background text-foreground">
+        {mapFirst ? null : (
+          <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
+            <Navbar />
+          </div>
+        )}
+        <main
+          className={
+            mapFirst
+              ? "relative h-[100dvh] flex-1"
+              : "container relative my-4 h-full flex-1 pt-[56px]"
+          }
+        >
           <Outlet />
         </main>
-        <Footer commitSha={commitSha} />
+        {mapFirst ? null : <Footer commitSha={commitSha} />}
       </div>
     </RootDocument>
   );

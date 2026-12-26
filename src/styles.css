@@ -4,53 +4,58 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 0 0% 98%;
+    --foreground: 0 0% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 0 0% 4%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 210.2 100% 49.4%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 210.2 100% 49.4%;
-    --radius: 1rem;
+    --popover-foreground: 0 0% 4%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 40%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 0 0% 9%;
+    --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 7%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 12%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 16%;
+    --input: 0 0% 16%;
+    --ring: 0 0% 83%;
   }
 }
 
 html {
   scrollbar-gutter: stable;
+  background: #fafafa;
+}
+
+html.dark {
+  background: #0a0a0a;
 }
 
 body[style] {
@@ -63,21 +68,68 @@ body[style] {
   }
 
   body {
-    @apply bg-background text-foreground;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    @apply bg-background text-foreground antialiased;
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.011em;
   }
 }
 
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 .fuel-price-pill {
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 0 7px 0 4px;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   color: white;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 1px 0 rgba(10, 10, 10, 0.08);
   cursor: pointer;
+  appearance: none;
+}
+
+.fuel-price-pill-logo,
+.fuel-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.fuel-price-pill-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.fuel-price-pill-logo svg,
+.fuel-brand-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fuel-price-pill-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .fuel-price-pill-cheap {
@@ -93,24 +145,58 @@ body[style] {
 }
 
 .fuel-price-pill-selected {
-  outline: 3px solid #007dfc;
-  transform: scale(1.08);
+  outline: 2px solid #0a0a0a;
+  outline-offset: 1px;
+}
+
+.dark .fuel-price-pill-selected {
+  outline-color: #fafafa;
 }
 
 .fuel-origin-marker {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
-  background: #007dfc;
-  border: 3px solid white;
-  box-shadow: 0 0 0 6px rgba(0, 125, 252, 0.18);
+  background: #0a0a0a;
+  border: 2px solid #fafafa;
+  box-shadow: 0 0 0 4px rgba(10, 10, 10, 0.12);
+}
+
+.dark .fuel-origin-marker {
+  background: #fafafa;
+  border-color: #0a0a0a;
 }
 
 .maplibregl-map {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 .maplibregl-ctrl-attrib {
   font-size: 10px;
   max-width: calc(100% - 12px);
+}
+
+.maplibregl-ctrl-group {
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: none !important;
+  background: hsl(var(--card)) !important;
+}
+
+.maplibregl-ctrl-bottom-left {
+  bottom: calc(11.75rem + 0.85rem) !important;
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: calc(11.75rem + 0.35rem) !important;
+}
+
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-left,
+  .maplibregl-ctrl-bottom-right {
+    bottom: 0.75rem !important;
+  }
+}
+
+.fuel-sheet {
+  touch-action: none;
 }

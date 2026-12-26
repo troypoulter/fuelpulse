@@ -29,6 +29,7 @@ export function SuburbSearch({
   const matches = useMemo(() => searchPostcodes(query, 8), [query]);
 
   useEffect(() => {
+    if (document.activeElement === inputRef.current) return;
     setQuery(defaultValue);
   }, [defaultValue]);
 
@@ -62,7 +63,7 @@ export function SuburbSearch({
             : undefined
         }
         placeholder={placeholder}
-        className="h-12 rounded-xl border-slate-200 bg-white pl-9 pr-3 text-base shadow-sm"
+        className="h-11 rounded-full border-border bg-transparent pl-9 pr-3 text-base shadow-none"
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
@@ -103,7 +104,7 @@ export function SuburbSearch({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-2 max-h-72 w-full overflow-auto rounded-xl border bg-white py-1 shadow-lg"
+          className="absolute z-50 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-border bg-card py-1"
         >
           {matches.map((match, index) => (
             <li key={`${match.postcode}-${match.suburb}-${match.state}`}>
@@ -113,14 +114,14 @@ export function SuburbSearch({
                 role="option"
                 aria-selected={index === activeIndex}
                 className={cn(
-                  "flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-blue-50",
-                  index === activeIndex && "bg-blue-50",
+                  "flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-muted",
+                  index === activeIndex && "bg-muted",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectMatch(match)}
               >
                 <span className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-[#007DFC]" />
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
                   <span>
                     <span className="font-medium">{match.suburb}</span>
                     <span className="text-muted-foreground">
@@ -131,10 +132,7 @@ export function SuburbSearch({
                 </span>
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    match.state === "NSW"
-                      ? "bg-blue-100 text-[#007DFC]"
-                      : "bg-slate-100 text-slate-600",
+                    "rounded-full border border-border px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground",
                   )}
                 >
                   {match.state}

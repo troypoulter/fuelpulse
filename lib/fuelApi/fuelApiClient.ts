@@ -4,6 +4,7 @@ import { CurrentPricesSchema, FuelOAuthSchema } from "./schemas";
 import { v4 as uuidv4 } from "uuid";
 
 const BASE_FUEL_API_URL = "https://api.onegov.nsw.gov.au";
+const NSW_TAS_STATES = "NSW|TAS";
 
 export const fuelApiClient = {
   async getOAuth(options: RequestInit = {}) {
@@ -35,7 +36,7 @@ export const fuelApiClient = {
     headers.set("Accept", "application/json");
 
     return fetchAndValidate(
-      `${BASE_FUEL_API_URL}/FuelPriceCheck/v2/fuel/prices?states=NSW`,
+      `${BASE_FUEL_API_URL}/FuelPriceCheck/v2/fuel/prices?states=${NSW_TAS_STATES}`,
       CurrentPricesSchema,
       { ...options, headers },
     );
@@ -55,7 +56,7 @@ export const fuelApiClient = {
     headers.set("Accept", "application/json");
 
     return fetchAndValidate(
-      `${BASE_FUEL_API_URL}/FuelPriceCheck/v2/fuel/prices/new?states=NSW`,
+      `${BASE_FUEL_API_URL}/FuelPriceCheck/v2/fuel/prices/new?states=${NSW_TAS_STATES}`,
       CurrentPricesSchema,
       { ...options, headers },
     );

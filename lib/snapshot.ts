@@ -1,0 +1,308 @@
+import { createHash } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "./db";
+import { currentPrices, snapshotCache, stations } from "./db/schema";
+import {
+  AU_STATES,
+  SNAPSHOT_STATES,
+  type AuState,
+  isAuState,
+} from "./states";
+
+export const SNAPSHOT_CACHE_CONTROL =
+  "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+
+export type SnapshotStation = {
+  id: number;
+  code: string;
+  name: string;
+  brand: string;
+  address: string;
+  state: string;
+  lat: number;
+  lng: number;
+  delay: number;
+  prices: Record<string, number>;
+  updated: Record<string, string>;
+  hours?: string;
+  h24?: 1;
+};
+
+export type StateSnapshot = {
+  state: AuState;
+  etag: string;
+  stationCount: number;
+  updatedAt: string;
+  stations: SnapshotStation[];
+};
+
+export type SnapshotManifestState = {
+  state: AuState;
+  stationCount: number;
+  etag: string;
+  updatedAt: string;
+};
+
+export type SnapshotManifest = {
+  stationCount: number;
+  updatedAt: string;
+  states: SnapshotManifestState[];
+};
+
+const memoryCount = {
+  value: null as number | null,
+  expiresAt: 0,
+};
+
+function hashPayload(payload: string): string {
+  return `"${createHash("sha1").update(payload).digest("hex")}"`;
+}
+
+function compactStation(row: {
+  id: number;
+  code: string;
+  name: string;
+  brand: string;
+  address: string;
+  state: string | null;
+  latitude: number;
+  longitude: number;
+  priceDelayHours: number;
+  openingHours?: string | null;
+  is24Hours?: number | boolean | null;
+}): SnapshotStation {
+  const station: SnapshotStation = {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    brand: row.brand,
+    address: row.address,
+    state: row.state ?? "NSW",
+    lat: row.latitude,
+    lng: row.longitude,
+    delay: row.priceDelayHours,
+    prices: {},
+    updated: {},
+  };
+  if (row.openingHours) station.hours = row.openingHours;
+  if (row.is24Hours === true || row.is24Hours === 1) station.h24 = 1;
+  return station;
+}
+
+export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot> {
+  const stationRows = await db
+    .select()
+    .from(stations)
+    .where(and(eq(stations.state, state), eq(stations.isActive, true)));
+
+  const priceRows = await db
+    .select()
+    .from(currentPrices)
+    .where(eq(currentPrices.state, state));
+
+  const byCode = new Map(stationRows.map((row) => [row.code, compactStation(row)]));
+  for (const price of priceRows) {
+    const station = byCode.get(price.stationCode);
+    if (!station) continue;
+    station.prices[price.fuelType] = price.price;
+    station.updated[price.fuelType] = price.lastUpdatedUTC;
+  }
+
+  const stationsPayload = [...byCode.values()].filter(
+    (station) => Object.keys(station.prices).length > 0,
+  );
+  const updatedAt = new Date().toISOString();
+  const body = {
+    state,
+    stationCount: stationsPayload.length,
+    updatedAt,
+    stations: stationsPayload,
+  };
+  const payloadJson = JSON.stringify(body);
+  const etag = hashPayload(payloadJson);
+
+  await db
+    .insert(snapshotCache)
+    .values({
+      key: state,
+      etag,
+      stationCount: stationsPayload.length,
+      payloadJson,
+      updatedAt,
+    })
+    .onConflictDoUpdate({
+      target: snapshotCache.key,
+      set: {
+        etag,
+        stationCount: stationsPayload.length,
+        payloadJson,
+        updatedAt,
+      },
+    });
+
+  return { ...body, etag };
+}
+
+export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
+  const [cached] = await db
+    .select()
+    .from(snapshotCache)
+    .where(eq(snapshotCache.key, state))
+    .limit(1);
+
+  if (cached) {
+    const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
+    return { ...payload, etag: cached.etag };
+  }
+
+  return buildStateSnapshot(state);
+}
+
+async function writeManifest(states: SnapshotManifestState[]) {
+  const manifest: SnapshotManifest = {
+    stationCount: states.reduce((sum, row) => sum + row.stationCount, 0),
+    updatedAt: new Date().toISOString(),
+    states,
+  };
+  const payloadJson = JSON.stringify(manifest);
+  const etag = hashPayload(payloadJson);
+
+  await db
+    .insert(snapshotCache)
+    .values({
+      key: "manifest",
+      etag,
+      stationCount: manifest.stationCount,
+      payloadJson,
+      updatedAt: manifest.updatedAt,
+    })
+    .onConflictDoUpdate({
+      target: snapshotCache.key,
+      set: {
+        etag,
+        stationCount: manifest.stationCount,
+        payloadJson,
+        updatedAt: manifest.updatedAt,
+      },
+    });
+
+  memoryCount.value = manifest.stationCount;
+  memoryCount.expiresAt = Date.now() + 60 * 60 * 1000;
+  return manifest;
+}
+
+export async function rebuildSnapshotsForStates(targetStates: AuState[]) {
+  const rebuilt: SnapshotManifestState[] = [];
+  for (const state of targetStates) {
+    const snapshot = await buildStateSnapshot(state);
+    rebuilt.push({
+      state,
+      stationCount: snapshot.stationCount,
+      etag: snapshot.etag,
+      updatedAt: snapshot.updatedAt,
+    });
+  }
+
+  const [cachedManifest] = await db
+    .select()
+    .from(snapshotCache)
+    .where(eq(snapshotCache.key, "manifest"))
+    .limit(1);
+  const existing = cachedManifest
+    ? (JSON.parse(cachedManifest.payloadJson) as SnapshotManifest)
+    : null;
+  const byState = new Map(
+    (existing?.states ?? []).map((row) => [row.state, row]),
+  );
+  for (const row of rebuilt) {
+    byState.set(row.state, row);
+  }
+
+  const states = SNAPSHOT_STATES.map(
+    (state) =>
+      byState.get(state) ?? {
+        state,
+        stationCount: 0,
+        etag: "",
+        updatedAt: new Date().toISOString(),
+      },
+  );
+  await writeManifest(states);
+  return rebuilt;
+}
+
+export async function rebuildAllSnapshots() {
+  const states: SnapshotManifestState[] = [];
+  for (const state of SNAPSHOT_STATES) {
+    const snapshot = await buildStateSnapshot(state);
+    states.push({
+      state,
+      stationCount: snapshot.stationCount,
+      etag: snapshot.etag,
+      updatedAt: snapshot.updatedAt,
+    });
+  }
+
+  return writeManifest(states);
+}
+
+export async function getSnapshotManifest(): Promise<SnapshotManifest> {
+  const [cached] = await db
+    .select()
+    .from(snapshotCache)
+    .where(eq(snapshotCache.key, "manifest"))
+    .limit(1);
+
+  if (cached) {
+    return JSON.parse(cached.payloadJson) as SnapshotManifest;
+  }
+
+  const missing = [];
+  for (const state of AU_STATES) {
+    missing.push(await getStateSnapshot(state));
+  }
+  return rebuildAllSnapshots();
+}
+
+export async function getCachedStationCount(): Promise<number> {
+  if (memoryCount.value !== null && Date.now() < memoryCount.expiresAt) {
+    return memoryCount.value;
+  }
+
+  try {
+    const manifest = await getSnapshotManifest();
+    memoryCount.value = manifest.stationCount;
+    memoryCount.expiresAt = Date.now() + 60 * 60 * 1000;
+    return manifest.stationCount;
+  } catch {
+    const [row] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(stations)
+      .where(eq(stations.isActive, true));
+    return Number(row?.count ?? 0);
+  }
+}
+
+export function snapshotResponse(
+  payload: unknown,
+  etag: string,
+  ifNoneMatch: string | null,
+) {
+  const headers = {
+    ETag: etag,
+    "Cache-Control": SNAPSHOT_CACHE_CONTROL,
+    "Content-Type": "application/json; charset=utf-8",
+  };
+
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  return new Response(JSON.stringify(payload), { status: 200, headers });
+}
+
+export function parseSnapshotState(value: string | null): AuState | null {
+  if (!value) return null;
+  const normalized = value.trim().toUpperCase();
+  return isAuState(normalized) ? normalized : null;
+}

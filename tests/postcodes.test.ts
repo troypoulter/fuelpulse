@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import postcodeRows from "../src/data/au-postcodes.json";
 import {
+  boundsForPostcodeMatch,
   resolvePopularSearch,
   searchPostcodes,
 } from "../lib/postcodes";
@@ -48,5 +49,17 @@ describe("Australian postcode data", () => {
     expect(resolvePopularSearch("Hornsby 2077")?.label).toBe("Hornsby NSW 2077");
     expect(resolvePopularSearch("Bondi 2026")?.suburb).toBe("Bondi");
     expect(resolvePopularSearch("Sydney 2000")?.postcode).toBe("2000");
+  });
+
+  it("builds map bounds that cover every locality in a postcode", () => {
+    const parramatta = searchPostcodes("Parramatta")[0];
+    expect(parramatta).toBeTruthy();
+    if (!parramatta) return;
+    const bounds = boundsForPostcodeMatch(parramatta);
+    expect(parramatta.lat).toBeGreaterThanOrEqual(bounds.minLat);
+    expect(parramatta.lat).toBeLessThanOrEqual(bounds.maxLat);
+    expect(parramatta.lng).toBeGreaterThanOrEqual(bounds.minLng);
+    expect(parramatta.lng).toBeLessThanOrEqual(bounds.maxLng);
+    expect(bounds.maxLat - bounds.minLat).toBeGreaterThan(0.04);
   });
 });

@@ -1,7 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const PREVIEW_BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
+const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const HORNSBY = { lat: -33.704, lng: 151.099 };
+
+function previewUrl(path: string) {
+  const url = new URL(path, PREVIEW_BASE_URL);
+  if (BYPASS_SECRET) {
+    url.searchParams.set("x-vercel-protection-bypass", BYPASS_SECRET);
+    url.searchParams.set("x-vercel-set-bypass-cookie", "true");
+  }
+  return url.toString();
+}
 
 async function waitForApp(page: Page) {
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
@@ -81,11 +91,29 @@ test.describe("Preview deployment smoke", () => {
   );
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test.beforeEach(async ({ page }) => {
+    if (!PREVIEW_BASE_URL || !BYPASS_SECRET) return;
+    const origin = new URL(PREVIEW_BASE_URL).origin;
+    // extraHTTPHeaders apply to every origin. Strip Vercel bypass headers from
+    // third-party map tiles so OpenFreeMap styles and tiles still load.
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      if (new URL(request.url()).origin === origin) {
+        await route.continue();
+        return;
+      }
+      const headers = { ...request.headers() };
+      delete headers["x-vercel-protection-bypass"];
+      delete headers["x-vercel-set-bypass-cookie"];
+      await route.continue({ headers });
+    });
+  });
+
   test("home loads cleanly without console errors, 5xx responses, or overflow", async ({
     page,
   }) => {
     const guards = attachFailureGuards(page);
-    await page.goto("/");
+    await page.goto(previewUrl("/"));
     await waitForApp(page);
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
       timeout: 20_000,
@@ -97,7 +125,7 @@ test.describe("Preview deployment smoke", () => {
   test("searching Hornsby loads local stations with real prices", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(previewUrl("/"));
     await waitForApp(page);
     const input = page.getByPlaceholder("Suburb or postcode");
     await input.click();
@@ -130,7 +158,9 @@ test.describe("Preview deployment smoke", () => {
 
   test("toggling theme preserves the Hornsby map viewport", async ({ page }) => {
     await page.goto(
-      "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      previewUrl(
+        "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      ),
     );
     await waitForApp(page);
     await expect
@@ -167,7 +197,9 @@ test.describe("Preview deployment smoke", () => {
     page,
   }) => {
     await page.goto(
-      "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      previewUrl(
+        "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      ),
     );
     await waitForApp(page);
     await page.getByRole("button", { name: "Price Cycle" }).click();
@@ -183,7 +215,9 @@ test.describe("Preview deployment smoke", () => {
 
   test("tapping a station opens details with valid prices", async ({ page }) => {
     await page.goto(
-      "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      previewUrl(
+        "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      ),
     );
     await waitForApp(page);
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({

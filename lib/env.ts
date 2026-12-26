@@ -6,6 +6,11 @@ function readEnv(name: string, fallback?: string): string {
   return value ?? "";
 }
 
+function readOptionalEnv(name: string): string | undefined {
+  const value = process.env[name];
+  return value && value.length > 0 ? value : undefined;
+}
+
 export const env = {
   get DATABASE_URL() {
     return readEnv("DATABASE_URL", "file:./fuelpulse_example.db");
@@ -34,5 +39,21 @@ export const env = {
       process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ??
       "local"
     );
+  },
+  get SENTRY_DSN() {
+    return (
+      readOptionalEnv("SENTRY_DSN") ??
+      readOptionalEnv("NEXT_PUBLIC_SENTRY_DSN") ??
+      readOptionalEnv("VITE_SENTRY_DSN")
+    );
+  },
+  get SENTRY_ORG() {
+    return readOptionalEnv("SENTRY_ORG");
+  },
+  get SENTRY_PROJECT() {
+    return readOptionalEnv("SENTRY_PROJECT");
+  },
+  get SENTRY_AUTH_TOKEN() {
+    return readOptionalEnv("SENTRY_AUTH_TOKEN");
   },
 };

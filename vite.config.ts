@@ -1,35 +1,64 @@
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({
-  server: {
-    port: 3000,
-  },
-  resolve: {
-    tsconfigPaths: true,
-  },
-  plugins: [
-    tanstackStart(),
-    nitro({
-      serverAssets: [
-        {
-          baseName: "og",
-          dir: "./assets",
+const sentryOrg = process.env.SENTRY_ORG;
+const sentryProject = process.env.SENTRY_PROJECT;
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+const sentryRelease = process.env.VERCEL_GIT_COMMIT_SHA;
+
+const sentryUploadConfigured = Boolean(
+  sentryOrg && sentryProject && sentryAuthToken,
+);
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+
+  return {
+    envPrefix: ["VITE_", "NEXT_PUBLIC_"],
+    define: {
+      "import.meta.env.VERCEL_GIT_COMMIT_SHA": JSON.stringify(
+        process.env.VERCEL_GIT_COMMIT_SHA ?? "",
+      ),
+    },
+    server: {
+      port: 3000,
+    },
+    resolve: {
+      tsconfigPaths: true,
+    },
+    plugins: [
+      tanstackStart(),
+      nitro({
+        serverAssets: [
+          {
+            baseName: "og",
+            dir: "./assets",
+          },
+          {
+            baseName: "ogbg",
+            dir: "./public",
+            pattern: "fuel_pulse_og_background.png",
+          },
+        ],
+        vercel: {
+          functions: {
+            maxDuration: 60,
+          },
         },
-        {
-          baseName: "ogbg",
-          dir: "./public",
-          pattern: "fuel_pulse_og_background.png",
-        },
-      ],
-      vercel: {
-        functions: {
-          maxDuration: 60,
-        },
-      },
-    }),
-    viteReact(),
-  ],
+      }),
+      viteReact(),
+      ...(sentryUploadConfigured
+        ? sentryTanstackStart({
+            org: sentryOrg,
+            project: sentryProject,
+            authToken: sentryAuthToken ?? env.SENTRY_AUTH_TOKEN,
+            ...(sentryRelease ? { release: { name: sentryRelease } } : {}),
+            autoInstrument: { middleware: false },
+          })
+        : []),
+    ],
+  };
 });

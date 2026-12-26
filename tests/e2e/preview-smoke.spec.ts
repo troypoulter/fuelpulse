@@ -4,6 +4,12 @@ const PREVIEW_BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
 const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const HORNSBY = { lat: -33.704, lng: 151.099 };
 const HORNSBY_LOCALITY = /Hornsby|Asquith|Waitara|Normanhurst/i;
+const FAR_FROM_HORNSBY = /Paddington|Redfern|Surry Hills|Bondi Beach|Newtown/i;
+
+function distanceKmFromCardText(text: string): number | null {
+  const match = /([\d.]+)\s*km/i.exec(text);
+  return match?.[1] != null ? Number.parseFloat(match[1]) : null;
+}
 
 function previewUrl(path: string) {
   const url = new URL(path, PREVIEW_BASE_URL);
@@ -198,13 +204,20 @@ test.describe("Preview deployment smoke", () => {
             }),
           );
           if (cards.length === 0) return false;
-          const allLocal = cards.every(
+          const hasHornsbyArea = cards.some(
             (card) =>
               HORNSBY_LOCALITY.test(card.name) ||
               HORNSBY_LOCALITY.test(card.address) ||
               HORNSBY_LOCALITY.test(card.text),
           );
-          return allLocal && cards.length > 0;
+          const noInnerCityStale = !cards.some((card) =>
+            FAR_FROM_HORNSBY.test(card.text),
+          );
+          const distances = cards.map((card) => distanceKmFromCardText(card.text));
+          const allNearby =
+            distances.length > 0 &&
+            distances.every((km) => km != null && km <= 12);
+          return hasHornsbyArea && noInnerCityStale && allNearby;
         },
         { timeout: 20_000 },
       )

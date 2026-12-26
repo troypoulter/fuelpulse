@@ -10,6 +10,8 @@ import {
 import { Navbar } from "@/src/components/navbar";
 import { Footer } from "@/src/components/footer";
 import { ErrorState } from "@/src/components/error-state";
+import { InstallPrompt } from "@/src/components/install-prompt";
+import { OfflineBanner } from "@/src/components/offline-banner";
 import { fetchCommitSha, fetchStationCount } from "@/src/server/fuel";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import appCss from "@/src/styles.css?url";
@@ -75,7 +77,11 @@ export const Route = createRootRoute({
         { rel: "stylesheet", href: appCss },
         { rel: "icon", href: "/favicon.ico" },
         { rel: "manifest", href: "/manifest.webmanifest" },
-        { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
+        {
+          rel: "apple-touch-icon",
+          sizes: "180x180",
+          href: "/apple-touch-icon.png",
+        },
         {
           rel: "stylesheet",
           href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
@@ -102,13 +108,15 @@ export const Route = createRootRoute({
 function RootError({ reset }: ErrorComponentProps) {
   return (
     <RootDocument>
-      <div className="relative flex min-h-screen flex-col bg-background">
+      <div className="relative flex min-h-dvh flex-col bg-background">
         <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
           <Navbar />
         </div>
         <main className="container relative my-4 h-full flex-1 pt-[56px]">
           <ErrorState reset={reset} />
         </main>
+        <OfflineBanner />
+        <InstallPrompt />
       </div>
     </RootDocument>
   );
@@ -125,7 +133,7 @@ function RootComponent() {
         className={
           mapFirst
             ? "fixed inset-0 h-dvh overflow-hidden overscroll-none bg-background text-foreground"
-            : "relative flex min-h-screen flex-col bg-background text-foreground"
+            : "relative flex min-h-dvh flex-col bg-background text-foreground"
         }
       >
         {mapFirst ? null : (
@@ -143,6 +151,8 @@ function RootComponent() {
           <Outlet />
         </main>
         {mapFirst ? null : <Footer commitSha={commitSha} />}
+        <OfflineBanner />
+        <InstallPrompt />
       </div>
     </RootDocument>
   );

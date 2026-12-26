@@ -654,7 +654,7 @@ export function StationMap({
     return (
       <div
         className={cn(
-          "flex h-full min-h-[240px] items-center justify-center rounded-2xl border bg-slate-50 px-4 text-center text-sm text-muted-foreground",
+          "flex h-full min-h-[240px] items-center justify-center rounded-2xl border bg-background px-4 text-center text-sm text-muted-foreground",
           className,
         )}
       >
@@ -667,7 +667,11 @@ export function StationMap({
   return (
     <div
       ref={containerRef}
-      className={cn("h-full min-h-[240px] overflow-hidden", className)}
+      className={cn(
+        "h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
+        dark && "bg-slate-950",
+        className,
+      )}
       data-testid="station-map"
     />
   );

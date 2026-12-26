@@ -1,7 +1,8 @@
-const CACHE = "fuelpulse-shell-v2";
+const CACHE = "fuelpulse-shell-v3";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
+  "/apple-touch-icon.png",
   "/icons/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -32,9 +33,15 @@ const SHELL = [
   "/brands/independent.svg",
 ];
 
+const OFFLINE_HTML =
+  "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Fuel Pulse offline</title></head><body><p>You are offline. Reconnect to load Fuel Pulse.</p></body></html>";
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE)
+      .then((cache) => Promise.allSettled(SHELL.map((entry) => cache.add(entry))))
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -81,11 +88,26 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          void caches.open(CACHE).then((cache) => cache.put("/", copy));
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)),
+            );
+          }
           return response;
         })
-        .catch(() => caches.match("/") || caches.match(request)),
+        .catch(async () => {
+          const cachedRequest = await caches.match(request);
+          if (cachedRequest) return cachedRequest;
+          const cachedPath = await caches.match(url.pathname);
+          if (cachedPath) return cachedPath;
+          const cachedHome = await caches.match("/");
+          if (cachedHome) return cachedHome;
+          return new Response(OFFLINE_HTML, {
+            status: 503,
+            headers: { "Content-Type": "text/html" },
+          });
+        }),
     );
     return;
   }

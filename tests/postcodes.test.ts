@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import postcodeRows from "../src/data/au-postcodes.json";
+import {
+  resolvePopularSearch,
+  searchPostcodes,
+} from "../lib/postcodes";
+
+describe("Australian postcode data", () => {
+  it("contains more than 10,000 validated localities", () => {
+    expect(postcodeRows.length).toBeGreaterThan(10_000);
+    for (const row of postcodeRows.slice(0, 50)) {
+      expect(row).toHaveLength(5);
+      const [postcode, suburb, state, lat, lng] = row as [
+        string,
+        string,
+        string,
+        number,
+        number,
+      ];
+      expect(postcode).toMatch(/^\d{4}$/);
+      expect(suburb.length).toBeGreaterThan(0);
+      expect(state.length).toBeGreaterThan(1);
+      expect(lat).toBeGreaterThanOrEqual(-44);
+      expect(lat).toBeLessThanOrEqual(-9);
+      expect(lng).toBeGreaterThanOrEqual(112);
+      expect(lng).toBeLessThanOrEqual(154);
+    }
+  });
+
+  it("finds Hornsby and postcode 2077 with NSW ranked first", () => {
+    const bySuburb = searchPostcodes("Hornsby");
+    expect(bySuburb[0]?.suburb).toBe("Hornsby");
+    expect(bySuburb[0]?.state).toBe("NSW");
+    expect(bySuburb[0]?.postcode).toBe("2077");
+
+    const byPostcode = searchPostcodes("2077");
+    expect(byPostcode.some((row) => row.suburb === "Hornsby")).toBe(true);
+    expect(byPostcode.every((row) => row.postcode.startsWith("2077"))).toBe(true);
+  });
+
+  it("returns interstate matches such as Melbourne with a state code", () => {
+    const matches = searchPostcodes("Melbourne");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.some((row) => row.state === "VIC")).toBe(true);
+  });
+
+  it("resolves popular NSW quick searches", () => {
+    expect(resolvePopularSearch("Hornsby 2077")?.label).toBe("Hornsby NSW 2077");
+    expect(resolvePopularSearch("Bondi 2026")?.suburb).toBe("Bondi");
+    expect(resolvePopularSearch("Sydney 2000")?.postcode).toBe("2000");
+  });
+});

@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "postcodes:update": "node scripts/update-postcodes.mjs",
     "db:studio": "drizzle-kit studio",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
@@ -40,6 +41,7 @@
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
     "lucide-react": "^0.562.0",
+    "maplibre-gl": "^6.23.1",
     "nitro": "^3.0.26122300",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

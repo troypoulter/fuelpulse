@@ -1,0 +1,111 @@
+import postcodeRows from "@/src/data/au-postcodes.json";
+
+export type PostcodeRow = [string, string, string, number, number];
+
+export type PostcodeMatch = {
+  postcode: string;
+  suburb: string;
+  state: string;
+  lat: number;
+  lng: number;
+  label: string;
+};
+
+const rows = postcodeRows as PostcodeRow[];
+
+const localitiesPerPostcode = rows.reduce((counts, [postcode]) => {
+  counts.set(postcode, (counts.get(postcode) ?? 0) + 1);
+  return counts;
+}, new Map<string, number>());
+
+export function formatLocationLabel(match: Pick<PostcodeMatch, "suburb" | "state" | "postcode">): string {
+  return `${match.suburb} ${match.state} ${match.postcode}`;
+}
+
+export function getAllPostcodes(): PostcodeMatch[] {
+  return rows.map(([postcode, suburb, state, lat, lng]) => ({
+    postcode,
+    suburb,
+    state,
+    lat,
+    lng,
+    label: formatLocationLabel({ suburb, state, postcode }),
+  }));
+}
+
+function scoreMatch(row: PostcodeMatch, query: string, numeric: boolean): number {
+  const suburb = row.suburb.toLowerCase();
+  const postcode = row.postcode;
+  let score = 0;
+
+  if (numeric) {
+    if (postcode === query) score += 100;
+    else if (postcode.startsWith(query)) score += 70;
+    else return -1;
+  } else if (suburb === query) {
+    score += 100;
+  } else if (suburb.startsWith(query)) {
+    score += 80;
+  } else if (suburb.includes(query)) {
+    score += 40;
+  } else if (postcode.startsWith(query)) {
+    score += 30;
+  } else {
+    return -1;
+  }
+
+  if (row.state === "NSW") {
+    score += 25;
+  }
+
+  // Delivery-area postcodes usually cover several localities; PO-box codes
+  // are often a single suburb and should rank below the live suburb match.
+  score += Math.min(localitiesPerPostcode.get(row.postcode) ?? 1, 8);
+
+  return score;
+}
+
+export function searchPostcodes(query: string, limit = 8): PostcodeMatch[] {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+
+  const normalized = trimmed.toLowerCase();
+  const numeric = /^\d+$/.test(trimmed);
+
+  return getAllPostcodes()
+    .map((row) => ({ row, score: scoreMatch(row, numeric ? trimmed : normalized, numeric) }))
+    .filter((entry) => entry.score >= 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.row.state === "NSW" && b.row.state !== "NSW") return -1;
+      if (b.row.state === "NSW" && a.row.state !== "NSW") return 1;
+      return a.row.label.localeCompare(b.row.label);
+    })
+    .slice(0, limit)
+    .map((entry) => entry.row);
+}
+
+export function findPostcodeByLabel(label: string): PostcodeMatch | undefined {
+  const normalized = label.trim().toLowerCase();
+  return getAllPostcodes().find((row) => row.label.toLowerCase() === normalized);
+}
+
+export const POPULAR_NSW_SEARCHES = [
+  { label: "Sydney CBD", query: "Sydney 2000" },
+  { label: "Parramatta", query: "Parramatta 2150" },
+  { label: "Hornsby", query: "Hornsby 2077" },
+  { label: "Bondi", query: "Bondi 2026" },
+  { label: "Newcastle", query: "Newcastle 2300" },
+] as const;
+
+export function resolvePopularSearch(query: string): PostcodeMatch | undefined {
+  const [suburb, postcode] = query.split(" ");
+  return searchPostcodes(postcode ?? query, 20).find(
+    (row) =>
+      row.state === "NSW" &&
+      row.postcode === postcode &&
+      row.suburb.toLowerCase() === (suburb ?? "").toLowerCase(),
+  ) ?? searchPostcodes(query, 1)[0];
+}

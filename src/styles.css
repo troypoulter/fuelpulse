@@ -10,7 +10,7 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
+    --primary: 210.2 100% 49.4%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --ring: 210.2 100% 49.4%;
     --radius: 1rem;
   }
 
@@ -66,4 +66,51 @@ body[style] {
     @apply bg-background text-foreground;
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   }
+}
+
+.fuel-price-pill {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: white;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+}
+
+.fuel-price-pill-cheap {
+  background: #059669;
+}
+
+.fuel-price-pill-mid {
+  background: #475569;
+}
+
+.fuel-price-pill-high {
+  background: #d97706;
+}
+
+.fuel-price-pill-selected {
+  outline: 3px solid #007dfc;
+  transform: scale(1.08);
+}
+
+.fuel-origin-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #007dfc;
+  border: 3px solid white;
+  box-shadow: 0 0 0 6px rgba(0, 125, 252, 0.18);
+}
+
+.maplibregl-map {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+  max-width: calc(100% - 12px);
 }

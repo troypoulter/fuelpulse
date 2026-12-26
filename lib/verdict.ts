@@ -1,4 +1,20 @@
-export type PriceVerdictId = "great" | "good" | "average" | "high";
+import {
+  buyingAdvice,
+  type BuyingAdvice,
+  type PriceCyclePoint,
+} from "./price-cycle";
+
+export type PriceVerdictId =
+  | "great"
+  | "good"
+  | "average"
+  | "high"
+  | "rising"
+  | "falling"
+  | "typical"
+  | "steady"
+  | "elevated"
+  | "below-average";
 
 export const DEFAULT_HISTORY_DAYS = 90 as const;
 
@@ -8,9 +24,19 @@ export function parseHistoryDays(value?: number | string | null): 30 | 90 {
 
 export type PriceVerdict = {
   id: PriceVerdictId;
-  label: "Near 30d low" | "Near 90d low" | "Great price" | "Good price" | "Average" | "High";
+  label: string;
   detail: string;
-  fillHint: "Fill now" | "Fair time to fill" | "Wait if you can";
+  fillHint: string;
+  guidance: string;
+  badge: string;
+  kind: BuyingAdvice["kind"];
+  fuelClass: BuyingAdvice["fuelClass"];
+  window30: BuyingAdvice["window30"];
+  window90: BuyingAdvice["window90"];
+  delta3d: number | null;
+  delta7d: number | null;
+  trough14d: number | null;
+  vsTrough14d: number | null;
 };
 
 export type HistoryWindowStats = {
@@ -18,6 +44,19 @@ export type HistoryWindowStats = {
   average: number;
   high: number;
   latestMedian: number;
+};
+
+export type CycleFillVerdict = {
+  label: string;
+  detail: string;
+  badge: string;
+  guidance: string;
+  kind: BuyingAdvice["kind"] | "empty";
+  fuelClass: BuyingAdvice["fuelClass"] | null;
+  window30: BuyingAdvice["window30"];
+  window90: BuyingAdvice["window90"];
+  delta3d: number | null;
+  delta7d: number | null;
 };
 
 function round1(value: number): number {
@@ -39,89 +78,117 @@ export function summariseHistory(
   };
 }
 
+function verdictIdFor(advice: BuyingAdvice): PriceVerdictId {
+  switch (advice.kind) {
+    case "near-low":
+      return "great";
+    case "rising":
+      return "rising";
+    case "falling":
+      return "falling";
+    case "high":
+      return "high";
+    case "below-average":
+      return "below-average";
+    case "elevated":
+      return "elevated";
+    case "steady":
+      return "steady";
+    default:
+      return "typical";
+  }
+}
+
+function toPriceVerdict(advice: BuyingAdvice): PriceVerdict {
+  return {
+    id: verdictIdFor(advice),
+    label: advice.badge,
+    detail: advice.guidance,
+    fillHint: advice.fillHint,
+    guidance: advice.guidance,
+    badge: advice.badge,
+    kind: advice.kind,
+    fuelClass: advice.fuelClass,
+    window30: advice.window30,
+    window90: advice.window90,
+    delta3d: advice.delta3d,
+    delta7d: advice.delta7d,
+    trough14d: advice.trough14d,
+    vsTrough14d: advice.vsTrough14d,
+  };
+}
+
 export function priceVerdict(options: {
   price: number;
   stats: HistoryWindowStats;
   regionLabel: string;
   days?: number;
+  series?: PriceCyclePoint[] | null;
+  fuelType?: string | null;
 }): PriceVerdict {
-  const days = parseHistoryDays(options.days ?? DEFAULT_HISTORY_DAYS);
-  const { price, stats, regionLabel } = options;
-  const vsAvg = round1(stats.average - price);
-  const vsLow = round1(price - stats.low);
-  const nearLow = price <= stats.low + 2 || vsLow <= 2;
-  const belowAvg = vsAvg >= 2;
-  const aboveAvg = vsAvg <= -2;
-
-  if (nearLow) {
-    return {
-      id: "great",
-      label: vsLow <= 2 ? (days === 30 ? "Near 30d low" : "Near 90d low") : "Great price",
-      detail:
-        vsLow <= 2
-          ? `Within 2c of the ${days}d low`
-          : `${Math.abs(vsAvg).toFixed(1)}c below ${regionLabel} ${days}d avg`,
-      fillHint: "Fill now",
-    };
+  const advice = buyingAdvice({
+    price: options.price,
+    fuelType: options.fuelType,
+    series: options.series,
+    stats: options.stats,
+  });
+  const verdict = toPriceVerdict(advice);
+  if (!options.series?.length && options.regionLabel) {
+    const days = parseHistoryDays(options.days ?? DEFAULT_HISTORY_DAYS);
+    const vsAvg = round1(options.stats.average - options.price);
+    if (advice.kind === "typical" && Math.abs(vsAvg) >= 2) {
+      verdict.detail = `${advice.guidance}. ${Math.abs(vsAvg).toFixed(1)}c ${
+        vsAvg > 0 ? "below" : "above"
+      } ${options.regionLabel} ${days}d avg`;
+    }
   }
-
-  if (belowAvg) {
-    return {
-      id: "good",
-      label: "Good price",
-      detail: `${vsAvg.toFixed(1)}c below ${regionLabel} ${days}d avg`,
-      fillHint: "Fill now",
-    };
-  }
-
-  if (!aboveAvg) {
-    return {
-      id: "average",
-      label: "Average",
-      detail: `In line with the ${regionLabel} ${days}d avg`,
-      fillHint: "Fair time to fill",
-    };
-  }
-
-  return {
-    id: "high",
-    label: "High",
-    detail: `${Math.abs(vsAvg).toFixed(1)}c above ${regionLabel} ${days}d avg`,
-    fillHint: "Wait if you can",
-  };
+  return verdict;
 }
 
 export function cycleFillVerdict(
   stats: HistoryWindowStats | null,
   regionLabel?: string,
-): {
-  label: string;
-  detail: string;
-} {
+  options?: {
+    series?: PriceCyclePoint[] | null;
+    fuelType?: string | null;
+    price?: number | null;
+  },
+): CycleFillVerdict {
   if (!stats) {
     return {
       label: regionLabel
         ? `No price history yet for ${regionLabel}`
         : "No price history yet",
       detail: "",
+      badge: "",
+      guidance: "",
+      kind: "empty",
+      fuelClass: null,
+      window30: null,
+      window90: null,
+      delta3d: null,
+      delta7d: null,
     };
   }
-  const span = Math.max(1, stats.high - stats.low);
-  const position = (stats.latestMedian - stats.low) / span;
-  if (position <= 0.28) {
-    return {
-      label: "Good time to fill",
-      detail: "The local median is sitting near the recent low.",
-    };
-  }
-  if (position >= 0.72) {
-    return {
-      label: "Prices are elevated",
-      detail: "The local median is closer to the recent high. Wait if you can.",
-    };
-  }
+
+  const price = options?.price ?? stats.latestMedian;
+  const advice = buyingAdvice({
+    price,
+    fuelType: options?.fuelType,
+    series: options?.series,
+    stats,
+  });
+
   return {
-    label: "Prices are mid-cycle",
-    detail: "The local median is around the recent average.",
+    label: advice.badge,
+    detail: advice.guidance,
+    badge: advice.badge,
+    guidance: advice.guidance,
+    kind: advice.kind,
+    fuelClass: advice.fuelClass,
+    window30: advice.window30,
+    window90: advice.window90,
+    delta3d: advice.delta3d,
+    delta7d: advice.delta7d,
   };
 }

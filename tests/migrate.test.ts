@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  configureSqliteClient,
   defaultMigrationsDir,
   getAppliedMigrationNames,
+  isLocalSqliteDatabaseUrl,
   runMigrations,
 } from "../scripts/migrate.mjs";
 
@@ -20,6 +22,61 @@ async function listIndexNames(client: Client) {
 
   return result.rows.map((row) => String(row.name));
 }
+
+describe("isLocalSqliteDatabaseUrl", () => {
+  it("returns true for local SQLite URLs", () => {
+    expect(isLocalSqliteDatabaseUrl("file:./data.db")).toBe(true);
+    expect(isLocalSqliteDatabaseUrl("file:/tmp/test.db")).toBe(true);
+    expect(isLocalSqliteDatabaseUrl(":memory:")).toBe(true);
+  });
+
+  it("returns false for remote libSQL / Turso URLs", () => {
+    expect(isLocalSqliteDatabaseUrl("libsql://my-db-user.turso.io")).toBe(false);
+    expect(isLocalSqliteDatabaseUrl("https://my-db-user.turso.io")).toBe(false);
+    expect(isLocalSqliteDatabaseUrl("http://127.0.0.1:8080")).toBe(false);
+    expect(isLocalSqliteDatabaseUrl("wss://my-db-user.turso.io")).toBe(false);
+    expect(isLocalSqliteDatabaseUrl("ws://127.0.0.1:8080")).toBe(false);
+  });
+});
+
+describe("configureSqliteClient", () => {
+  it("skips PRAGMA statements for remote database URLs", async () => {
+    const executed: string[] = [];
+    const client = {
+      execute: async (statement: string | { sql: string }) => {
+        executed.push(typeof statement === "string" ? statement : statement.sql);
+        return { rows: [] };
+      },
+    };
+
+    await configureSqliteClient(
+      client as unknown as Client,
+      "libsql://example.turso.io",
+    );
+
+    expect(executed).toEqual([]);
+  });
+
+  it("applies busy_timeout and WAL for local file databases", async () => {
+    const executed: string[] = [];
+    const client = {
+      execute: async (statement: string | { sql: string }) => {
+        executed.push(typeof statement === "string" ? statement : statement.sql);
+        return { rows: [] };
+      },
+    };
+
+    await configureSqliteClient(
+      client as unknown as Client,
+      "file:/tmp/fuelpulse.db",
+    );
+
+    expect(executed).toEqual([
+      "PRAGMA busy_timeout = 5000",
+      "PRAGMA journal_mode = WAL",
+    ]);
+  });
+});
 
 describe("database migrations", () => {
   let databasePath: string;

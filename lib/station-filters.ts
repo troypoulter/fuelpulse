@@ -18,6 +18,7 @@ export const MAJOR_FILTER_BRANDS: Array<{ id: BrandId; label: string }> = [
   { id: "eg-ampol", label: "EG Ampol" },
   { id: "bp", label: "BP" },
   { id: "shell", label: "Shell" },
+  { id: "otr", label: "OTR" },
   { id: "coles", label: "Coles Express" },
   { id: "seven-eleven", label: "7-Eleven" },
   { id: "united", label: "United" },

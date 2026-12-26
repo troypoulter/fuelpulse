@@ -16,6 +16,7 @@ import {
   formatNearbyTankSavings,
   stationFuelFreshness,
 } from "@/lib/home-display";
+import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 
 export const StationCard = ({
   station,
@@ -27,6 +28,8 @@ export const StationCard = ({
   litresPer100Km,
   displayPrice,
   pumpPrice,
+  tomorrowPrice,
+  showTomorrowPrice = false,
   verdict,
   selected = false,
   favourite = false,
@@ -44,6 +47,7 @@ export const StationCard = ({
   displayPrice?: number;
   pumpPrice?: number;
   tomorrowPrice?: number;
+  showTomorrowPrice?: boolean;
   verdict?: PriceVerdict | null;
   selected?: boolean;
   favourite?: boolean;
@@ -173,6 +177,14 @@ export const StationCard = ({
             >
               {savingsLabel}
             </p>
+          ) : null}
+          {showTomorrowPrice ? (
+            <TomorrowPricePill
+              today={listedPump}
+              tomorrow={tomorrowPrice}
+              compact
+              omitUnchanged
+            />
           ) : null}
         </div>
       </div>

@@ -7,10 +7,12 @@ import {
   ACTIVE_STATES,
   isAuState,
   stateFromLatLng,
+  statesOverlappingBounds,
   type AuState,
 } from "./states";
-import type { SnapshotManifest, StateSnapshot } from "./snapshot";
+import type { SnapshotManifest, SnapshotStation, StateSnapshot } from "./snapshot";
 import { sanitizeSnapshotStations } from "./price-freshness";
+import { expandHoursFromSnapshot } from "./hours";
 
 export type CachedStateSnapshot = StateSnapshot & {
   lastCheckedAt: string;
@@ -114,8 +116,18 @@ export async function detectGeoState(
   });
 }
 
+export function expandSnapshotStationHours(
+  station: SnapshotStation,
+): SnapshotStation {
+  if (!station.hours) return station;
+  const hours = expandHoursFromSnapshot(station.hours);
+  return hours && hours !== station.hours ? { ...station, hours } : station;
+}
+
 function sanitizeCachedSnapshot(snapshot: CachedStateSnapshot): CachedStateSnapshot {
-  const stations = sanitizeSnapshotStations(snapshot.stations ?? []);
+  const stations = sanitizeSnapshotStations(snapshot.stations ?? []).map(
+    expandSnapshotStationHours,
+  );
   return {
     ...snapshot,
     stations,
@@ -259,11 +271,15 @@ export async function loadInitialStateSnapshot(
   return loadStateSnapshot(state);
 }
 
+export function shouldEagerPrefetchOtherStates(): boolean {
+  return false;
+}
+
 export async function prefetchRemainingActiveStates(
   currentState: AuState,
   onStateLoaded?: (snapshot: CachedStateSnapshot) => void,
 ) {
-  if (saveDataEnabled()) {
+  if (!shouldEagerPrefetchOtherStates() || saveDataEnabled()) {
     return;
   }
 
@@ -284,6 +300,18 @@ export async function prefetchRemainingActiveStates(
       // Keep going so one missing state cannot block the rest.
     }
   }
+}
+
+export function statesToLoadOnDemand(options: {
+  loaded: Iterable<AuState>;
+  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
+  lat: number;
+  lng: number;
+}): AuState[] {
+  const loaded = new Set(options.loaded);
+  const needed = new Set(statesOverlappingBounds(options.bounds));
+  needed.add(stateFromLatLng(options.lat, options.lng));
+  return [...needed].filter((state) => !loaded.has(state));
 }
 
 export function shouldPrefetchNeighbours(): boolean {

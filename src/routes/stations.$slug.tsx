@@ -17,6 +17,7 @@ import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { readPrefs } from "@/lib/prefs";
 import { cycleTheme, resolveTheme } from "@/lib/theme";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
+import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 
 export const Route = createFileRoute("/stations/$slug")({
   loader: async ({ params }) => {
@@ -209,7 +210,10 @@ function StationPage() {
         <div className="border-b border-border px-5 py-3 text-sm font-semibold">
           Station location
         </div>
-        <div className="h-56 bg-background">
+        <div
+          className="h-56 bg-background"
+          data-testid="station-location-map"
+        >
           <StationMapPanel
             stations={
               featuredPrice
@@ -225,6 +229,7 @@ function StationPage() {
             }
             origin={{ lat: station.latitude, lng: station.longitude }}
             lowestPrice={featuredPrice?.price ?? 0}
+            selectedId={station.id}
             className="h-full rounded-none"
             dark={dark}
           />
@@ -241,6 +246,7 @@ function StationPage() {
           ) : (
             livePrices.map((price) => {
               const freshness = getFuelFreshness(price.lastUpdatedUTC);
+              const tomorrowPrice = station.tomorrow?.[price.fuelType];
               return (
                 <div
                   key={price.fuelType}
@@ -255,6 +261,13 @@ function StationPage() {
                       <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                         {freshness.warning}
                       </p>
+                    ) : null}
+                    {station.state === "WA" ? (
+                      <TomorrowPricePill
+                        today={price.price}
+                        tomorrow={tomorrowPrice}
+                        includeEffectiveCopy
+                      />
                     ) : null}
                   </div>
                   <span className="font-mono text-lg font-semibold tabular-nums">

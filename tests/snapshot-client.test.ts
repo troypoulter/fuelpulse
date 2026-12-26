@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PREFS_STORAGE_KEY } from "../lib/prefs";
 import {
+  expandSnapshotStationHours,
   formatFreshness,
   hydrateInitialSnapshot,
   prefetchRemainingActiveStates,
   resolveInitialState,
   saveDataEnabled,
+  shouldEagerPrefetchOtherStates,
+  statesToLoadOnDemand,
 } from "../lib/snapshot-client";
 import { quartileTone, tankSavings } from "../lib/search-local";
 
@@ -78,6 +81,52 @@ describe("snapshot client helpers", () => {
     expect(saveDataEnabled()).toBe(true);
     await prefetchRemainingActiveStates("NSW");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not eagerly prefetch WA or TAS after an NSW first paint", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(shouldEagerPrefetchOtherStates()).toBe(false);
+    await prefetchRemainingActiveStates("NSW");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("loads another state only when the viewport or search enters it", () => {
+    expect(
+      statesToLoadOnDemand({
+        loaded: ["NSW"],
+        bounds: { minLat: -33.95, maxLat: -33.85, minLng: 151.2, maxLng: 151.3 },
+        lat: -33.89,
+        lng: 151.27,
+      }),
+    ).toEqual([]);
+    expect(
+      statesToLoadOnDemand({
+        loaded: ["NSW"],
+        bounds: { minLat: -32.1, maxLat: -31.9, minLng: 115.8, maxLng: 115.9 },
+        lat: -31.95,
+        lng: 115.86,
+      }),
+    ).toEqual(["WA"]);
+  });
+
+  it("expands compact snapshot hours for display", () => {
+    const expanded = expandSnapshotStationHours({
+      id: 62,
+      code: "WA:perth1",
+      name: "Puma Perth CBD",
+      brand: "Puma",
+      address: "St Georges Tce, Perth WA 6000",
+      state: "WA",
+      lat: -31.95,
+      lng: 115.86,
+      delay: 0,
+      prices: { U91: 169.9 },
+      updated: { U91: "2026-12-26T00:00:00.000Z" },
+      hours: "=0500-2200",
+    });
+    expect(expanded.hours).toContain("\"mon\"");
+    expect(expanded.hours).toContain("05:00");
   });
 
   it("formats a compact freshness label", () => {

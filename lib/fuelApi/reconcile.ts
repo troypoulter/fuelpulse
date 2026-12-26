@@ -15,6 +15,7 @@ import { rebuildPriceHistory } from "../history";
 import type { AuState } from "../states";
 import { isAuState } from "../states";
 import { errorMessage } from "../retry";
+import { captureException } from "../sentry";
 
 const SAFETY_THRESHOLDS: Record<string, number> = {
   nsw_fuelcheck: 1500,
@@ -107,6 +108,7 @@ export async function reconcileStations(
       } catch (error) {
         const message = errorMessage(error);
         console.error(`Station reconcile failed for ${adapter.id}`, error);
+        await captureException(error);
         errors.push({ step: "reconcile", source: adapter.id, error: message });
         results.push({
           source: adapter.id,
@@ -128,17 +130,19 @@ export async function reconcileStations(
     } catch (error) {
       const message = errorMessage(error);
       console.error("Snapshot rebuild failed", error);
+      await captureException(error);
       errors.push({ step: "snapshots", error: message });
     }
   }
 
-  let history: { rows: number } | null = null;
+  let history: Awaited<ReturnType<typeof rebuildPriceHistory>> | null = null;
   if (step === "all" || step === "history") {
     try {
       history = await rebuildPriceHistory({ states: targetStates });
     } catch (error) {
       const message = errorMessage(error);
       console.error("Price history rebuild failed", error);
+      await captureException(error);
       errors.push({ step: "history", error: message });
     }
   }

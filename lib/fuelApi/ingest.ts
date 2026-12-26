@@ -12,6 +12,7 @@ import {
 import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
 import { errorMessage } from "../retry";
+import { captureException } from "../sentry";
 
 export async function ingestFuelPrices(options?: {
   incremental?: boolean;
@@ -51,6 +52,7 @@ export async function ingestFuelPrices(options?: {
     } catch (error) {
       const message = errorMessage(error);
       console.error(`Fuel ingest failed for ${adapter.id}`, error);
+      await captureException(error);
       errors.push({ step: "ingest", source: adapter.id, error: message });
       results.push({
         source: adapter.id,
@@ -66,15 +68,17 @@ export async function ingestFuelPrices(options?: {
   } catch (error) {
     const message = errorMessage(error);
     console.error("Snapshot rebuild failed", error);
+    await captureException(error);
     errors.push({ step: "snapshots", error: message });
   }
 
-  let history: { rows: number } | null = null;
+  let history: Awaited<ReturnType<typeof rebuildPriceHistory>> | null = null;
   try {
     history = await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
   } catch (error) {
     const message = errorMessage(error);
     console.error("Price history rebuild failed", error);
+    await captureException(error);
     errors.push({ step: "history", error: message });
   }
   return {

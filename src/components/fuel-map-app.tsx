@@ -24,7 +24,7 @@ import {
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { directionsUrl } from "@/lib/directions";
-import { brandLabel, formatStationName } from "@/lib/brands";
+import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brands";
 import {
   extraDetourKm,
   formatNearbyTankSavings,
@@ -205,6 +205,7 @@ export function FuelMapApp({
   } | null>(null);
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
   const sheetPanelRef = useRef<HTMLElement | null>(null);
+  const chromeRef = useRef<HTMLDivElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
@@ -836,6 +837,27 @@ export function FuelMapApp({
     return () => window.removeEventListener("keydown", onKey);
   }, [renderedSheet]);
 
+  useLayoutEffect(() => {
+    const node = chromeRef.current;
+    if (!node) return;
+    const applyChromeInset = () => {
+      const bottom = node.getBoundingClientRect().bottom;
+      document.documentElement.style.setProperty(
+        "--fuel-chrome-bottom",
+        `${bottom}px`,
+      );
+    };
+    applyChromeInset();
+    const observer = new ResizeObserver(applyChromeInset);
+    observer.observe(node);
+    window.addEventListener("resize", applyChromeInset);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", applyChromeInset);
+      document.documentElement.style.removeProperty("--fuel-chrome-bottom");
+    };
+  }, [filtersOpen, geoHint, renderedSheet, sheet]);
+
   return (
     <div className="fixed inset-0 h-dvh w-full overflow-hidden overscroll-none bg-background text-foreground">
       <StationMapPanel
@@ -855,7 +877,10 @@ export function FuelMapApp({
         fitKey={fitKey}
       />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div
+        ref={chromeRef}
+        className="pointer-events-none absolute inset-x-0 top-0 z-[55] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+      >
         <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
           <div className="flex items-center gap-2">
             <Link
@@ -1135,7 +1160,7 @@ export function FuelMapApp({
             aria-label="Dismiss panel"
             tabIndex={-1}
             className={cn(
-              "fuel-sheet-backdrop absolute inset-0 z-30 bg-black/25",
+              "fuel-sheet-backdrop absolute inset-x-0 bottom-0 z-30 bg-black/25 top-[var(--fuel-chrome-bottom,7.5rem)]",
               sheetEntered && "is-open",
             )}
             onClick={closeSheet}
@@ -1436,7 +1461,9 @@ function StationSheet({
               {displayBrand}
             </p>
             <h2 className="truncate text-lg font-medium tracking-tight">{displayName}</h2>
-            <p className="truncate text-sm text-muted-foreground">{station.address}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              {formatStationAddress(station.address)}
+            </p>
             <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
               {formatDistance(station.distance)}
             </p>

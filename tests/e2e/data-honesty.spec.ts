@@ -156,7 +156,8 @@ test.describe("data honesty, freshness, and savings", () => {
     await expect(stats).toContainText("Low");
     await expect(stats).toContainText("Average");
     await expect(stats).toContainText("High");
-    await expect(sheet.getByTestId("station-history-verdict")).toBeVisible();
+    await expect(sheet.getByTestId("price-verdict-detail")).toBeVisible();
+    await expect(sheet.getByTestId("station-history-verdict")).toHaveCount(0);
     await expect(
       sheet.getByTestId("price-cycle-chart").locator("svg"),
     ).toBeVisible();

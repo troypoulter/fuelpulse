@@ -1,6 +1,16 @@
 import { haversineDistance } from "./utils";
 import type { SnapshotStation, StateSnapshot } from "./snapshot";
 import type { StationWithPricesAndDistance, Price } from "./db/schema";
+import { compareBestNetSavings, DEFAULT_CONSUMPTION } from "./best-sort";
+import {
+  discountsActive,
+  netPriceForStation,
+  type DiscountSettings,
+} from "./discounts";
+import {
+  stationMatchesFilters,
+  type StationFilterState,
+} from "./station-filters";
 
 export function snapshotStationToSearchResult(
   station: SnapshotStation,
@@ -40,6 +50,24 @@ export function snapshotStationToSearchResult(
   };
 }
 
+export function stationPumpPrice(
+  station: StationWithPricesAndDistance,
+  fuelType: string,
+): number | undefined {
+  return station.prices.find((price) => price.fuelType === fuelType)?.price;
+}
+
+export function stationNetPrice(
+  station: StationWithPricesAndDistance,
+  fuelType: string,
+  discounts?: DiscountSettings | null,
+): number | undefined {
+  const pump = stationPumpPrice(station, fuelType);
+  if (pump === undefined) return undefined;
+  if (!discountsActive(discounts)) return pump;
+  return netPriceForStation(pump, discounts, station.brand, station.name).net;
+}
+
 export function filterSnapshotStations(
   snapshots: StateSnapshot[],
   filters: {
@@ -51,10 +79,17 @@ export function filterSnapshotStations(
     favouritesOnly?: boolean;
     favouriteIds?: number[];
     bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number };
+    discounts?: DiscountSettings | null;
+    stationFilters?: StationFilterState | null;
+    tankSize?: number;
+    consumption?: number;
+    now?: Date;
   },
 ): StationWithPricesAndDistance[] {
   const origin = { lat: filters.lat, lng: filters.lng };
   const favouriteIds = new Set(filters.favouriteIds ?? []);
+  const tankSize = filters.tankSize ?? 50;
+  const consumption = filters.consumption ?? DEFAULT_CONSUMPTION;
 
   const results = snapshots
     .flatMap((snapshot) => snapshot.stations)
@@ -70,16 +105,25 @@ export function filterSnapshotStations(
     )
     .filter((station) =>
       filters.favouritesOnly ? favouriteIds.has(station.id) : true,
+    )
+    .filter((station) =>
+      filters.stationFilters
+        ? stationMatchesFilters(station, filters.stationFilters, filters.now)
+        : true,
     );
 
   results.sort((a, b) => {
     if (filters.sortBy === "distance") return a.distance - b.distance;
-    const priceA =
-      a.prices.find((price) => price.fuelType === filters.fuelType)?.price ??
-      Infinity;
-    const priceB =
-      b.prices.find((price) => price.fuelType === filters.fuelType)?.price ??
-      Infinity;
+    const priceA = stationNetPrice(a, filters.fuelType, filters.discounts) ?? Infinity;
+    const priceB = stationNetPrice(b, filters.fuelType, filters.discounts) ?? Infinity;
+    if (filters.sortBy === "best") {
+      return compareBestNetSavings(
+        { priceCents: priceA, distanceKm: a.distance },
+        { priceCents: priceB, distanceKm: b.distance },
+        tankSize,
+        consumption,
+      );
+    }
     return priceA - priceB;
   });
 

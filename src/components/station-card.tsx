@@ -1,4 +1,3 @@
-import { formatDistanceToNow } from "date-fns";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { MapPinned, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,6 +12,9 @@ import {
 } from "@/lib/format";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
+import { formatPriceAge } from "@/lib/price-age";
+import { octaneUpgradeHint } from "@/lib/octane";
+import { formatTomorrowDelta } from "@/lib/tomorrow";
 
 export const StationCard = ({
   station,
@@ -20,6 +22,9 @@ export const StationCard = ({
   lowestPrice,
   nearbyAverage,
   tankSize,
+  displayPrice,
+  pumpPrice,
+  tomorrowPrice,
   selected = false,
   favourite = false,
   onHover,
@@ -31,6 +36,9 @@ export const StationCard = ({
   lowestPrice: number;
   nearbyAverage?: number;
   tankSize: number;
+  displayPrice?: number;
+  pumpPrice?: number;
+  tomorrowPrice?: number;
   selected?: boolean;
   favourite?: boolean;
   onHover?: (id: number | null) => void;
@@ -42,10 +50,14 @@ export const StationCard = ({
     return null;
   }
 
+  const shownPrice = displayPrice ?? primaryFuel.price;
+  const listedPump = pumpPrice ?? primaryFuel.price;
   const baseline = nearbyAverage ?? lowestPrice;
   const savingsVsAverage =
-    baseline !== Infinity ? tankSavings(primaryFuel.price, baseline, tankSize) : 0;
-  const isCheapest = primaryFuel.price === lowestPrice;
+    baseline !== Infinity ? tankSavings(shownPrice, baseline, tankSize) : 0;
+  const isCheapest = shownPrice === lowestPrice;
+  const upgrade = octaneUpgradeHint(primaryFuelType, station.prices);
+  const age = formatPriceAge(primaryFuel.lastUpdatedUTC, station.state);
 
   return (
     <article
@@ -68,20 +80,28 @@ export const StationCard = ({
                 Cheapest nearby
               </span>
             ) : null}
+            {upgrade ? (
+              <span
+                data-testid="octane-upgrade"
+                className="rounded-full border border-border px-1.5 py-0.5 font-mono text-[10px] tabular-nums"
+              >
+                {upgrade}
+              </span>
+            ) : null}
             {station.priceDelayHours > 0 ? (
               <span className="text-[11px] text-muted-foreground">
                 {station.priceDelayHours}h delayed
               </span>
             ) : null}
           </div>
-          <h3 className="truncate text-[15px] font-medium tracking-tight">
-            {station.name}
-          </h3>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-muted-foreground">
-            <BrandLogo brand={station.brand} name={station.name} size={18} />
-            <span className="truncate">
-              {station.brand} · {station.address}
-            </span>
+          <div className="flex items-center gap-2">
+            <BrandLogo brand={station.brand} name={station.name} size={28} />
+            <h3 className="truncate text-[15px] font-medium tracking-tight">
+              {station.name}
+            </h3>
+          </div>
+          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+            {station.brand} · {station.address}
           </p>
           <StationHours
             openingHours={station.openingHours}
@@ -113,10 +133,11 @@ export const StationCard = ({
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <div className="font-mono text-2xl font-semibold tabular-nums tracking-tight">
-            {formatPrice(primaryFuel.price)}
+            {formatPrice(shownPrice)}
           </div>
           <div className="text-xs text-muted-foreground">
-            {primaryFuelType} · {formatTankCost(primaryFuel.price, tankSize)} / {tankSize}L
+            {primaryFuelType} · {formatTankCost(shownPrice, tankSize)} / {tankSize}L
+            {shownPrice !== listedPump ? ` · pump ${formatPrice(listedPump)}` : ""}
           </div>
         </div>
         <div
@@ -135,9 +156,14 @@ export const StationCard = ({
         </div>
       </div>
 
-      {primaryFuel.lastUpdatedUTC ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Updated {formatDistanceToNow(new Date(primaryFuel.lastUpdatedUTC))} ago
+      {age ? (
+        <p data-testid="price-age" className="mt-2 text-xs text-muted-foreground">
+          {age}
+        </p>
+      ) : null}
+      {tomorrowPrice !== undefined ? (
+        <p data-testid="tomorrow-price" className="mt-1 text-xs text-muted-foreground">
+          {formatTomorrowDelta(listedPump, tomorrowPrice)}
         </p>
       ) : null}
 

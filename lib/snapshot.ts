@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "./db";
-import { currentPrices, snapshotCache, stations } from "./db/schema";
+import { currentPrices, snapshotCache, stations, tomorrowPrices } from "./db/schema";
 import {
   AU_STATES,
   SNAPSHOT_STATES,
@@ -26,6 +26,7 @@ export type SnapshotStation = {
   updated: Record<string, string>;
   hours?: string;
   h24?: 1;
+  tomorrow?: Record<string, number>;
 };
 
 export type StateSnapshot = {
@@ -100,12 +101,23 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
     .from(currentPrices)
     .where(eq(currentPrices.state, state));
 
+  const tomorrowRows = await db
+    .select()
+    .from(tomorrowPrices)
+    .where(eq(tomorrowPrices.state, state));
+
   const byCode = new Map(stationRows.map((row) => [row.code, compactStation(row)]));
   for (const price of priceRows) {
     const station = byCode.get(price.stationCode);
     if (!station) continue;
     station.prices[price.fuelType] = price.price;
     station.updated[price.fuelType] = price.lastUpdatedUTC;
+  }
+  for (const price of tomorrowRows) {
+    const station = byCode.get(price.stationCode);
+    if (!station) continue;
+    station.tomorrow = station.tomorrow ?? {};
+    station.tomorrow[price.fuelType] = price.price;
   }
 
   const stationsPayload = [...byCode.values()].filter(

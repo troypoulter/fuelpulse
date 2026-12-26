@@ -28,6 +28,7 @@ export type FeedSnapshot = {
   source: string;
   stations: FeedStation[];
   prices: FeedPrice[];
+  tomorrowPrices?: FeedPrice[];
 };
 
 export type FuelAdapter = {

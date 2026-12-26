@@ -89,6 +89,8 @@ export async function getPriceTrends(options: {
           stats: statsRaw,
           regionLabel: resolved.label,
           days,
+          series,
+          fuelType: options.fuelType,
         })
       : null;
 
@@ -101,7 +103,11 @@ export async function getPriceTrends(options: {
     series,
     stats,
     verdict,
-    cycle: cycleFillVerdict(statsRaw, resolved.label),
+    cycle: cycleFillVerdict(statsRaw, resolved.label, {
+      series,
+      fuelType: options.fuelType,
+      price: comparePrice,
+    }),
     fallback,
     source: series.length ? "history" : "empty",
     updatedAt: new Date().toISOString(),

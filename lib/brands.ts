@@ -3,6 +3,7 @@ export const BRAND_IDS = [
   "eg-ampol",
   "bp",
   "shell",
+  "otr",
   "coles",
   "reddy",
   "seven-eleven",
@@ -31,6 +32,7 @@ const BRAND_LOGO_FILE: Record<BrandId, string> = {
   "eg-ampol": "eg-ampol.svg",
   bp: "bp.svg",
   shell: "shell.svg",
+  otr: "otr.svg",
   coles: "coles.svg",
   reddy: "reddy.png",
   "seven-eleven": "seven-eleven.svg",
@@ -72,6 +74,8 @@ export function resolveBrandId(brand: string | null | undefined, name?: string |
   if (/\bcaltex\b/.test(haystack)) return "caltex";
   if (/\b(ampol|foodary)\b/.test(haystack)) return "ampol";
   if (/\bbp\b/.test(haystack)) return "bp";
+  // OTR sites are often still tagged with leftover Shell naming.
+  if (/\botr\b|\bon the run\b/.test(haystack)) return "otr";
   if (/\bshell\b/.test(haystack)) return "shell";
   if (/\bunited\b/.test(haystack)) return "united";
   if (/\bmetro\b/.test(haystack)) return "metro";
@@ -95,6 +99,7 @@ const BRAND_LABEL: Record<BrandId, string> = {
   "eg-ampol": "EG Ampol",
   bp: "BP",
   shell: "Shell",
+  otr: "OTR",
   coles: "Coles Express",
   reddy: "Reddy Express",
   "seven-eleven": "7-Eleven",
@@ -117,7 +122,11 @@ const BRAND_LABEL: Record<BrandId, string> = {
 };
 
 export function brandLabel(brand: string | null | undefined, name?: string | null): string {
-  return BRAND_LABEL[resolveBrandId(brand, name)];
+  const id = resolveBrandId(brand, name);
+  if (id !== "independent") return BRAND_LABEL[id];
+  const raw = (brand ?? "").trim();
+  if (raw && normalizeBrandName(raw) !== "independent") return raw;
+  return "Independent";
 }
 
 export function brandLogoSrc(brand: string | null | undefined, name?: string | null): string {
@@ -127,4 +136,64 @@ export function brandLogoSrc(brand: string | null | undefined, name?: string | n
 
 export function brandLogoFiles(): string[] {
   return BRAND_IDS.map((id) => `/brands/${BRAND_LOGO_FILE[id]}`);
+}
+
+const STATION_NAME_ACRONYMS = new Set([
+  "BP",
+  "OTR",
+  "EG",
+  "NSW",
+  "ACT",
+  "WA",
+  "TAS",
+  "SA",
+  "QLD",
+  "VIC",
+  "NT",
+  "CBD",
+  "LPG",
+  "E10",
+  "ULP",
+  "PULP",
+  "HQ",
+  "USA",
+]);
+
+const STATION_NAME_SMALL_WORDS = new Set(["and", "of", "the", "at", "on"]);
+
+function formatStationToken(token: string, index: number): string {
+  if (!token) return token;
+  const upper = token.toUpperCase();
+  if (STATION_NAME_ACRONYMS.has(upper)) return upper;
+  if (/^M\d+$/i.test(token)) return upper;
+  if (/^7-?ELEVEN$/i.test(token)) return "7-Eleven";
+  if (/^\d/.test(token) && /[A-Za-z]/.test(token) === false) return token;
+
+  const lower = token.toLowerCase();
+  if (index > 0 && STATION_NAME_SMALL_WORDS.has(lower)) return lower;
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+export function formatStationName(name: string | null | undefined): string {
+  const trimmed = (name ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+
+  const letters = trimmed.replace(/[^A-Za-z]/g, "");
+  const isAllCaps =
+    letters.length > 0 && letters === letters.toUpperCase() && /[A-Z]/.test(letters);
+  if (!isAllCaps) return trimmed;
+
+  return trimmed
+    .split(/(\s+|\/)/)
+    .map((part, index) => {
+      if (/^\s+$/.test(part) || part === "/") return part;
+      if (part.includes("-")) {
+        return part
+          .split("-")
+          .map((piece, pieceIndex) => formatStationToken(piece, index + pieceIndex))
+          .join("-");
+      }
+      return formatStationToken(part, index);
+    })
+    .join("");
 }

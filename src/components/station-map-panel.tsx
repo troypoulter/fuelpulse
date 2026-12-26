@@ -34,10 +34,15 @@ export function StationMapPanel(props: {
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;
 }) {
+  const documentDark =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("dark");
+  const dark = Boolean(props.dark) || documentDark;
+
   return (
     <ClientOnly fallback={<MapFallback />}>
       <Suspense fallback={<MapFallback />}>
-        <StationMap {...props} />
+        <StationMap {...props} dark={dark} />
       </Suspense>
     </ClientOnly>
   );

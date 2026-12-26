@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPinned } from "lucide-react";
@@ -10,6 +11,11 @@ import { directionsUrl } from "@/lib/directions";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
+import { brandLabel, formatStationName } from "@/lib/brands";
+import { getFuelFreshness } from "@/lib/fuel-freshness";
+import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
+import { readPrefs } from "@/lib/prefs";
+import { resolveTheme } from "@/lib/theme";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 
 export const Route = createFileRoute("/stations/$slug")({
@@ -27,16 +33,17 @@ export const Route = createFileRoute("/stations/$slug")({
   },
   head: ({ loaderData }) => {
     const station = loaderData?.station;
+    const displayName = station ? formatStationName(station.name) : "";
     const livePrices = station ? filterLiveFuelPrices(station.prices) : [];
     const description = station
-      ? `Today's fuel prices for ${station.name}: ${livePrices
+      ? `Today's fuel prices for ${displayName}: ${livePrices
           .map((price) => `${price.fuelType}: ${price.price.toFixed(1)}`)
           .join(", ")}`
       : "";
 
     return {
       meta: [
-        { title: station ? `${station.name} - Fuel Pulse` : "Fuel Pulse" },
+        { title: station ? `${displayName} - Fuel Pulse` : "Fuel Pulse" },
         { name: "description", content: description },
       ],
     };
@@ -45,9 +52,42 @@ export const Route = createFileRoute("/stations/$slug")({
   errorComponent: RouteErrorState,
 });
 
+function readDarkMode(): boolean {
+  if (typeof document === "undefined") return false;
+  if (document.documentElement.classList.contains("dark")) return true;
+  return resolveTheme(readPrefs().theme ?? "system") === "dark";
+}
+
+function useResolvedDarkMode(): boolean {
+  const [dark, setDark] = useState(readDarkMode);
+
+  useEffect(() => {
+    const sync = () => {
+      setDark(readDarkMode());
+    };
+    sync();
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", sync);
+    window.addEventListener("storage", sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => {
+      media.removeEventListener("change", sync);
+      window.removeEventListener("storage", sync);
+      observer.disconnect();
+    };
+  }, []);
+
+  return dark;
+}
+
 function StationPage() {
   const { station, slug } = Route.useLoaderData();
   const router = useRouter();
+  const dark = useResolvedDarkMode();
 
   const goBackToSearch = () => {
     const stored = sessionStorage.getItem(LAST_SEARCH_STORAGE_KEY);
@@ -64,7 +104,7 @@ function StationPage() {
 
   if (!station) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border bg-white p-6 text-center shadow-sm">
+      <div className="mx-auto max-w-lg rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
         <h1 className="text-2xl font-semibold">Station {slug} not found</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           That station is not in the current Fuel Pulse listings.
@@ -78,6 +118,8 @@ function StationPage() {
     );
   }
 
+  const displayName = formatStationName(station.name);
+  const displayBrand = brandLabel(station.brand, station.name);
   const livePrices = filterLiveFuelPrices(station.prices);
 
   const latestUpdate = livePrices
@@ -103,8 +145,8 @@ function StationPage() {
         <div className="flex items-start gap-3">
           <BrandLogo brand={station.brand} name={station.name} size={32} />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-muted-foreground">{station.brand}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight">{station.name}</h1>
+            <p className="text-sm font-medium text-muted-foreground">{displayBrand}</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight">{displayName}</h1>
             <p className="mt-2 text-muted-foreground">{station.address}</p>
             <StationHours
               openingHours={station.openingHours}
@@ -126,7 +168,7 @@ function StationPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button asChild>
             <a
-              href={directionsUrl(station.latitude, station.longitude, station.name)}
+              href={directionsUrl(station.latitude, station.longitude, displayName)}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -138,16 +180,17 @@ function StationPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="border-b px-5 py-3 text-sm font-semibold">
+        <div className="border-b border-border px-5 py-3 text-sm font-semibold">
           Station location
         </div>
-        <div className="h-56">
+        <div className="h-56 bg-background">
           <StationMapPanel
             stations={
               featuredPrice
                 ? [
                     {
                       ...station,
+                      name: displayName,
                       distance: 0,
                       price: featuredPrice.price,
                     },
@@ -157,6 +200,7 @@ function StationPage() {
             origin={{ lat: station.latitude, lng: station.longitude }}
             lowestPrice={featuredPrice?.price ?? 0}
             className="h-full rounded-none"
+            dark={dark}
           />
         </div>
       </div>
@@ -169,17 +213,25 @@ function StationPage() {
               No live fuel prices in the last 30 days.
             </p>
           ) : (
-            livePrices.map((price) => (
-              <div
-                key={price.fuelType}
-                className="flex items-center justify-between py-3"
-              >
-                <span className="font-medium">{price.fuelType}</span>
-                <span className="font-mono text-lg font-semibold tabular-nums">
-                  {price.price.toFixed(1)}c
-                </span>
-              </div>
-            ))
+            livePrices.map((price) => {
+              const freshness = getFuelFreshness(price.lastUpdatedUTC);
+              return (
+                <div
+                  key={price.fuelType}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <span className="font-medium">{price.fuelType}</span>
+                    <div className="mt-1">
+                      <FuelFreshnessBadge freshness={freshness} />
+                    </div>
+                  </div>
+                  <span className="font-mono text-lg font-semibold tabular-nums">
+                    {price.price.toFixed(1)}c
+                  </span>
+                </div>
+              );
+            })
           )}
         </div>
       </div>

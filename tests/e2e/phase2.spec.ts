@@ -93,10 +93,12 @@ test.describe("Fuel Pulse Phase 2 journeys", () => {
     await waitForApp(page);
     await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
+    await expect(page.getByTestId("cycle-region-select")).toHaveValue("sydney");
+    await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
     await expect(page.getByTestId("cycle-verdict")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("price-cycle-chart")).toBeVisible();
     await expect(page.getByTestId("history-stats")).toBeVisible();
-    await page.getByTestId("trends-days-90").click();
+    await page.getByTestId("trends-days-30").click();
     await expect(page.getByTestId("price-cycle-chart")).toBeVisible();
   });
 

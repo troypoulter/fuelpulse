@@ -101,7 +101,7 @@ describe("regions, verdicts, tomorrow prices, and spotlight", () => {
     expect(classifyRegion(-32.25, 148.6, "NSW").key).toBe("regional-nsw");
   });
 
-  it("labels a price near the 30d low as a great price", () => {
+  it("labels a price near the 90d low as a great price", () => {
     const stats = summariseHistory([
       { min: 170, p10: 172, median: 180, p90: 190, max: 194 },
       { min: 168, p10: 171, median: 176, p90: 188, max: 191 },
@@ -113,7 +113,7 @@ describe("regions, verdicts, tomorrow prices, and spotlight", () => {
       regionLabel: "Greater Sydney",
     });
     expect(verdict.id).toBe("great");
-    expect(verdict.detail).toMatch(/30d low|below Greater Sydney/);
+    expect(verdict.detail).toMatch(/90d low|below Greater Sydney/);
   });
 
   it("formats WA tomorrow deltas", () => {

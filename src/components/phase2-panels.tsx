@@ -5,7 +5,8 @@ import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filt
 import type { BrandId } from "@/lib/brands";
 import type { DailyHistoryPoint } from "@/lib/history";
 import type { PriceVerdict } from "@/lib/verdict";
-import { SWITCHER_REGIONS } from "@/lib/regions";
+import { CYCLE_REGION_OPTIONS, regionByKey } from "@/lib/regions";
+import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
 import { cn } from "@/lib/utils";
 import { PriceCycleChart } from "./price-cycle-chart";
 import { PriceVerdictBadge } from "./price-verdict";
@@ -182,13 +183,17 @@ export function PriceCycleSheet({
   onRegionChange: (region: string) => void;
   onClose: () => void;
 }) {
-  const [days, setDays] = useState<30 | 90>(30);
+  const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
+  const selectedRegion = regionByKey(regionKey);
+  const loading = !payload && !error;
+  const empty = Boolean(payload && payload.series.length === 0);
 
   useEffect(() => {
     let cancelled = false;
+    setPayload(null);
     setError(null);
     const params = new URLSearchParams({
       fuelType,
@@ -218,95 +223,109 @@ export function PriceCycleSheet({
   }, [days, fuelType, lat, lng, regionKey, stationPrice]);
 
   return (
-    <div data-testid="trends-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium">Price cycle</p>
-          <p className="text-xs text-muted-foreground">{payload?.regionLabel ?? "Local history"}</p>
+    <div data-testid="trends-panel" className="flex min-h-0 flex-1 flex-col">
+      <div className="sticky top-0 z-10 border-b border-border bg-card px-4 pb-3">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium">Price cycle</p>
+            <p className="text-xs text-muted-foreground">
+              {payload?.regionLabel ?? selectedRegion?.label ?? "Local history"}
+            </p>
+          </div>
+          <button type="button" className="text-xs text-muted-foreground" onClick={onClose}>
+            Close
+          </button>
         </div>
-        <button type="button" className="text-xs text-muted-foreground" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
-        {SWITCHER_REGIONS.map((region) => (
-          <button
-            key={region.key}
-            type="button"
-            data-testid={`region-${region.key}`}
-            className={cn(
-              "shrink-0 rounded-full border px-2.5 py-1 text-xs",
-              regionKey === region.key
-                ? "border-foreground bg-foreground text-background"
-                : "border-border",
-            )}
-            onClick={() => onRegionChange(region.key)}
+        <label className="mb-3 block">
+          <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+            Area
+          </span>
+          <select
+            data-testid="cycle-region-select"
+            className="cycle-region-select h-11 w-full appearance-none rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+            value={regionKey}
+            onChange={(event) => onRegionChange(event.target.value)}
           >
-            {region.label}
-          </button>
-        ))}
+            {CYCLE_REGION_OPTIONS.map((region) => (
+              <option key={region.key} value={region.key}>
+                {region.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-1.5">
+          {[30, 90].map((value) => (
+            <button
+              key={value}
+              type="button"
+              data-testid={`trends-days-${value}`}
+              className={cn(
+                "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
+                days === value ? "border-foreground bg-foreground text-background" : "border-border",
+              )}
+              onClick={() => setDays(value as 30 | 90)}
+            >
+              {value}d
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mb-3 flex gap-1.5">
-        {[30, 90].map((value) => (
-          <button
-            key={value}
-            type="button"
-            data-testid={`trends-days-${value}`}
-            className={cn(
-              "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
-              days === value ? "border-foreground bg-foreground text-background" : "border-border",
-            )}
-            onClick={() => setDays(value as 30 | 90)}
-          >
-            {value}d
-          </button>
-        ))}
-      </div>
-      {payload?.verdict ? (
-        <div className="mb-2 flex items-center gap-2">
-          <PriceVerdictBadge verdict={payload.verdict} />
-          <p data-testid="cycle-verdict" className="text-xs text-muted-foreground">
-            {payload.cycle.label}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 touch-pan-y">
+        {loading ? (
+          <p data-testid="cycle-loading" className="mb-2 text-xs text-muted-foreground">
+            Loading history…
           </p>
-        </div>
-      ) : (
-        <p className="mb-2 text-xs text-muted-foreground">Loading history…</p>
-      )}
-      {payload?.series.length ? (
-        <div key={chartKey} className="price-cycle-swap">
-          <PriceCycleChart
-            series={payload.series}
-            days={days}
-            stationPrice={stationPrice}
-          />
-        </div>
-      ) : null}
-      {payload?.stats ? (
-        <div
-          data-testid="history-stats"
-          className="mt-2 grid grid-cols-3 gap-2 text-center"
-        >
-          <div className="rounded-xl border border-border px-2 py-2">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Low</p>
-            <p className="font-mono text-sm tabular-nums">{payload.stats.low.toFixed(1)}c</p>
+        ) : null}
+        {empty ? (
+          <p data-testid="cycle-empty" className="mb-2 text-sm text-muted-foreground">
+            {payload?.cycle.label ??
+              `No price history yet for ${selectedRegion?.label ?? "this area"}`}
+          </p>
+        ) : null}
+        {payload?.verdict ? (
+          <div className="mb-2 flex items-center gap-2">
+            <PriceVerdictBadge verdict={payload.verdict} />
+            <p data-testid="cycle-verdict" className="text-xs text-muted-foreground">
+              {payload.cycle.label}
+            </p>
           </div>
-          <div className="rounded-xl border border-border px-2 py-2">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Average</p>
-            <p className="font-mono text-sm tabular-nums">{payload.stats.average.toFixed(1)}c</p>
+        ) : null}
+        {payload?.series.length ? (
+          <div key={chartKey} className="price-cycle-swap">
+            <PriceCycleChart
+              series={payload.series}
+              days={days}
+              stationPrice={stationPrice}
+            />
           </div>
-          <div className="rounded-xl border border-border px-2 py-2">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">High</p>
-            <p className="font-mono text-sm tabular-nums">{payload.stats.high.toFixed(1)}c</p>
+        ) : null}
+        {payload?.stats ? (
+          <div
+            data-testid="history-stats"
+            className="mt-2 grid grid-cols-3 gap-2 text-center"
+          >
+            <div className="rounded-xl border border-border px-2 py-2">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Low</p>
+              <p className="font-mono text-sm tabular-nums">{payload.stats.low.toFixed(1)}c</p>
+            </div>
+            <div className="rounded-xl border border-border px-2 py-2">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Average</p>
+              <p className="font-mono text-sm tabular-nums">{payload.stats.average.toFixed(1)}c</p>
+            </div>
+            <div className="rounded-xl border border-border px-2 py-2">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">High</p>
+              <p className="font-mono text-sm tabular-nums">{payload.stats.high.toFixed(1)}c</p>
+            </div>
           </div>
-        </div>
-      ) : null}
-      {payload?.cycle.detail ? (
-        <p className="mt-3 text-sm text-muted-foreground">{payload.cycle.detail}</p>
-      ) : null}
-      {payload?.verdict?.detail ? (
-        <p className="mt-1 text-sm">{payload.verdict.detail}</p>
-      ) : null}
-      {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
+        ) : null}
+        {payload?.cycle.detail ? (
+          <p className="mt-3 text-sm text-muted-foreground">{payload.cycle.detail}</p>
+        ) : null}
+        {payload?.verdict?.detail ? (
+          <p className="mt-1 text-sm">{payload.verdict.detail}</p>
+        ) : null}
+        {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
+      </div>
     </div>
   );
 }

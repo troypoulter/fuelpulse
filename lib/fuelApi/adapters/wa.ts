@@ -5,6 +5,9 @@ import type { FeedPrice, FeedSnapshot, FeedStation, FuelAdapter } from "../types
 import { parseProviderHours } from "../../hours";
 import { isWaTomorrowWindow } from "../../tomorrow";
 import { readXmlTag, splitXmlItems } from "../xml";
+import { mapPool } from "../../async-pool";
+
+const WA_FETCH_CONCURRENCY = 8;
 
 const FUELWATCH_RSS = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS";
 const PRODUCTS = [1, 2, 4, 5, 6, 7, 10, 11];
@@ -40,58 +43,64 @@ async function collectWaDay(
   stations: Map<string, FeedStation>,
   prices: FeedPrice[],
 ) {
-  for (const product of PRODUCTS) {
+  const jobs = PRODUCTS.flatMap((product) => {
     const fuelType = normalizeWaProductId(product);
-    if (!fuelType) continue;
+    if (!fuelType) return [];
+    return STATE_REGIONS.map((region) => ({ product, region, fuelType }));
+  });
 
-    for (const region of STATE_REGIONS) {
-      const xml = await fetchRss(product, region, day);
-      for (const item of splitXmlItems(xml)) {
-        const name = readXmlTag(item, "trading-name") || readXmlTag(item, "title");
-        const lat = Number.parseFloat(readXmlTag(item, "latitude"));
-        const lng = Number.parseFloat(readXmlTag(item, "longitude"));
-        const price = Number.parseFloat(readXmlTag(item, "price"));
-        if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(price)) {
-          continue;
-        }
+  const pages = await mapPool(jobs, WA_FETCH_CONCURRENCY, async (job) => ({
+    fuelType: job.fuelType,
+    xml: await fetchRss(job.product, job.region, day),
+  }));
 
-        const externalId = waExternalId(name, lat, lng);
-        const code = namespacedStationCode("WA", externalId);
-        if (!stations.has(code)) {
-          const suburb = readXmlTag(item, "location");
-          const street = readXmlTag(item, "address");
-          const hours = parseProviderHours({
-            site_features:
-              readXmlTag(item, "site_features") ||
-              readXmlTag(item, "site-features") ||
-              readXmlTag(item, "description"),
-          });
-          stations.set(code, {
-            code,
-            externalId,
-            name,
-            brand: readXmlTag(item, "brand") || "Independent",
-            address: [street, suburb, "WA"].filter(Boolean).join(", "),
-            state: "WA",
-            latitude: lat,
-            longitude: lng,
-            source: "wa_fuelwatch",
-            priceDelayHours: 0,
-            openingHours: hours.openingHours,
-            is24Hours: hours.is24Hours,
-          });
-        }
+  for (const page of pages) {
+    for (const item of splitXmlItems(page.xml)) {
+      const name = readXmlTag(item, "trading-name") || readXmlTag(item, "title");
+      const lat = Number.parseFloat(readXmlTag(item, "latitude"));
+      const lng = Number.parseFloat(readXmlTag(item, "longitude"));
+      const price = Number.parseFloat(readXmlTag(item, "price"));
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(price)) {
+        continue;
+      }
+      if (price <= 0) continue;
 
-        const date = readXmlTag(item, "date") || new Date().toISOString().slice(0, 10);
-        prices.push({
-          stationCode: code,
-          fuelType,
-          price,
+      const externalId = waExternalId(name, lat, lng);
+      const code = namespacedStationCode("WA", externalId);
+      if (!stations.has(code)) {
+        const suburb = readXmlTag(item, "location");
+        const street = readXmlTag(item, "address");
+        const hours = parseProviderHours({
+          site_features:
+            readXmlTag(item, "site_features") ||
+            readXmlTag(item, "site-features") ||
+            readXmlTag(item, "description"),
+        });
+        stations.set(code, {
+          code,
+          externalId,
+          name,
+          brand: readXmlTag(item, "brand") || "Independent",
+          address: [street, suburb, "WA"].filter(Boolean).join(", "),
           state: "WA",
-          lastUpdatedRaw: date,
-          lastUpdatedUTC: waDateToUtc(date),
+          latitude: lat,
+          longitude: lng,
+          source: "wa_fuelwatch",
+          priceDelayHours: 0,
+          openingHours: hours.openingHours,
+          is24Hours: hours.is24Hours,
         });
       }
+
+      const date = readXmlTag(item, "date") || new Date().toISOString().slice(0, 10);
+      prices.push({
+        stationCode: code,
+        fuelType: page.fuelType,
+        price,
+        state: "WA",
+        lastUpdatedRaw: date,
+        lastUpdatedUTC: waDateToUtc(date),
+      });
     }
   }
 }

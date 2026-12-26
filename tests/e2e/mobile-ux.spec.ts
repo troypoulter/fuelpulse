@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function waitForApp(page: Page) {
+  await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId("cycle-bottom-bar")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+async function readMapCamera(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector('[data-testid="station-map"]') as
+      | (HTMLElement & {
+          __fuelMap?: {
+            getCenter: () => { lat: number; lng: number };
+            getZoom: () => number;
+            getBearing: () => number;
+            getPitch: () => number;
+            isStyleLoaded: () => boolean;
+          };
+        })
+      | null;
+    const map = host?.__fuelMap;
+    if (!map) return null;
+    const center = map.getCenter();
+    return {
+      lat: center.lat,
+      lng: center.lng,
+      zoom: map.getZoom(),
+      bearing: map.getBearing(),
+      pitch: map.getPitch(),
+      styleLoaded: map.isStyleLoaded(),
+    };
+  });
+}
+
+test.describe("Fuel Pulse mobile UX", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("always-visible bottom cycle bar shows cheapest price, verdict, and 90d sparkline", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForApp(page);
+    await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
+    await expect(page.getByTestId("price-verdict")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("cycle-sparkline")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "List" })).toBeVisible();
+    await page.getByTestId("open-cycle-bar").click();
+    await expect(page.getByTestId("trends-panel")).toBeVisible();
+    await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
+  });
+
+  test("panning then switching to light mode preserves the map viewport", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "fuelpulse:prefs",
+        JSON.stringify({ theme: "dark" }),
+      );
+    });
+    await page.goto(
+      "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Bondi%20NSW%202026",
+    );
+    await waitForApp(page);
+    await expect(page.locator("html.dark")).toHaveCount(1);
+    await expect
+      .poll(async () => (await readMapCamera(page))?.styleLoaded ?? false, {
+        timeout: 20_000,
+      })
+      .toBeTruthy();
+
+    const canvas = page.locator(".maplibregl-canvas");
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) return;
+
+    await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.42);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.78, box.y + box.height * 0.42, {
+      steps: 20,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+
+    const before = await readMapCamera(page);
+    expect(before).toBeTruthy();
+    if (!before) return;
+
+    const themeButton = page.getByRole("button", { name: "Toggle colour theme" });
+    await themeButton.click();
+    await expect(page.locator("html.dark")).toHaveCount(0);
+    await expect
+      .poll(async () => (await readMapCamera(page))?.styleLoaded ?? false, {
+        timeout: 20_000,
+      })
+      .toBeTruthy();
+    await page.waitForTimeout(400);
+
+    const after = await readMapCamera(page);
+    expect(after).toBeTruthy();
+    if (!after) return;
+    expect(Math.abs(after.lat - before.lat)).toBeLessThan(0.0008);
+    expect(Math.abs(after.lng - before.lng)).toBeLessThan(0.0008);
+    expect(Math.abs(after.zoom - before.zoom)).toBeLessThan(0.05);
+    expect(Math.abs(after.bearing - before.bearing)).toBeLessThan(0.5);
+    expect(Math.abs(after.pitch - before.pitch)).toBeLessThan(0.5);
+  });
+
+  test("price cycle select defaults to the zoomed-in region and sheet stays flush", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+    );
+    await waitForApp(page);
+    await page.getByTestId("open-trends").click();
+    const sheet = page.getByTestId("app-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId("cycle-region-select")).toHaveValue("sydney");
+    await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
+
+    const layout = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="app-sheet"]');
+      const rect = panel?.getBoundingClientRect();
+      return {
+        sheetBottom: rect ? rect.bottom : 0,
+        viewportHeight: window.innerHeight,
+        scrollHeight: document.documentElement.scrollHeight,
+        bodyOverflow: getComputedStyle(document.body).overflowY,
+      };
+    });
+    expect(layout.sheetBottom).toBeGreaterThan(layout.viewportHeight - 3);
+    expect(layout.scrollHeight).toBeLessThanOrEqual(layout.viewportHeight + 2);
+
+    const scroller = page.getByTestId("trends-panel").locator(".overflow-y-auto");
+    await scroller.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await scroller.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+    expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
+
+    await page.getByRole("button", { name: "Close" }).first().click();
+    const input = page.getByPlaceholder("Suburb or postcode");
+    await input.click();
+    await input.fill("Melbourne");
+    await expect(page.getByRole("option", { name: /Melbourne/i }).first()).toBeVisible();
+    await page.getByRole("option", { name: /Melbourne/i }).first().click();
+    await page.getByTestId("open-trends").click();
+    await expect(page.getByTestId("cycle-region-select")).toHaveValue("melbourne");
+    await expect(
+      page.getByTestId("cycle-empty").or(page.getByTestId("price-cycle-chart")),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Loading history…")).toHaveCount(0);
+    await expect(page.getByText("History is still loading.")).toHaveCount(0);
+  });
+});

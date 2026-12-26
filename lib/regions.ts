@@ -148,6 +148,11 @@ export const SWITCHER_REGIONS: PriceRegion[] = [
   ...REGIONAL_REGIONS,
 ];
 
+export const CYCLE_REGION_OPTIONS: PriceRegion[] = [
+  ...SWITCHER_REGIONS,
+  STATE_REGIONS.NT,
+];
+
 export function regionByKey(key: string | null | undefined): PriceRegion | null {
   if (!key) return null;
   return REGION_BY_KEY.get(key) ?? null;

@@ -121,7 +121,13 @@ function RootComponent() {
 
   return (
     <RootDocument>
-      <div className="relative flex min-h-screen flex-col bg-background text-foreground">
+      <div
+        className={
+          mapFirst
+            ? "fixed inset-0 h-dvh overflow-hidden overscroll-none bg-background text-foreground"
+            : "relative flex min-h-screen flex-col bg-background text-foreground"
+        }
+      >
         {mapFirst ? null : (
           <div className="fixed inset-y-0 z-[49] h-[56px] w-full">
             <Navbar />
@@ -130,7 +136,7 @@ function RootComponent() {
         <main
           className={
             mapFirst
-              ? "relative h-[100dvh] flex-1"
+              ? "relative h-dvh overflow-hidden"
               : "container relative my-4 h-full flex-1 pt-[56px]"
           }
         >

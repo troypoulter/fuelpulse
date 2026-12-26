@@ -75,7 +75,13 @@ import { formatTomorrowDelta } from "@/lib/tomorrow";
 import { filtersActive, stationMatchesFilters } from "@/lib/station-filters";
 import { classifyRegion } from "@/lib/regions";
 import type { DailyHistoryPoint } from "@/lib/history";
-import { priceVerdict, summariseHistory, type PriceVerdict } from "@/lib/verdict";
+import {
+  DEFAULT_HISTORY_DAYS,
+  priceVerdict,
+  summariseHistory,
+  type PriceVerdict,
+} from "@/lib/verdict";
+import { CycleSparkline } from "@/src/components/cycle-sparkline";
 
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
@@ -138,7 +144,9 @@ export function FuelMapApp({
   const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [regionKey, setRegionKey] = useState("sydney");
+  const [viewLat, setViewLat] = useState(initialSearch?.lat ?? SYDNEY_SEARCH.lat);
+  const [viewLng, setViewLng] = useState(initialSearch?.long ?? SYDNEY_SEARCH.long);
+  const [regionOverride, setRegionOverride] = useState<string | null>(null);
   const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
   const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
   const viewportTimer = useRef<number | null>(null);
@@ -152,8 +160,14 @@ export function FuelMapApp({
     const stored = readPrefs();
     setPrefs(stored);
     if (initialSearch?.lat == null) {
-      if (stored.lastLat != null) setLat(stored.lastLat);
-      if (stored.lastLng != null) setLng(stored.lastLng);
+      if (stored.lastLat != null) {
+        setLat(stored.lastLat);
+        setViewLat(stored.lastLat);
+      }
+      if (stored.lastLng != null) {
+        setLng(stored.lastLng);
+        setViewLng(stored.lastLng);
+      }
       if (stored.lastSuburb) setLocation(stored.lastSuburb);
     }
     if (!initialSearch?.fuelType && stored.fuelType) setFuelType(stored.fuelType);
@@ -198,10 +212,11 @@ export function FuelMapApp({
     setTheme(resolveTheme(prefs.theme ?? "system"));
   }, [prefs.theme]);
 
-  useEffect(() => {
-    const region = classifyRegion(lat, lng, activeState);
-    setRegionKey(region.key);
-  }, [lat, lng, activeState]);
+  const viewportRegion = useMemo(
+    () => classifyRegion(viewLat, viewLng, stateFromLatLng(viewLat, viewLng)),
+    [viewLat, viewLng],
+  );
+  const regionKey = regionOverride ?? viewportRegion.key;
 
   const persistLocation = useCallback(
     (
@@ -213,6 +228,9 @@ export function FuelMapApp({
     ) => {
       setLat(nextLat);
       setLng(nextLng);
+      setViewLat(nextLat);
+      setViewLng(nextLng);
+      setRegionOverride(null);
       if (nextLocation) setLocation(nextLocation);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
       setActiveState(state);
@@ -261,6 +279,8 @@ export function FuelMapApp({
         window.clearTimeout(viewportTimer.current);
       }
       const applyViewport = () => {
+        setViewLat(next.lat);
+        setViewLng(next.lng);
         setBounds((current) => (boundsEqual(current, next.bounds) ? current : next.bounds));
         const visibleStates = statesOverlappingBounds(next.bounds);
         const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
@@ -368,10 +388,10 @@ export function FuelMapApp({
     let cancelled = false;
     const params = new URLSearchParams({
       fuelType,
-      days: "30",
-      region: regionKey,
-      lat: String(lat),
-      lng: String(lng),
+      days: String(DEFAULT_HISTORY_DAYS),
+      region: viewportRegion.key,
+      lat: String(viewLat),
+      lng: String(viewLng),
     });
     void fetch(`/api/trends?${params.toString()}`)
       .then((response) => (response.ok ? response.json() : null))
@@ -384,7 +404,7 @@ export function FuelMapApp({
     return () => {
       cancelled = true;
     };
-  }, [fuelType, regionKey, lat, lng]);
+  }, [fuelType, viewportRegion.key, viewLat, viewLng]);
 
   const snapshotById = useMemo(() => {
     const map = new Map<number, CachedStateSnapshot["stations"][number]>();
@@ -404,7 +424,7 @@ export function FuelMapApp({
         price,
         stats: historyStats,
         regionLabel: historyLabel,
-        days: 30,
+        days: DEFAULT_HISTORY_DAYS,
       });
     },
     [historyStats, historyLabel],
@@ -539,7 +559,7 @@ export function FuelMapApp({
   }, [sheet]);
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-background text-foreground">
+    <div className="fixed inset-0 h-dvh w-full overflow-hidden overscroll-none bg-background text-foreground">
       <StationMapPanel
         stations={mapStations}
         origin={{ lat, lng }}
@@ -616,7 +636,7 @@ export function FuelMapApp({
                 key={code}
                 type="button"
                 className={cn(
-                  "shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs tabular-nums",
+                  "relative shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs tabular-nums",
                   fuelType === code
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card/95 text-foreground",
@@ -627,6 +647,19 @@ export function FuelMapApp({
                 }}
               >
                 {code}
+                {fuelType === code && cheapestVerdict ? (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background",
+                      cheapestVerdict.id === "great" || cheapestVerdict.id === "good"
+                        ? "bg-emerald-500"
+                        : cheapestVerdict.id === "high"
+                          ? "bg-amber-500"
+                          : "bg-slate-400",
+                    )}
+                  />
+                ) : null}
               </button>
             ))}
             <ToolChip
@@ -644,6 +677,7 @@ export function FuelMapApp({
               onClick={() => {
                 setFiltersOpen(false);
                 setSelectedId(null);
+                setRegionOverride(null);
                 setSheet((current) => (current === "cycle" ? "none" : "cycle"));
               }}
             />
@@ -663,12 +697,15 @@ export function FuelMapApp({
 
       {renderedSheet === "none" ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
+          <div
+            data-testid="cycle-bottom-bar"
+            className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border bg-card/95 p-2.5 shadow-sm"
+          >
             {cheapest ? (
               <button
                 type="button"
                 data-testid="cheapest-nearby"
-                className="flex items-center justify-between rounded-2xl border border-border bg-card/95 px-3 py-2.5 text-left shadow-sm"
+                className="flex items-center justify-between rounded-xl px-1.5 py-1 text-left"
                 onClick={() => {
                   setSelectedId(cheapest.id);
                   setSheet("station");
@@ -678,7 +715,7 @@ export function FuelMapApp({
                   <BrandLogo brand={cheapest.brand} name={cheapest.name} size={28} />
                   <div className="min-w-0">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                      Cheapest in view
+                      Cheapest in view · {fuelType}
                     </p>
                     <p className="truncate text-sm font-medium">{cheapest.name}</p>
                   </div>
@@ -691,14 +728,37 @@ export function FuelMapApp({
                 </div>
               </button>
             ) : (
-              <p className="rounded-2xl border border-border bg-card/95 px-3 py-2 text-sm text-muted-foreground">
+              <p className="rounded-xl px-1.5 py-1 text-sm text-muted-foreground">
                 {snapshots.length === 0 || !bounds ? "Loading prices…" : "No stations in view"}
               </p>
             )}
+            <button
+              type="button"
+              data-testid="open-cycle-bar"
+              className="rounded-xl px-1.5 py-1 text-left"
+              onClick={() => {
+                setRegionOverride(null);
+                setSelectedId(null);
+                setSheet("cycle");
+              }}
+            >
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  90d cycle · {historyLabel}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {cheapestVerdict?.fillHint ?? "Tap for history"}
+                </p>
+              </div>
+              <CycleSparkline
+                series={historySeries}
+                cheapestPrice={cheapest ? cheapestNet : null}
+              />
+            </button>
             <div className="flex gap-2">
               <button
                 type="button"
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-card/95 text-sm font-medium"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
                 onClick={() => {
                   setListMode("list");
                   setSelectedId(null);
@@ -710,8 +770,9 @@ export function FuelMapApp({
               </button>
               <button
                 type="button"
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-card/95 text-sm font-medium"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-border bg-background text-sm font-medium"
                 onClick={() => {
+                  setRegionOverride(null);
                   setSelectedId(null);
                   setSheet("cycle");
                 }}
@@ -739,11 +800,11 @@ export function FuelMapApp({
           <section
             data-testid="app-sheet"
             className={cn(
-              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[86dvh] max-w-3xl flex-col rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >
-            <div className="flex items-center justify-between px-4 pb-1 pt-3">
+            <div className="sticky top-0 z-20 flex items-center justify-between bg-card px-4 pb-1 pt-3">
               <span className="mx-auto h-1 w-10 rounded-full bg-border md:hidden" />
               <button
                 type="button"
@@ -774,7 +835,7 @@ export function FuelMapApp({
             ) : null}
 
             {renderedSheet === "list" ? (
-              <div className="flex min-h-0 flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <p className="text-sm font-medium">
                     {listMode === "favourites" ? "Favourites" : "Stations in view"}
@@ -815,7 +876,7 @@ export function FuelMapApp({
                     </button>
                   ))}
                 </div>
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-2">
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-2 touch-pan-y">
                   {stations.map((station) => (
                     <StationCard
                       key={station.id}
@@ -842,11 +903,11 @@ export function FuelMapApp({
 
             {renderedSheet === "cycle" ? (
               <PriceCycleSheet
-                lat={lat}
-                lng={lng}
+                lat={viewLat}
+                lng={viewLng}
                 fuelType={fuelType}
                 regionKey={regionKey}
-                onRegionChange={setRegionKey}
+                onRegionChange={setRegionOverride}
                 onClose={closeSheet}
               />
             ) : null}
@@ -897,7 +958,7 @@ function StationSheet({
   return (
     <div
       data-testid="station-sheet"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 touch-pan-y"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
@@ -955,7 +1016,7 @@ function StationSheet({
         <div className="mt-3">
           <PriceCycleChart
             series={historySeries}
-            days={30}
+            days={DEFAULT_HISTORY_DAYS}
             stationPrice={price}
             compact
           />

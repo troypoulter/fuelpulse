@@ -45,10 +45,11 @@ export async function ingestFuelPrices(options?: {
   }
 
   const rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+  let history: { rows: number } | null = null;
   try {
-    await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
+    history = await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
   } catch (error) {
     console.error("Price history rebuild failed", error);
   }
-  return { success: true, provider, results, rebuilt };
+  return { success: true, provider, results, rebuilt, history };
 }

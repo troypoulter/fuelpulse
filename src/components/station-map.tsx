@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Map as MapLibreMap,
   Marker,
@@ -20,6 +20,7 @@ const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
+const MAP_PADDING = { top: 132, bottom: 168, left: 12, right: 12 };
 
 export type MapStation = StationWithPricesAndDistance & {
   price: number;
@@ -34,6 +35,13 @@ type MarkerRecord = {
   selected: boolean;
   brand: string;
   name: string;
+};
+
+type MapCamera = {
+  center: [number, number];
+  zoom: number;
+  bearing: number;
+  pitch: number;
 };
 
 function applyMarkerChrome(
@@ -130,6 +138,163 @@ function toGeoJson(
   };
 }
 
+function readCamera(map: MapLibreMap): MapCamera {
+  const center = map.getCenter();
+  return {
+    center: [center.lng, center.lat],
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+    pitch: map.getPitch(),
+  };
+}
+
+function restoreCamera(map: MapLibreMap, camera: MapCamera | null) {
+  if (!camera) return;
+  map.jumpTo({
+    center: camera.center,
+    zoom: camera.zoom,
+    bearing: camera.bearing,
+    pitch: camera.pitch,
+  });
+}
+
+function mapStyleUrl(dark: boolean) {
+  return dark ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
+}
+
+function installStationOverlays(
+  map: MapLibreMap,
+  dark: boolean,
+  origin: { lat: number; lng: number },
+) {
+  if (map.getSource("stations")) return;
+
+  map.addSource("stations", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+    cluster: true,
+    clusterRadius: 56,
+    clusterMaxZoom: PILL_ZOOM - 1,
+    clusterProperties: {
+      minPrice: ["min", ["get", "price"]],
+    },
+  });
+
+  map.addSource("origin", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [origin.lng, origin.lat],
+          },
+          properties: {},
+        },
+      ],
+    },
+  });
+
+  map.addLayer({
+    id: "origin-halo",
+    type: "circle",
+    source: "origin",
+    paint: {
+      "circle-radius": 11,
+      "circle-color": dark ? "#fafafa" : "#0a0a0a",
+      "circle-opacity": 0.16,
+    },
+  });
+
+  map.addLayer({
+    id: "origin-marker",
+    type: "circle",
+    source: "origin",
+    paint: {
+      "circle-radius": 6,
+      "circle-color": dark ? "#fafafa" : "#0a0a0a",
+      "circle-stroke-width": 2,
+      "circle-stroke-color": dark ? "#0a0a0a" : "#fafafa",
+    },
+  });
+
+  map.addLayer({
+    id: "clusters",
+    type: "circle",
+    source: "stations",
+    filter: ["has", "point_count"],
+    paint: {
+      "circle-color": [
+        "step",
+        ["get", "point_count"],
+        "#059669",
+        12,
+        "#475569",
+        40,
+        "#d97706",
+      ],
+      "circle-radius": ["step", ["get", "point_count"], 22, 12, 26, 40, 32],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "cluster-count",
+    type: "symbol",
+    source: "stations",
+    filter: ["has", "point_count"],
+    layout: {
+      "text-field": [
+        "format",
+        ["to-string", ["get", "point_count"]],
+        {},
+        "\n",
+        {},
+        [
+          "concat",
+          ["to-string", ["round", ["get", "minPrice"]]],
+          "c",
+        ],
+        {},
+      ],
+      "text-size": 10,
+      "text-line-height": 1.05,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "text-offset": [0, 0],
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
+      "text-padding": 0,
+    },
+    paint: { "text-color": "#ffffff" },
+  });
+
+  map.addLayer({
+    id: "unclustered",
+    type: "circle",
+    source: "stations",
+    filter: ["!", ["has", "point_count"]],
+    maxzoom: PILL_ZOOM,
+    paint: {
+      "circle-radius": 7,
+      "circle-color": [
+        "match",
+        ["get", "tone"],
+        "cheap",
+        "#059669",
+        "high",
+        "#d97706",
+        "#475569",
+      ],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+}
+
 export function StationMap({
   stations,
   origin,
@@ -173,8 +338,14 @@ export function StationMap({
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
   const originRef = useRef(origin);
+  const darkRef = useRef(dark);
+  const cameraRef = useRef<MapCamera | null>(null);
+  const appliedFitKeyRef = useRef<number | null>(null);
+  const appliedOriginRef = useRef<{ lat: number; lng: number } | null>(null);
+  const styleUrlRef = useRef(mapStyleUrl(dark));
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [styleEpoch, setStyleEpoch] = useState(0);
 
   useEffect(() => {
     stationsRef.current = stations;
@@ -184,10 +355,12 @@ export function StationMap({
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
     originRef.current = origin;
-  }, [hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
+    darkRef.current = dark;
+  }, [dark, hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
 
   const emitViewport = (map: MapLibreMap) => {
     const bounds = map.getBounds();
+    cameraRef.current = readCamera(map);
     onMoveEndRef.current?.({
       lat: map.getCenter().lat,
       lng: map.getCenter().lng,
@@ -277,6 +450,28 @@ export function StationMap({
     }
   };
 
+  const refreshStationData = useCallback((map: MapLibreMap) => {
+    const prices = stationsRef.current.map((station) => station.price);
+    const thresholds = priceToneThresholds(prices);
+    const source = map.getSource("stations") as GeoJSONSource | undefined;
+    source?.setData(toGeoJson(stationsRef.current, thresholds));
+    const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+    originSource?.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [originRef.current.lng, originRef.current.lat],
+          },
+          properties: {},
+        },
+      ],
+    });
+    syncMarkers(map);
+  }, []);
+
   useEffect(() => {
     if (!containerRef.current || failed) return;
 
@@ -289,178 +484,57 @@ export function StationMap({
       return;
     }
 
+    const bindLayerClicks = (current: MapLibreMap) => {
+      current.on("click", "clusters", (event: MapLayerMouseEvent) => {
+        const feature = event.features?.[0];
+        const clusterId = feature?.properties?.cluster_id;
+        const currentMap = mapRef.current;
+        const source = currentMap?.getSource("stations") as GeoJSONSource | undefined;
+        if (!currentMap || clusterId === undefined || !source) return;
+        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          const geometry = feature?.geometry;
+          if (!geometry || geometry.type !== "Point") return;
+          currentMap.easeTo({
+            center: geometry.coordinates as [number, number],
+            zoom,
+          });
+        });
+      });
+
+      current.on("click", "unclustered", (event: MapLayerMouseEvent) => {
+        const id = Number(event.features?.[0]?.properties?.id);
+        if (Number.isFinite(id)) onSelectRef.current?.(id);
+      });
+    };
+
     try {
+      const camera = cameraRef.current;
       map = new MapLibreMap({
         container: containerRef.current,
-        style: dark ? MAP_STYLE_DARK : MAP_STYLE_LIGHT,
-        center: [originRef.current.lng, originRef.current.lat],
-        zoom: initialZoom,
+        style: mapStyleUrl(darkRef.current),
+        center: camera?.center ?? [originRef.current.lng, originRef.current.lat],
+        zoom: camera?.zoom ?? initialZoom,
+        bearing: camera?.bearing ?? 0,
+        pitch: camera?.pitch ?? 0,
         attributionControl: { compact: true },
       });
+      styleUrlRef.current = mapStyleUrl(darkRef.current);
       if (window.matchMedia("(min-width: 768px)").matches) {
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
       }
-      map.setPadding({
-        top: 132,
-        bottom: 108,
-        left: 12,
-        right: 12,
-      });
+      map.setPadding(MAP_PADDING);
       mapRef.current = map;
       (containerRef.current as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap =
         map;
 
       map.on("load", () => {
         if (cancelled || !map) return;
-        map.addSource("stations", {
-          type: "geojson",
-          data: { type: "FeatureCollection", features: [] },
-          cluster: true,
-          clusterRadius: 56,
-          clusterMaxZoom: PILL_ZOOM - 1,
-          clusterProperties: {
-            minPrice: ["min", ["get", "price"]],
-          },
-        });
-
-        map.addSource("origin", {
-          type: "geojson",
-          data: {
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                geometry: {
-                  type: "Point",
-                  coordinates: [originRef.current.lng, originRef.current.lat],
-                },
-                properties: {},
-              },
-            ],
-          },
-        });
-
-        map.addLayer({
-          id: "origin-halo",
-          type: "circle",
-          source: "origin",
-          paint: {
-            "circle-radius": 11,
-            "circle-color": dark ? "#fafafa" : "#0a0a0a",
-            "circle-opacity": 0.16,
-          },
-        });
-
-        map.addLayer({
-          id: "origin-marker",
-          type: "circle",
-          source: "origin",
-          paint: {
-            "circle-radius": 6,
-            "circle-color": dark ? "#fafafa" : "#0a0a0a",
-            "circle-stroke-width": 2,
-            "circle-stroke-color": dark ? "#0a0a0a" : "#fafafa",
-          },
-        });
-
-        map.addLayer({
-          id: "clusters",
-          type: "circle",
-          source: "stations",
-          filter: ["has", "point_count"],
-          paint: {
-            "circle-color": [
-              "step",
-              ["get", "point_count"],
-              "#059669",
-              12,
-              "#475569",
-              40,
-              "#d97706",
-            ],
-            "circle-radius": ["step", ["get", "point_count"], 22, 12, 26, 40, 32],
-            "circle-stroke-width": 2,
-            "circle-stroke-color": "#ffffff",
-          },
-        });
-
-        map.addLayer({
-          id: "cluster-count",
-          type: "symbol",
-          source: "stations",
-          filter: ["has", "point_count"],
-          layout: {
-            "text-field": [
-              "format",
-              ["to-string", ["get", "point_count"]],
-              {},
-              "\n",
-              {},
-              [
-                "concat",
-                ["to-string", ["round", ["get", "minPrice"]]],
-                "c",
-              ],
-              {},
-            ],
-            "text-size": 10,
-            "text-line-height": 1.05,
-            "text-anchor": "center",
-            "text-justify": "center",
-            "text-offset": [0, 0],
-            "text-allow-overlap": true,
-            "text-ignore-placement": true,
-            "text-padding": 0,
-          },
-          paint: { "text-color": "#ffffff" },
-        });
-
-        map.addLayer({
-          id: "unclustered",
-          type: "circle",
-          source: "stations",
-          filter: ["!", ["has", "point_count"]],
-          maxzoom: PILL_ZOOM,
-          paint: {
-            "circle-radius": 7,
-            "circle-color": [
-              "match",
-              ["get", "tone"],
-              "cheap",
-              "#059669",
-              "high",
-              "#d97706",
-              "#475569",
-            ],
-            "circle-stroke-width": 2,
-            "circle-stroke-color": "#ffffff",
-          },
-        });
-
-        map.on("click", "clusters", (event: MapLayerMouseEvent) => {
-          const feature = event.features?.[0];
-          const clusterId = feature?.properties?.cluster_id;
-          const currentMap = mapRef.current;
-          const source = currentMap?.getSource("stations") as GeoJSONSource | undefined;
-          if (!currentMap || clusterId === undefined || !source) return;
-          void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-            const geometry = feature?.geometry;
-            if (!geometry || geometry.type !== "Point") return;
-            currentMap.easeTo({
-              center: geometry.coordinates as [number, number],
-              zoom,
-            });
-          });
-        });
-
-        map.on("click", "unclustered", (event: MapLayerMouseEvent) => {
-          const id = Number(event.features?.[0]?.properties?.id);
-          if (Number.isFinite(id)) onSelectRef.current?.(id);
-        });
-
+        installStationOverlays(map, darkRef.current, originRef.current);
+        bindLayerClicks(map);
+        restoreCamera(map, cameraRef.current);
         setReady(true);
         emitViewport(map);
-        syncMarkers(map);
+        refreshStationData(map);
       });
 
       map.on("error", (event) => {
@@ -479,18 +553,49 @@ export function StationMap({
 
     return () => {
       cancelled = true;
+      if (map) cameraRef.current = readCamera(map);
       for (const record of markers.values()) record.marker.remove();
       markers.clear();
       map?.remove();
       mapRef.current = null;
       setReady(false);
     };
-  }, [dark, failed, initialZoom]);
+  }, [failed, initialZoom, refreshStationData]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const nextStyle = mapStyleUrl(dark);
+    if (styleUrlRef.current === nextStyle) return;
+
+    const camera = readCamera(map);
+    cameraRef.current = camera;
+    styleUrlRef.current = nextStyle;
+    map.setStyle(nextStyle);
+
+    const onStyleLoad = () => {
+      const current = mapRef.current;
+      if (!current) return;
+      installStationOverlays(current, dark, originRef.current);
+      restoreCamera(current, cameraRef.current);
+      current.setPadding(MAP_PADDING);
+      refreshStationData(current);
+      emitViewport(current);
+      setStyleEpoch((value) => value + 1);
+    };
+
+    map.once("style.load", onStyleLoad);
+    return () => {
+      map.off("style.load", onStyleLoad);
+    };
+  }, [dark, ready, refreshStationData]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
     if (fitBounds) {
+      if (appliedFitKeyRef.current === fitKey) return;
+      appliedFitKeyRef.current = fitKey;
       map.fitBounds(
         [
           [fitBounds.minLng, fitBounds.minLat],
@@ -503,6 +608,17 @@ export function StationMap({
       );
       return;
     }
+    const previousOrigin = appliedOriginRef.current;
+    if (
+      previousOrigin &&
+      previousOrigin.lat === origin.lat &&
+      previousOrigin.lng === origin.lng &&
+      appliedFitKeyRef.current === fitKey
+    ) {
+      return;
+    }
+    appliedOriginRef.current = { lat: origin.lat, lng: origin.lng };
+    appliedFitKeyRef.current = fitKey;
     map.easeTo({ center: [origin.lng, origin.lat], duration: 400 });
   }, [fitBounds, fitKey, origin.lat, origin.lng, ready]);
 
@@ -510,24 +626,7 @@ export function StationMap({
     const map = mapRef.current;
     if (!map || !ready) return;
 
-    const prices = stations.map((station) => station.price);
-    const thresholds = priceToneThresholds(prices);
-    const source = map.getSource("stations") as GeoJSONSource | undefined;
-    source?.setData(toGeoJson(stations, thresholds));
-    const originSource = map.getSource("origin") as GeoJSONSource | undefined;
-    originSource?.setData({
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          geometry: {
-            type: "Point",
-            coordinates: [origin.lng, origin.lat],
-          },
-          properties: {},
-        },
-      ],
-    });
+    refreshStationData(map);
 
     const refresh = () => {
       const current = mapRef.current;
@@ -541,7 +640,6 @@ export function StationMap({
       syncMarkers(current);
     };
 
-    refresh();
     map.on("moveend", onMoveEndInternal);
     map.on("zoomend", refresh);
     map.on("idle", refresh);
@@ -550,7 +648,7 @@ export function StationMap({
       map.off("zoomend", refresh);
       map.off("idle", refresh);
     };
-  }, [stations, origin.lat, origin.lng, selectedId, hoveredId, ready]);
+  }, [stations, origin.lat, origin.lng, selectedId, hoveredId, ready, styleEpoch, refreshStationData]);
 
   if (failed) {
     return (

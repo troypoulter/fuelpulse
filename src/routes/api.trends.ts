@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/trends")({
         const state = parseSnapshotState(url.searchParams.get("state"));
         const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
         const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
-        const days = url.searchParams.get("days") === "90" ? 90 : 30;
+        const days = url.searchParams.get("days") === "30" ? 30 : 90;
         const { payload, etag } = await getPriceTrends({
           state,
           fuelType,

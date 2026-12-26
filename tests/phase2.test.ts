@@ -111,9 +111,15 @@ describe("regions, verdicts, tomorrow prices, and spotlight", () => {
       price: 172.4,
       stats: stats!,
       regionLabel: "Greater Sydney",
+      fuelType: "E10",
+      series: [
+        { date: "2026-12-25", min: 170, p10: 172, median: 180, p90: 190, max: 194 },
+        { date: "2026-12-26", min: 168, p10: 171, median: 172.4, p90: 188, max: 191 },
+      ],
     });
     expect(verdict.id).toBe("great");
-    expect(verdict.detail).toMatch(/90d low|below Greater Sydney/);
+    expect(verdict.label).toBe("Near low");
+    expect(verdict.detail).toMatch(/30-day low|near the 30-day low/i);
   });
 
   it("formats WA tomorrow deltas", () => {

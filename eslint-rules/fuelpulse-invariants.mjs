@@ -172,15 +172,89 @@ const noWaitForTimeout = {
   },
 };
 
+const noGoodPriceCopy = {
+  meta: {
+    type: /** @type {const} */ ("problem"),
+    docs: {
+      description:
+        "Disallow the retired “Good price” verdict so rebound cycles cannot be labelled as a bargain.",
+    },
+    schema: [],
+    messages: {
+      goodPrice:
+        "Do not use “Good price” copy; rising rebounds must stay honest (Rising / Fill soon).",
+    },
+  },
+  create(context) {
+    return {
+      Literal(node) {
+        collectStringNodes(node, (target, value) => {
+          if (/good price/i.test(value)) {
+            context.report({ node: target, messageId: "goodPrice" });
+          }
+        });
+      },
+      TemplateLiteral(node) {
+        collectStringNodes(node, (target, value) => {
+          if (/good price/i.test(value)) {
+            context.report({ node: target, messageId: "goodPrice" });
+          }
+        });
+      },
+      JSXText(node) {
+        if (/good price/i.test(node.value)) {
+          context.report({ node, messageId: "goodPrice" });
+        }
+      },
+    };
+  },
+};
+
+const noFuelpulseEslintDisable = {
+  meta: {
+    type: /** @type {const} */ ("problem"),
+    docs: {
+      description:
+        "Disallow eslint-disable comments for fuelpulse/* invariant rules.",
+    },
+    schema: [],
+    messages: {
+      disable:
+        "Do not disable {{rule}} — fix the underlying invariant instead of exempting it.",
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const value = comment.value;
+          if (!/eslint-disable(?:-next-line|-line)?/.test(value)) continue;
+          const match = value.match(/fuelpulse\/[a-z0-9-]+/g);
+          if (!match) continue;
+          for (const rule of match) {
+            context.report({
+              loc: comment.loc,
+              messageId: "disable",
+              data: { rule },
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 const plugin = {
   meta: {
     name: "fuelpulse",
-    version: "1.0.0",
+    version: "1.1.0",
   },
   rules: {
     "no-fixed-viewport-height": noFixedViewportHeight,
     "no-maplibre-style-loaded-gate": noMaplibreStyleLoadedGate,
     "no-wait-for-timeout": noWaitForTimeout,
+    "no-good-price-copy": noGoodPriceCopy,
+    "no-fuelpulse-eslint-disable": noFuelpulseEslintDisable,
   },
 };
 
@@ -189,4 +263,6 @@ export {
   noFixedViewportHeight,
   noMaplibreStyleLoadedGate,
   noWaitForTimeout,
+  noGoodPriceCopy,
+  noFuelpulseEslintDisable,
 };

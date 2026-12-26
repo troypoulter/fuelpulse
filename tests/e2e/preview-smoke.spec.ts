@@ -227,6 +227,14 @@ test.describe("Preview deployment smoke", () => {
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
       timeout: 20_000,
     });
+    const verdict = page.getByTestId("cheapest-verdict");
+    await expect(verdict).toBeVisible({ timeout: 15_000 });
+    await expect(verdict).toHaveCSS("white-space", "nowrap");
+    const verdictBox = await verdict.boundingBox();
+    expect(verdictBox).toBeTruthy();
+    if (verdictBox) {
+      expect(verdictBox.height).toBeLessThanOrEqual(36);
+    }
     await assertNoHorizontalOverflow(page);
     guards.assertClean();
   });
@@ -339,6 +347,7 @@ test.describe("Preview deployment smoke", () => {
   });
 
   test("tapping a station opens details with valid prices", async ({ page }) => {
+    const guards = attachFailureGuards(page);
     await page.goto(
       previewUrl(
         "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
@@ -354,6 +363,38 @@ test.describe("Preview deployment smoke", () => {
     const priceText = await sheet.locator(".font-mono.text-3xl").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
+    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
+      timeout: 15_000,
+    });
     await assertNoHorizontalOverflow(page);
+    guards.assertClean();
+  });
+
+  test("clicking a station card opens the sheet with a price history chart", async ({
+    page,
+  }) => {
+    const guards = attachFailureGuards(page);
+    await page.goto(
+      previewUrl(
+        "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
+      ),
+    );
+    await waitForApp(page);
+    await page.getByRole("button", { name: "List" }).click();
+    await expect(page.getByTestId("station-card").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByTestId("station-card").first().click();
+    const sheet = page.getByTestId("station-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("station-price-history")).toBeVisible();
+    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(sheet.getByTestId("station-history-stats")).toBeVisible({
+      timeout: 15_000,
+    });
+    await assertNoHorizontalOverflow(page);
+    guards.assertClean();
   });
 });

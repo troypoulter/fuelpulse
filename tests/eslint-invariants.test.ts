@@ -8,6 +8,16 @@ RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({
+  plugins: {
+    fuelpulse: plugin,
+    "react-hooks": {
+      rules: {
+        "exhaustive-deps": {
+          create: () => ({}),
+        },
+      },
+    },
+  },
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {
@@ -117,3 +127,50 @@ tester.run("fuelpulse/no-wait-for-timeout", plugin.rules["no-wait-for-timeout"],
     },
   ],
 });
+
+tester.run("fuelpulse/no-good-price-copy", plugin.rules["no-good-price-copy"], {
+  valid: [
+    'const label = "Rising";',
+    'const hint = "Fill soon";',
+    {
+      code: 'export function Badge() { return <span>Near low</span>; }',
+      filename: "src/components/price-verdict.tsx",
+    },
+  ],
+  invalid: [
+    {
+      code: 'const label = "Good price";',
+      errors: [{ messageId: "goodPrice" }],
+    },
+    {
+      code: "const label = `Good price nearby`;",
+      errors: [{ messageId: "goodPrice" }],
+    },
+    {
+      code: 'export function Badge() { return <span>Good price</span>; }',
+      filename: "src/components/price-verdict.tsx",
+      errors: [{ messageId: "goodPrice" }],
+    },
+  ],
+});
+
+tester.run(
+  "fuelpulse/no-fuelpulse-eslint-disable",
+  plugin.rules["no-fuelpulse-eslint-disable"],
+  {
+    valid: [
+      "await expect(page.getByTestId('station-map')).toBeVisible();",
+      "// eslint-disable-next-line react-hooks/exhaustive-deps",
+    ],
+    invalid: [
+      {
+        code: "await page.waitForTimeout(500); // eslint-disable-line fuelpulse/no-wait-for-timeout",
+        errors: [{ messageId: "disable" }],
+      },
+      {
+        code: "/* eslint-disable fuelpulse/no-fixed-viewport-height */\nconst x = 1;",
+        errors: [{ messageId: "disable" }],
+      },
+    ],
+  },
+);

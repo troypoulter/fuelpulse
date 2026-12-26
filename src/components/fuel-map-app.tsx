@@ -1760,7 +1760,10 @@ function StationSheet({
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:mt-1">
-        <div className="font-mono text-2xl font-semibold tabular-nums md:text-3xl">
+        <div
+          data-testid="station-hero-price"
+          className="font-mono text-2xl font-semibold tabular-nums md:text-3xl"
+        >
           {formatPrice(price)}
         </div>
         {price !== pump ? (

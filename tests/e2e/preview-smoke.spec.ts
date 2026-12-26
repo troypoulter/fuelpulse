@@ -360,7 +360,7 @@ test.describe("Preview deployment smoke", () => {
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
-    const priceText = await sheet.locator(".font-mono.text-3xl").innerText();
+    const priceText = await sheet.getByTestId("station-hero-price").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
     await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({

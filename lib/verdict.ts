@@ -1,8 +1,14 @@
 export type PriceVerdictId = "great" | "good" | "average" | "high";
 
+export const DEFAULT_HISTORY_DAYS = 90 as const;
+
+export function parseHistoryDays(value?: number | string | null): 30 | 90 {
+  return Number(value) === 30 ? 30 : 90;
+}
+
 export type PriceVerdict = {
   id: PriceVerdictId;
-  label: "Near 30d low" | "Great price" | "Good price" | "Average" | "High";
+  label: "Near 30d low" | "Near 90d low" | "Great price" | "Good price" | "Average" | "High";
   detail: string;
   fillHint: "Fill now" | "Fair time to fill" | "Wait if you can";
 };
@@ -39,7 +45,7 @@ export function priceVerdict(options: {
   regionLabel: string;
   days?: number;
 }): PriceVerdict {
-  const days = options.days ?? 30;
+  const days = parseHistoryDays(options.days ?? DEFAULT_HISTORY_DAYS);
   const { price, stats, regionLabel } = options;
   const vsAvg = round1(stats.average - price);
   const vsLow = round1(price - stats.low);
@@ -50,7 +56,7 @@ export function priceVerdict(options: {
   if (nearLow) {
     return {
       id: "great",
-      label: vsLow <= 2 ? "Near 30d low" : "Great price",
+      label: vsLow <= 2 ? (days === 30 ? "Near 30d low" : "Near 90d low") : "Great price",
       detail:
         vsLow <= 2
           ? `Within 2c of the ${days}d low`
@@ -85,12 +91,20 @@ export function priceVerdict(options: {
   };
 }
 
-export function cycleFillVerdict(stats: HistoryWindowStats | null): {
+export function cycleFillVerdict(
+  stats: HistoryWindowStats | null,
+  regionLabel?: string,
+): {
   label: string;
   detail: string;
 } {
   if (!stats) {
-    return { label: "Checking recent prices", detail: "History is still loading." };
+    return {
+      label: regionLabel
+        ? `No price history yet for ${regionLabel}`
+        : "No price history yet",
+      detail: "",
+    };
   }
   const span = Math.max(1, stats.high - stats.low);
   const position = (stats.latestMedian - stats.low) / span;

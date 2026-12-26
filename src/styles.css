@@ -52,6 +52,13 @@
 html {
   scrollbar-gutter: stable;
   background: #fafafa;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  min-height: 100%;
+  overscroll-behavior: none;
 }
 
 html.dark {
@@ -380,12 +387,41 @@ body[style] {
 
 .maplibregl-ctrl-bottom-left,
 .maplibregl-ctrl-bottom-right {
-  bottom: 8.5rem !important;
+  bottom: 12.5rem !important;
 }
 
 @media (min-width: 768px) {
   .maplibregl-ctrl-bottom-left,
   .maplibregl-ctrl-bottom-right {
-    bottom: 8.5rem !important;
+    bottom: 12.5rem !important;
   }
+}
+
+.cycle-region-select {
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) calc(50% - 3px),
+    calc(100% - 12px) calc(50% - 3px);
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
+}
+
+.cycle-sparkline-line {
+  stroke: var(--chart-line);
+}
+
+.cycle-sparkline-now-glow {
+  fill: var(--chart-today);
+  opacity: 0.28;
+}
+
+.cycle-sparkline-now {
+  fill: var(--chart-today);
+}
+
+.cycle-sparkline-cheap {
+  fill: #059669;
 }

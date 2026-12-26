@@ -8,6 +8,7 @@ import {
   type AuState,
   isAuState,
 } from "./states";
+import { sanitizeSnapshotStations } from "./price-freshness";
 
 export const SNAPSHOT_CACHE_CONTROL =
   "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
@@ -120,9 +121,7 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
     station.tomorrow[price.fuelType] = price.price;
   }
 
-  const stationsPayload = [...byCode.values()].filter(
-    (station) => Object.keys(station.prices).length > 0,
-  );
+  const stationsPayload = sanitizeSnapshotStations([...byCode.values()]);
   const updatedAt = new Date().toISOString();
   const body = {
     state,
@@ -164,7 +163,14 @@ export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
 
   if (cached) {
     const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
-    return { ...payload, etag: cached.etag };
+    const stations = sanitizeSnapshotStations(payload.stations ?? []);
+    const filtered = {
+      ...payload,
+      stations,
+      stationCount: stations.length,
+    };
+    const etag = hashPayload(JSON.stringify({ ...filtered, etag: undefined }));
+    return { ...filtered, etag };
   }
 
   return buildStateSnapshot(state);

@@ -12,7 +12,7 @@ jobs:
   reconcile:
     runs-on: ubuntu-latest
     steps:
-      - name: Call production reconcile endpoint
+      - name: Reconcile providers and rebuild snapshots/history
         env:
           RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
         run: |
@@ -20,7 +20,22 @@ jobs:
             echo "Skipping station reconciliation: secrets.RECONCILE_API_TOKEN is not set on this repository or fork."
             exit 0
           fi
-          curl --fail --show-error --silent \
-            -X POST "https://fuelpulse.troypoulter.com/api/reconcile-stations" \
-            -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
-            -H "Accept: application/json"
+
+          call_reconcile() {
+            local query="$1"
+            echo "POST /api/reconcile-stations?${query}"
+            curl --fail --show-error --silent \
+              -X POST "https://fuelpulse.troypoulter.com/api/reconcile-stations?${query}" \
+              -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
+              -H "Accept: application/json"
+            echo
+          }
+
+          # Keep each invocation well under the 60s Vercel limit.
+          call_reconcile "provider=nsw_tas&step=reconcile"
+          call_reconcile "provider=wa&step=reconcile"
+          call_reconcile "provider=vic&step=reconcile"
+          call_reconcile "provider=qld_sa_nt&step=reconcile"
+          call_reconcile "step=snapshots"
+          call_reconcile "provider=nsw_tas&step=history"
+          call_reconcile "provider=wa&step=history"

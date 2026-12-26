@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "@/lib/env";
 import { bearerToken, timingSafeEqualString } from "@/lib/auth";
-import { reconcileStations } from "@/lib/fuelApi/reconcile";
+import {
+  parseReconcileStep,
+  reconcileStations,
+} from "@/lib/fuelApi/reconcile";
 import { parseIngestProvider } from "@/lib/fuelApi/providers";
 import { readProviderParam } from "@/lib/ingest-auth";
+import { isAuState } from "@/lib/states";
 
 export const Route = createFileRoute("/api/reconcile-stations")({
   server: {
@@ -23,9 +27,13 @@ export const Route = createFileRoute("/api/reconcile-stations")({
         }
 
         const body = await request.text();
+        const url = new URL(request.url);
         const provider =
           parseIngestProvider(readProviderParam(request, body)) ?? "all";
-        const result = await reconcileStations(provider);
+        const step = parseReconcileStep(url.searchParams.get("step"));
+        const stateRaw = url.searchParams.get("state")?.trim().toUpperCase() ?? "";
+        const state = isAuState(stateRaw) ? stateRaw : null;
+        const result = await reconcileStations(provider, { step, state });
         return Response.json(result);
       },
     },

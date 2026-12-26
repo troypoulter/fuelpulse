@@ -44,7 +44,7 @@ export async function getPriceTrends(options: {
   lng?: number | null;
   price?: number | null;
 }): Promise<{ payload: TrendsPayload; etag: string }> {
-  const days = options.days === 90 ? 90 : 30;
+  const days = options.days === 30 ? 30 : 90;
   const region = resolveRequestRegion({
     region: options.region,
     lat: options.lat,
@@ -101,7 +101,7 @@ export async function getPriceTrends(options: {
     series,
     stats,
     verdict,
-    cycle: cycleFillVerdict(statsRaw),
+    cycle: cycleFillVerdict(statsRaw, resolved.label),
     fallback,
     source: series.length ? "history" : "empty",
     updatedAt: new Date().toISOString(),

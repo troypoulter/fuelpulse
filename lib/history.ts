@@ -19,6 +19,11 @@ import {
 import { medianOfSorted, percentileOfSorted } from "./search-local";
 import type { AuState } from "./states";
 import { AU_STATES } from "./states";
+import {
+  isFuelPriceType,
+  isFreshTimestamp,
+  isPositiveFuelPrice,
+} from "./price-freshness";
 
 export type DailyHistoryPoint = {
   date: string;
@@ -120,7 +125,10 @@ export async function rebuildPriceHistory(options?: {
     fuelType: string,
     price: number,
     stamp: string,
+    options?: { requireFresh?: boolean },
   ) => {
+    if (!isFuelPriceType(fuelType) || !isPositiveFuelPrice(price)) return;
+    if (options?.requireFresh && !isFreshTimestamp(stamp)) return;
     const key = `${stationCode}|${fuelType}`;
     const list = seriesByStationFuel.get(key) ?? [];
     list.push({ day: dayKey(stamp), price });
@@ -131,7 +139,9 @@ export async function rebuildPriceHistory(options?: {
     pushPrice(row.stationCode, row.fuelType, row.price, row.lastUpdatedUTC);
   }
   for (const row of currentRows) {
-    pushPrice(row.stationCode, row.fuelType, row.price, row.lastUpdatedUTC);
+    pushPrice(row.stationCode, row.fuelType, row.price, row.lastUpdatedUTC, {
+      requireFresh: true,
+    });
   }
   for (const list of seriesByStationFuel.values()) {
     list.sort((a, b) => a.day.localeCompare(b.day));
@@ -171,7 +181,17 @@ export async function rebuildPriceHistory(options?: {
   }
 
   const updatedAt = new Date().toISOString();
-  const rows = [];
+  const rows: Array<{
+    regionKey: string;
+    fuelType: string;
+    day: string;
+    min: number;
+    p10: number;
+    median: number;
+    p90: number;
+    stationCount: number;
+    updatedAt: string;
+  }> = [];
   for (const [bucketKey, values] of buckets) {
     const [regionKey, fuelType, day] = bucketKey.split("|");
     const stats = summarise(values);
@@ -201,11 +221,13 @@ export async function rebuildPriceHistory(options?: {
   }
 
   const chunkSize = 200;
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    if (chunk.length === 0) continue;
-    await db.insert(priceHistoryDaily).values(chunk);
-  }
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      if (chunk.length === 0) continue;
+      await tx.insert(priceHistoryDaily).values(chunk);
+    }
+  });
 
   return { rows: rows.length };
 }
@@ -225,7 +247,7 @@ export async function readDailyHistory(options: {
   days: number;
 }): Promise<{ region: PriceRegion; series: DailyHistoryPoint[]; fallback: boolean }> {
   await ensurePriceHistory();
-  const days = options.days === 90 ? 90 : 30;
+  const days = options.days === 30 ? 30 : 90;
   const startDay = addDays(todayKey(), -(days - 1));
 
   for (const key of fallbackRegionKeys(options.region)) {

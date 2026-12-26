@@ -988,7 +988,7 @@ export function FuelMapApp({
         </div>
       </div>
 
-      {renderedSheet === "none" ? (
+      {renderedSheet === "none" && !filtersOpen ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div
             data-testid="cycle-bottom-bar"
@@ -1135,7 +1135,7 @@ export function FuelMapApp({
             aria-label="Dismiss panel"
             tabIndex={-1}
             className={cn(
-              "fuel-sheet-backdrop absolute inset-0 z-[60] bg-black/25",
+              "fuel-sheet-backdrop absolute inset-0 z-30 bg-black/25",
               sheetEntered && "is-open",
             )}
             onClick={closeSheet}
@@ -1147,7 +1147,7 @@ export function FuelMapApp({
             aria-modal="true"
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
-              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel absolute inset-x-0 bottom-0 z-40 mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >

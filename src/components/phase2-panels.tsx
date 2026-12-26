@@ -78,7 +78,7 @@ export function FilterPanel({
   return (
     <div
       data-testid="filter-panel"
-      className="rounded-2xl border border-border bg-card p-3 shadow-none"
+      className="max-h-[min(52dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3 shadow-none"
     >
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-medium">Filters</p>

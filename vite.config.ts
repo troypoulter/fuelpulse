@@ -3,6 +3,7 @@ import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig, loadEnv } from "vite";
+import { stampServiceWorkerCache } from "./vite-plugin-stamp-sw";
 
 const sentryOrg = process.env.SENTRY_ORG;
 const sentryProject = process.env.SENTRY_PROJECT;
@@ -56,6 +57,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
       viteReact(),
+      stampServiceWorkerCache(),
       ...(sentryUploadConfigured
         ? sentryTanstackStart({
             org: sentryOrg,

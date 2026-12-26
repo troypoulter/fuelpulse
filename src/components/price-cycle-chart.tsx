@@ -101,11 +101,14 @@ export function PriceCycleChart({
   days,
   stationPrice,
   compact = false,
+  fill = false,
 }: {
   series: DailyHistoryPoint[];
   days: number;
   stationPrice?: number | null;
   compact?: boolean;
+  /** Grow to parent height (used in full-screen mobile trends). */
+  fill?: boolean;
 }) {
   const reactId = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -114,7 +117,10 @@ export function PriceCycleChart({
   const targetRef = useRef({ x: 0, y: 0 });
   const currentRef = useRef({ x: 0, y: 0 });
   const animatePillRef = useRef<() => void>(() => undefined);
-  const [size, setSize] = useState({ width: 360, height: compact ? 196 : 268 });
+  const [size, setSize] = useState({
+    width: 360,
+    height: fill ? 220 : compact ? 196 : 268,
+  });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(
@@ -146,14 +152,14 @@ export function PriceCycleChart({
       const rect = node.getBoundingClientRect();
       setSize({
         width: Math.max(280, Math.round(rect.width)),
-        height: Math.max(compact ? 180 : 240, Math.round(rect.height)),
+        height: Math.max(fill ? 120 : compact ? 180 : 240, Math.round(rect.height)),
       });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [compact]);
+  }, [compact, fill]);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -357,7 +363,8 @@ export function PriceCycleChart({
       data-testid="price-cycle-chart"
       className={cn(
         "price-cycle-chart relative w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border/80",
-        compact ? "h-[196px]" : "h-[268px]",
+        fill && "h-full min-h-[120px]",
+        !fill && (compact ? "h-[196px]" : "h-[268px]"),
       )}
       onPointerDown={(event) => {
         pointerStartRef.current = {

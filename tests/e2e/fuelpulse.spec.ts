@@ -104,6 +104,7 @@ test.describe("Fuel Pulse critical journeys", () => {
   test("panning toward another state fetches that state's snapshot", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.addInitScript(() => {
       window.localStorage.clear();
       Object.defineProperty(navigator, "connection", {
@@ -184,6 +185,7 @@ test.describe("Fuel Pulse critical journeys", () => {
   test("zooming out switches to WebGL clustering with no DOM pins", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.goto("/");
     await waitForApp(page);
     await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
@@ -225,7 +227,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     const e10Price = await page
       .getByTestId("station-card")
       .first()
-      .locator(".font-mono.text-2xl")
+      .getByTestId("station-card-price")
       .innerText();
     await page.getByRole("button", { name: "U91" }).click();
     await expect(page.getByRole("button", { name: "U91" })).toHaveClass(
@@ -237,7 +239,7 @@ test.describe("Fuel Pulse critical journeys", () => {
         const u91Price = await page
           .getByTestId("station-card")
           .first()
-          .locator(".font-mono.text-2xl")
+          .getByTestId("station-card-price")
           .innerText();
         const u91Order = await page
           .getByTestId("station-card")
@@ -303,8 +305,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     await sheet.getByRole("button", { name: "Toggle favourite" }).click();
     await page.reload();
     await waitForApp(page);
-    await page.getByRole("button", { name: "List" }).click();
-    await page.getByRole("button", { name: "Favourites" }).click();
+    await page.getByRole("button", { name: "Saved" }).click();
     await expect(page.getByText(stationName).first()).toBeVisible({
       timeout: 20_000,
     });

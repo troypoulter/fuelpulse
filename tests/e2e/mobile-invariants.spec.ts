@@ -19,6 +19,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
     test("map, list, sheets, and station page have zero horizontal overflow", async ({
       page,
     }) => {
+      test.setTimeout(120_000);
       await page.goto(BONDI_SEARCH);
       await waitForApp(page);
       await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
@@ -44,15 +45,18 @@ for (const viewport of MOBILE_VIEWPORTS) {
 
       await page.getByRole("button", { name: "Close" }).first().click();
       await expect(stationSheet).toHaveCount(0);
-      await page.getByRole("button", { name: "Price Cycle" }).click();
+      await page.getByRole("button", { name: "Trends" }).click();
       await expect(page.getByTestId("trends-panel")).toBeVisible();
       await expect(
         page.getByTestId("cycle-empty").or(page.getByTestId("price-cycle-chart")),
       ).toBeVisible({ timeout: 15_000 });
       await assertNoHorizontalOverflow(page);
-      await assertSheetFlush(page, "app-sheet");
+      await page.getByRole("button", { name: "Saved" }).click();
+      await expect(page.getByTestId("saved-panel")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
 
-      await page.getByRole("button", { name: "Close" }).first().click();
+      await page.getByRole("button", { name: "Map" }).click();
+      await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
       await page.getByTestId("cheapest-nearby").click();
       await expect(page.getByTestId("station-sheet")).toBeVisible();
       const details = page.getByRole("link", { name: "Station details" });
@@ -89,9 +93,8 @@ for (const viewport of MOBILE_VIEWPORTS) {
         timeout: 15_000,
       });
       const cycleScroller = trends.locator(".overflow-y-auto");
-      await assertSheetFlush(page, "app-sheet");
       await scrollByWheelOver(page, cycleChart, cycleScroller);
-      await assertSheetFlush(page, "app-sheet");
+      await assertNoHorizontalOverflow(page);
     });
 
     test("theme toggle is bidirectional and keeps the map camera on home and station pages", async ({

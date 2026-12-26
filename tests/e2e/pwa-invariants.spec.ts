@@ -76,6 +76,16 @@ test.describe("PWA and offline resilience", () => {
     const prompt = page.getByTestId("install-prompt");
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText("Install Fuel Pulse");
+    const promptBox = await prompt.boundingBox();
+    const tabBox = await page.getByTestId("bottom-tab-bar").boundingBox();
+    const stripBox = await page.getByTestId("cycle-bottom-bar").boundingBox();
+    expect(promptBox).toBeTruthy();
+    expect(tabBox).toBeTruthy();
+    expect(stripBox).toBeTruthy();
+    if (promptBox && tabBox && stripBox) {
+      expect(promptBox.y + promptBox.height).toBeLessThanOrEqual(stripBox.y + 1);
+      expect(promptBox.y + promptBox.height).toBeLessThanOrEqual(tabBox.y + 1);
+    }
     await prompt.getByRole("button", { name: "Dismiss install prompt" }).click();
     await expect(prompt).toHaveCount(0);
 
@@ -89,5 +99,112 @@ test.describe("PWA and offline resilience", () => {
       window.dispatchEvent(event);
     });
     await expect(page.getByTestId("install-prompt")).toHaveCount(0);
+  });
+
+  test("standalone display hides the install prompt even after beforeinstallprompt", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) => {
+        if (query.includes("display-mode: standalone")) {
+          return {
+            matches: true,
+            media: query,
+            onchange: null,
+            addEventListener() {},
+            removeEventListener() {},
+            addListener() {},
+            removeListener() {},
+            dispatchEvent() {
+              return false;
+            },
+          } as MediaQueryList;
+        }
+        return original(query);
+      };
+    });
+    await page.goto("/");
+    await waitForApp(page);
+    await page.evaluate(() => {
+      const event = new Event("beforeinstallprompt") as Event & {
+        prompt: () => Promise<void>;
+      };
+      event.prompt = async () => undefined;
+      window.dispatchEvent(event);
+    });
+    await expect(page.getByTestId("install-prompt")).toHaveCount(0);
+  });
+
+  test("safe-area chrome and dvh sizing keep map tabs clear of system bars", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await waitForApp(page);
+
+    const topChrome = page.getByTestId("top-chrome");
+    const tabBar = page.getByTestId("bottom-tab-bar");
+    await expect(topChrome).toHaveClass(/safe-area-inset-top/);
+    await expect(tabBar).toHaveClass(/safe-area-inset-bottom/);
+
+    const layout = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+      htmlHeight: getComputedStyle(document.documentElement).height,
+    }));
+    expect(layout.scrollHeight).toBeLessThanOrEqual(layout.viewportHeight + 2);
+
+    const promptClearance = async () => {
+      await page.evaluate(() => {
+        window.localStorage.removeItem("fuelpulse:install-prompt-dismissed-at");
+        const event = new Event("beforeinstallprompt") as Event & {
+          prompt: () => Promise<void>;
+        };
+        event.prompt = async () => undefined;
+        window.dispatchEvent(event);
+      });
+      const prompt = page.getByTestId("install-prompt");
+      await expect(prompt).toBeVisible();
+      const promptBox = await prompt.boundingBox();
+      const tabBox = await page.getByTestId("bottom-tab-bar").boundingBox();
+      const strip = page.getByTestId("cycle-bottom-bar");
+      expect(promptBox).toBeTruthy();
+      expect(tabBox).toBeTruthy();
+      if (promptBox && tabBox) {
+        expect(promptBox.y + promptBox.height).toBeLessThanOrEqual(tabBox.y + 1);
+      }
+      if (await strip.count()) {
+        const stripBox = await strip.boundingBox();
+        if (promptBox && stripBox) {
+          expect(promptBox.y + promptBox.height).toBeLessThanOrEqual(stripBox.y + 1);
+        }
+      }
+      await prompt.getByRole("button", { name: "Dismiss install prompt" }).click();
+      await expect(prompt).toHaveCount(0);
+    };
+
+    await promptClearance();
+
+    for (const tab of ["List", "Trends", "Saved"] as const) {
+      await page.getByRole("button", { name: tab }).click();
+      const panel = page.getByTestId(`${tab.toLowerCase()}-tab-panel`);
+      await expect(panel).toBeVisible();
+      const panelBox = await panel.boundingBox();
+      const topBox = await topChrome.boundingBox();
+      const tabBox = await tabBar.boundingBox();
+      expect(panelBox).toBeTruthy();
+      expect(topBox).toBeTruthy();
+      expect(tabBox).toBeTruthy();
+      if (panelBox && topBox && tabBox) {
+        expect(panelBox.y).toBeGreaterThanOrEqual(topBox.y + topBox.height - 1);
+        expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(tabBox.y + 1);
+      }
+      const overflow = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        viewportHeight: window.innerHeight,
+      }));
+      expect(overflow.scrollHeight).toBeLessThanOrEqual(overflow.viewportHeight + 2);
+    }
   });
 });

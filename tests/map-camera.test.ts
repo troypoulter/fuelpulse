@@ -7,9 +7,10 @@ import {
 } from "../lib/map-camera";
 
 describe("map camera padding and pin stacking", () => {
-  it("adds extra bottom padding on a 390x844 phone so the cheapest bar does not hide pins", () => {
+  it("adds extra bottom padding on a 390x844 phone so the compact strip and tab bar do not hide pins", () => {
     const padding = mapCameraPadding({ width: 390, height: 844 });
-    expect(padding.bottom).toBeGreaterThanOrEqual(236);
+    expect(padding.bottom).toBeGreaterThanOrEqual(148);
+    expect(padding.bottom).toBeLessThan(220);
     expect(padding.top).toBe(132);
     expect(padding.top + padding.bottom).toBeLessThanOrEqual(844 - 96);
   });
@@ -21,7 +22,7 @@ describe("map camera padding and pin stacking", () => {
   });
 
   it("keeps the desktop padding on wide viewports", () => {
-    expect(mapCameraPadding({ width: 1280, height: 800 }).bottom).toBe(168);
+    expect(mapCameraPadding({ width: 1280, height: 800 }).bottom).toBe(132);
   });
 
   it("stacks selected pins above cheapest pins and neighbours", () => {
@@ -36,7 +37,7 @@ describe("map camera padding and pin stacking", () => {
   it("reloads the map style only when the theme URL changes", () => {
     expect(
       shouldReloadMapStyle(
-        "https://tiles.openfreemap.org/styles/positron",
+        "https://tiles.openfreemap.org/styles/liberty",
         "https://tiles.openfreemap.org/styles/dark",
       ),
     ).toBe(true);

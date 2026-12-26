@@ -1,4 +1,4 @@
-const CACHE = "fuelpulse-shell-v4";
+const CACHE = "fuelpulse-shell-v5";
 const SHELL = [
   "/",
   "/manifest.webmanifest",

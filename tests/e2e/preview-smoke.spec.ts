@@ -335,7 +335,7 @@ test.describe("Preview deployment smoke", () => {
       ),
     );
     await waitForApp(page);
-    await page.getByRole("button", { name: "Price Cycle" }).click();
+    await page.getByRole("button", { name: "Trends" }).click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
     await expect(

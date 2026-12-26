@@ -12,6 +12,9 @@ export async function waitForApp(page: Page, options?: { map?: boolean }) {
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.getByTestId("bottom-tab-bar")).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByTestId("cycle-bottom-bar")).toBeVisible({
     timeout: 30_000,
   });

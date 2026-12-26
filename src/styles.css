@@ -53,11 +53,15 @@ html {
   scrollbar-gutter: stable;
   background: #fafafa;
   height: 100%;
+  height: 100dvh;
+  overflow-x: hidden;
   overscroll-behavior: none;
 }
 
 body {
   min-height: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
   overscroll-behavior: none;
 }
 
@@ -268,19 +272,19 @@ body[style] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 26px;
+  gap: 5px;
+  height: 30px;
   margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  padding: 0 7px 0 3px;
+  padding: 0 8px 0 3px;
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: white;
-  box-shadow: 0 1px 0 rgba(10, 10, 10, 0.08);
+  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.18);
   cursor: pointer;
   appearance: none;
 }
@@ -298,8 +302,8 @@ body[style] {
 }
 
 .fuel-price-pill-logo {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
 .fuel-price-pill-logo img,
@@ -366,6 +370,40 @@ body[style] {
   opacity: 0.7;
 }
 
+.fuel-price-pill-closed {
+  filter: grayscale(0.9) saturate(0.2);
+  opacity: 0.52;
+}
+
+.fuel-map-compass {
+  top: calc(var(--fuel-chrome-bottom, 7.5rem) + 0.5rem);
+  position: absolute;
+}
+
+.fuel-map-compass-needle {
+  display: block;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 16px solid #dc2626;
+  filter: drop-shadow(0 1px 0 rgba(10, 10, 10, 0.25));
+  transform-origin: 50% 70%;
+}
+
+.fuel-map-compass-needle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 12px solid #94a3b8;
+}
+
 .fuel-price-pill-selected {
   outline: 2px solid #0a0a0a;
   outline-offset: 1px;
@@ -420,13 +458,13 @@ body[style] {
 
 .maplibregl-ctrl-bottom-left,
 .maplibregl-ctrl-bottom-right {
-  bottom: 12.5rem !important;
+  bottom: calc(var(--fuel-bottom-chrome, 8.5rem) + 0.5rem) !important;
 }
 
 @media (min-width: 768px) {
   .maplibregl-ctrl-bottom-left,
   .maplibregl-ctrl-bottom-right {
-    bottom: 12.5rem !important;
+    bottom: calc(var(--fuel-bottom-chrome, 8.5rem) + 0.5rem) !important;
   }
 }
 

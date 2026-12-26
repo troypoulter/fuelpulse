@@ -29,7 +29,6 @@ test.describe("data honesty, freshness, and savings", () => {
     await expect(verdict).toBeVisible({ timeout: 15_000 });
     await expect(verdict).toHaveAttribute("data-verdict", "rising");
     await expect(verdict).toHaveText("Rising");
-    await expect(page.getByTestId("open-cycle-bar")).toContainText("Fill soon");
     await expect(page.getByText("Good price")).toHaveCount(0);
 
     await page.getByTestId("open-trends").click();
@@ -67,7 +66,7 @@ test.describe("data honesty, freshness, and savings", () => {
     await expect(page.getByTestId("trends-panel")).not.toContainText(
       PETROL_CYCLE_COPY,
     );
-    await page.getByRole("button", { name: "Close" }).first().click();
+    await page.getByRole("button", { name: "Map" }).click();
 
     await page.getByRole("button", { name: "LPG", exact: true }).click();
     await expect(page.getByTestId("cheapest-fuel-type")).toContainText("LPG");

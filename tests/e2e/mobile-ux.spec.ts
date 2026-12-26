@@ -68,11 +68,13 @@ test.describe("Fuel Pulse mobile UX", () => {
     const cheapestVerdict = page.getByTestId("cheapest-verdict");
     await expect(cheapestVerdict).toBeVisible({ timeout: 15_000 });
     await expect(cheapestVerdict).toHaveCSS("white-space", "nowrap");
+    await expect(cheapestVerdict).toHaveCSS("flex-shrink", "0");
     const verdictBox = await cheapestVerdict.boundingBox();
     expect(verdictBox).toBeTruthy();
     if (verdictBox) {
       expect(verdictBox.height).toBeLessThan(24);
     }
+    await expect(page.getByTestId("cheapest-nearby").getByTestId("fuel-freshness")).toBeVisible();
     await expect(page.getByTestId("cycle-sparkline")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "List" })).toBeVisible();
     await page.getByTestId("open-cycle-bar").click();
@@ -94,6 +96,42 @@ test.describe("Fuel Pulse mobile UX", () => {
     await expect(page.getByTestId("station-history-days-90")).toHaveClass(/bg-foreground/);
     await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({ timeout: 15_000 });
     await expect(sheet.getByTestId("station-history-stats")).toBeVisible({ timeout: 15_000 });
+    await expect(sheet.getByTestId("station-history-verdict")).toBeVisible();
+    await expect(sheet.getByTestId("station-fuel-prices")).toBeVisible();
+    await expect(
+      sheet.getByTestId("station-fuel-prices").getByTestId("fuel-freshness").first(),
+    ).toBeVisible();
+    const fuelTiers = await sheet
+      .getByTestId("station-fuel-prices")
+      .locator("[data-freshness-tier]")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLElement).dataset.freshnessTier ?? ""),
+      );
+    expect(fuelTiers).toContain("fresh");
+    expect(fuelTiers).toContain("aging");
+  });
+
+  test("list cards show freshness badges and the verdict pill stays single-line at 320px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(
+      "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Bondi%20NSW%202026",
+    );
+    await waitForApp(page);
+    const cheapestVerdict = page.getByTestId("cheapest-verdict");
+    await expect(cheapestVerdict).toBeVisible({ timeout: 15_000 });
+    await expect(cheapestVerdict).toHaveCSS("white-space", "nowrap");
+    const verdictBox = await cheapestVerdict.boundingBox();
+    expect(verdictBox).toBeTruthy();
+    if (verdictBox) {
+      expect(verdictBox.height).toBeLessThan(24);
+    }
+    await page.getByRole("button", { name: "List" }).click();
+    const card = page.getByTestId("station-card").first();
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId("fuel-freshness")).toBeVisible();
+    await expect(card).toHaveAttribute("data-freshness-tier", "fresh");
   });
 
   test("panning then switching to light mode preserves the map viewport", async ({
@@ -195,10 +233,17 @@ test.describe("Fuel Pulse mobile UX", () => {
     await expect(page.getByRole("option", { name: /Melbourne/i }).first()).toBeVisible();
     await page.getByRole("option", { name: /Melbourne/i }).first().click();
     await page.getByTestId("open-trends").click();
-    await expect(page.getByTestId("cycle-region-select")).toHaveValue("melbourne");
-    await expect(
-      page.getByTestId("cycle-empty").or(page.getByTestId("price-cycle-chart")),
-    ).toBeVisible({ timeout: 15_000 });
+    const regionSelect = page.getByTestId("cycle-region-select");
+    await expect(regionSelect).not.toHaveValue("melbourne", { timeout: 15_000 });
+    const optionValues = await regionSelect.locator("option").evaluateAll((nodes) =>
+      nodes.map((node) => (node as HTMLOptionElement).value),
+    );
+    expect(optionValues).not.toContain("melbourne");
+    expect(optionValues).not.toContain("brisbane");
+    expect(optionValues).not.toContain("adelaide");
+    expect(optionValues.length).toBeGreaterThan(0);
+    await expect(page.getByTestId("price-cycle-chart")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("cycle-empty")).toHaveCount(0);
     await expect(page.getByText("Loading history…")).toHaveCount(0);
     await expect(page.getByText("History is still loading.")).toHaveCount(0);
   });

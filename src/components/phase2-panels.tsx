@@ -5,7 +5,12 @@ import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filt
 import type { BrandId } from "@/lib/brands";
 import type { DailyHistoryPoint } from "@/lib/history";
 import type { PriceVerdict } from "@/lib/verdict";
-import { CYCLE_REGION_OPTIONS, regionByKey } from "@/lib/regions";
+import {
+  closestHistoryRegion,
+  historyRegionOptions,
+  regionByKey,
+  type PriceRegion,
+} from "@/lib/regions";
 import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
 import { cn } from "@/lib/utils";
 import { PriceCycleChart } from "./price-cycle-chart";
@@ -187,9 +192,38 @@ export function PriceCycleSheet({
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
+  const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(
+    null,
+  );
   const selectedRegion = regionByKey(regionKey);
+  const regionOptions = historyRegionOptions(
+    availableRegions?.map((region) => region.key),
+  );
   const loading = !payload && !error;
   const empty = Boolean(payload && payload.series.length === 0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(`/api/trends?fuelType=${encodeURIComponent(fuelType)}&regions=1`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { regions?: Array<{ key: string }> } | null) => {
+        if (cancelled || !body?.regions) return;
+        const next = historyRegionOptions(body.regions.map((region) => region.key));
+        setAvailableRegions(next);
+        if (next.length === 0) return;
+        if (next.some((region) => region.key === regionKey)) return;
+        const fallback = closestHistoryRegion(
+          lat,
+          lng,
+          next.map((region) => region.key),
+        );
+        if (fallback) onRegionChange(fallback.key);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [fuelType, lat, lng, onRegionChange, regionKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -246,7 +280,12 @@ export function PriceCycleSheet({
             value={regionKey}
             onChange={(event) => onRegionChange(event.target.value)}
           >
-            {CYCLE_REGION_OPTIONS.map((region) => (
+            {(regionOptions.length > 0
+              ? regionOptions
+              : selectedRegion
+                ? [selectedRegion]
+                : []
+            ).map((region) => (
               <option key={region.key} value={region.key}>
                 {region.label}
               </option>
@@ -283,12 +322,19 @@ export function PriceCycleSheet({
           </p>
         ) : null}
         {payload?.verdict ? (
-          <div className="mb-2 flex items-center gap-2">
+          <div className="mb-2 flex min-w-0 items-center gap-2">
             <PriceVerdictBadge verdict={payload.verdict} />
-            <p data-testid="cycle-verdict" className="text-xs text-muted-foreground">
-              {payload.cycle.label}
+            <p
+              data-testid="cycle-verdict"
+              className="min-w-0 truncate text-xs text-muted-foreground"
+            >
+              {payload.verdict.fillHint || payload.cycle.label}
             </p>
           </div>
+        ) : payload?.cycle.label ? (
+          <p data-testid="cycle-verdict" className="mb-2 text-xs text-muted-foreground">
+            {payload.cycle.label}
+          </p>
         ) : null}
         {payload?.series.length ? (
           <div key={chartKey} className="price-cycle-swap">
@@ -318,11 +364,10 @@ export function PriceCycleSheet({
             </div>
           </div>
         ) : null}
-        {payload?.cycle.detail ? (
-          <p className="mt-3 text-sm text-muted-foreground">{payload.cycle.detail}</p>
-        ) : null}
-        {payload?.verdict?.detail ? (
-          <p className="mt-1 text-sm">{payload.verdict.detail}</p>
+        {payload?.verdict?.detail || payload?.cycle.detail ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {payload.verdict?.detail || payload.cycle.detail}
+          </p>
         ) : null}
         {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
       </div>
@@ -414,8 +459,18 @@ export function StationPriceHistory({
       {payload?.verdict ? (
         <div className="mb-2 flex min-w-0 items-center gap-2">
           <PriceVerdictBadge verdict={payload.verdict} compact testId="station-history-verdict" />
-          <p className="min-w-0 truncate text-xs text-muted-foreground">{payload.cycle.label}</p>
+          <p className="min-w-0 truncate text-xs text-muted-foreground">
+            {payload.verdict.fillHint || payload.cycle.label}
+          </p>
         </div>
+      ) : null}
+      {payload?.verdict?.detail ? (
+        <p
+          data-testid="station-history-guidance"
+          className="mb-2 text-sm text-muted-foreground"
+        >
+          {payload.verdict.detail}
+        </p>
       ) : null}
       {payload?.series.length ? (
         <div

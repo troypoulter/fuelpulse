@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { snapshotResponse } from "@/lib/snapshot";
 import { parseSnapshotState } from "@/lib/snapshot";
+import { listHistoryRegionKeys } from "@/lib/history";
+import { historyRegionOptions } from "@/lib/regions";
 import { getPriceTrends } from "@/lib/trends";
 
 const FUEL_TYPES = new Set(["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"]);
@@ -19,6 +21,15 @@ export const Route = createFileRoute("/api/trends")({
         const state = parseSnapshotState(url.searchParams.get("state"));
         const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
         const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
+        if (url.searchParams.get("regions") === "1") {
+          const keys = await listHistoryRegionKeys(fuelType);
+          const regions = historyRegionOptions(keys).map((region) => ({
+            key: region.key,
+            label: region.label,
+            state: region.state,
+          }));
+          return Response.json({ fuelType, regions });
+        }
         const days = url.searchParams.get("days") === "30" ? 30 : 90;
         const { payload, etag } = await getPriceTrends({
           state,

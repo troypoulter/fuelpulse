@@ -264,6 +264,7 @@ body[style] {
 }
 
 .fuel-price-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -345,6 +346,24 @@ body[style] {
 
 .fuel-price-pill-high {
   background: #d97706;
+}
+
+.fuel-price-pill-aging::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.35);
+}
+
+.fuel-price-pill-stale {
+  filter: grayscale(0.62) saturate(0.45);
+  opacity: 0.7;
 }
 
 .fuel-price-pill-selected {

@@ -379,10 +379,24 @@ body[style] {
   max-width: calc(100% - 12px);
 }
 
+.dark .maplibregl-ctrl-attrib,
+.dark .maplibregl-ctrl-attrib a {
+  background: hsl(var(--card) / 0.92) !important;
+  color: hsl(var(--muted-foreground)) !important;
+}
+
 .maplibregl-ctrl-group {
   border: 1px solid hsl(var(--border)) !important;
   box-shadow: none !important;
   background: hsl(var(--card)) !important;
+}
+
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: hsl(var(--border));
 }
 
 .maplibregl-ctrl-bottom-left,
@@ -395,6 +409,11 @@ body[style] {
   .maplibregl-ctrl-bottom-right {
     bottom: 12.5rem !important;
   }
+}
+
+.h-56 .maplibregl-ctrl-bottom-left,
+.h-56 .maplibregl-ctrl-bottom-right {
+  bottom: 8px !important;
 }
 
 .cycle-region-select {

@@ -10,6 +10,7 @@ import { directionsUrl } from "@/lib/directions";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
+import { filterLiveFuelPrices } from "@/lib/price-freshness";
 
 export const Route = createFileRoute("/stations/$slug")({
   loader: async ({ params }) => {
@@ -17,12 +18,18 @@ export const Route = createFileRoute("/stations/$slug")({
     const station = Number.isFinite(id)
       ? await fetchStationDetails({ data: { id } })
       : undefined;
-    return { station, slug: params.slug };
+    return {
+      station: station
+        ? { ...station, prices: filterLiveFuelPrices(station.prices) }
+        : undefined,
+      slug: params.slug,
+    };
   },
   head: ({ loaderData }) => {
     const station = loaderData?.station;
+    const livePrices = station ? filterLiveFuelPrices(station.prices) : [];
     const description = station
-      ? `Today's fuel prices for ${station.name}: ${station.prices
+      ? `Today's fuel prices for ${station.name}: ${livePrices
           .map((price) => `${price.fuelType}: ${price.price.toFixed(1)}`)
           .join(", ")}`
       : "";
@@ -71,15 +78,16 @@ function StationPage() {
     );
   }
 
-  const latestUpdate = station.prices
+  const livePrices = filterLiveFuelPrices(station.prices);
+
+  const latestUpdate = livePrices
     .map((price) => price.lastUpdatedUTC)
     .filter(Boolean)
     .sort()
     .at(-1);
 
   const featuredPrice =
-    station.prices.find((price) => price.fuelType === "E10") ??
-    station.prices[0];
+    livePrices.find((price) => price.fuelType === "E10") ?? livePrices[0];
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -156,17 +164,23 @@ function StationPage() {
       <div className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-lg font-medium">Today&apos;s fuel prices</h2>
         <div className="mt-3 divide-y divide-border">
-          {station.prices.map((price) => (
-            <div
-              key={price.fuelType}
-              className="flex items-center justify-between py-3"
-            >
-              <span className="font-medium">{price.fuelType}</span>
-              <span className="font-mono text-lg font-semibold tabular-nums">
-                {price.price.toFixed(1)}c
-              </span>
-            </div>
-          ))}
+          {livePrices.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">
+              No live fuel prices in the last 30 days.
+            </p>
+          ) : (
+            livePrices.map((price) => (
+              <div
+                key={price.fuelType}
+                className="flex items-center justify-between py-3"
+              >
+                <span className="font-medium">{price.fuelType}</span>
+                <span className="font-mono text-lg font-semibold tabular-nums">
+                  {price.price.toFixed(1)}c
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

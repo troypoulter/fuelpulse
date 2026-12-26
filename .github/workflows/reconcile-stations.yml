@@ -8,6 +8,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: reconcile-stations
+  cancel-in-progress: false
+
 jobs:
   reconcile:
     runs-on: ubuntu-latest
@@ -31,11 +35,11 @@ jobs:
             echo
           }
 
-          # Keep each invocation well under the 60s Vercel limit.
-          call_reconcile "provider=nsw_tas&step=reconcile"
-          call_reconcile "provider=wa&step=reconcile"
-          call_reconcile "provider=vic&step=reconcile"
-          call_reconcile "provider=qld_sa_nt&step=reconcile"
+          # Split provider work, then rebuild snapshots once at the end.
+          call_reconcile "provider=nsw_tas&step=reconcile&skipSnapshots=true"
+          call_reconcile "provider=wa&step=reconcile&skipSnapshots=true"
+          call_reconcile "provider=vic&step=reconcile&skipSnapshots=true"
+          call_reconcile "provider=qld_sa_nt&step=reconcile&skipSnapshots=true"
           call_reconcile "step=snapshots"
           call_reconcile "provider=nsw_tas&step=history"
           call_reconcile "provider=wa&step=history"

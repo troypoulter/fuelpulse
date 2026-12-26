@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { bearerToken, timingSafeEqualString } from "@/lib/auth";
 import {
   parseReconcileStep,
+  parseSkipSnapshots,
   reconcileStations,
 } from "@/lib/fuelApi/reconcile";
 import { parseIngestProvider } from "@/lib/fuelApi/providers";
@@ -33,8 +34,15 @@ export const Route = createFileRoute("/api/reconcile-stations")({
         const step = parseReconcileStep(url.searchParams.get("step"));
         const stateRaw = url.searchParams.get("state")?.trim().toUpperCase() ?? "";
         const state = isAuState(stateRaw) ? stateRaw : null;
-        const result = await reconcileStations(provider, { step, state });
-        return Response.json(result);
+        const skipSnapshots = parseSkipSnapshots(
+          url.searchParams.get("skipSnapshots"),
+        );
+        const result = await reconcileStations(provider, {
+          step,
+          state,
+          skipSnapshots,
+        });
+        return Response.json(result, { status: result.success ? 200 : 500 });
       },
     },
   },

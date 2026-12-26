@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/qstash")({
           incremental: true,
           provider: "nsw_tas",
         });
-        return Response.json(result);
+        return Response.json(result, { status: result.success ? 200 : 500 });
       },
     },
   },

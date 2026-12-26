@@ -80,7 +80,6 @@ test.describe("Fuel Pulse critical journeys", () => {
       },
       force: true,
     });
-    await page.waitForTimeout(300);
 
     await expect
       .poll(async () => (await visiblePinNames(page)).join("|"), { timeout: 15_000 })
@@ -132,14 +131,12 @@ test.describe("Fuel Pulse critical journeys", () => {
     await zoomCanvas.hover({ force: true });
     for (let i = 0; i < 10; i += 1) {
       await page.mouse.wheel(0, 900);
-      await page.waitForTimeout(100);
     }
     await zoomCanvas.dragTo(zoomCanvas, {
       sourcePosition: { x: 280, y: 380 },
       targetPosition: { x: 110, y: 380 },
       force: true,
     });
-    await page.waitForTimeout(500);
 
     await expect
       .poll(() => requested.has("ACT") || requested.has("VIC"), { timeout: 20_000 })
@@ -160,7 +157,6 @@ test.describe("Fuel Pulse critical journeys", () => {
     await zoomCanvas.hover({ force: true });
     for (let i = 0; i < 6; i += 1) {
       await page.mouse.wheel(0, 900);
-      await page.waitForTimeout(120);
     }
     await expect
       .poll(async () => page.locator(".fuel-price-pill").count(), {

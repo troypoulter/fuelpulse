@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3000",
     trace: "on-first-retry",
+    serviceWorkers: "block",
   },
   webServer: {
     command: "npx vite dev --host 127.0.0.1 --port 3000",

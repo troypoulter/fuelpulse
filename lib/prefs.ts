@@ -24,8 +24,6 @@ export type FuelPrefs = {
   favourites: number[];
   discounts: DiscountSettings;
   filters: StationFilterState;
-  watchTargets: Record<string, number>;
-  hikeWatchAlerts: boolean;
   sortBy: string;
 };
 
@@ -38,8 +36,6 @@ export const DEFAULT_PREFS: FuelPrefs = {
   favourites: [],
   discounts: DEFAULT_DISCOUNTS,
   filters: DEFAULT_STATION_FILTERS,
-  watchTargets: {},
-  hikeWatchAlerts: false,
   sortBy: "price",
 };
 
@@ -74,18 +70,14 @@ function asFilters(value: unknown): StationFilterState {
   };
 }
 
-function asWatchTargets(value: unknown): Record<string, number> {
-  if (!value || typeof value !== "object") return {};
-  const next: Record<string, number> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    const price = typeof raw === "number" ? raw : Number(raw);
-    if (Number.isFinite(price) && price > 0) next[key] = price;
-  }
-  return next;
-}
-
 export function readPrefs(): FuelPrefs {
-  if (!canUseStorage()) return { ...DEFAULT_PREFS, discounts: { ...DEFAULT_DISCOUNTS }, filters: { ...DEFAULT_STATION_FILTERS } };
+  if (!canUseStorage()) {
+    return {
+      ...DEFAULT_PREFS,
+      discounts: { ...DEFAULT_DISCOUNTS },
+      filters: { ...DEFAULT_STATION_FILTERS },
+    };
+  }
   try {
     const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) {
@@ -110,8 +102,6 @@ export function readPrefs(): FuelPrefs {
       favourites: Array.isArray(parsed.favourites) ? parsed.favourites : [],
       discounts: asDiscountSettings(parsed.discounts),
       filters: asFilters(parsed.filters),
-      watchTargets: asWatchTargets(parsed.watchTargets),
-      hikeWatchAlerts: Boolean(parsed.hikeWatchAlerts),
       sortBy: parsed.sortBy === "distance" || parsed.sortBy === "best" ? parsed.sortBy : "price",
     };
   } catch {
@@ -142,23 +132,5 @@ export function toggleFavourite(stationId: number): FuelPrefs {
   const favourites = prefs.favourites.includes(stationId)
     ? prefs.favourites.filter((id) => id !== stationId)
     : [...prefs.favourites, stationId];
-  const watchTargets = { ...prefs.watchTargets };
-  if (!favourites.includes(stationId)) {
-    delete watchTargets[String(stationId)];
-  }
-  return writePrefs({ favourites, watchTargets });
-}
-
-export function setWatchTarget(stationId: number, targetPrice: number | null): FuelPrefs {
-  const prefs = readPrefs();
-  const watchTargets = { ...prefs.watchTargets };
-  if (targetPrice == null || !Number.isFinite(targetPrice) || targetPrice <= 0) {
-    delete watchTargets[String(stationId)];
-  } else {
-    watchTargets[String(stationId)] = Math.round(targetPrice * 10) / 10;
-  }
-  const favourites = prefs.favourites.includes(stationId)
-    ? prefs.favourites
-    : [...prefs.favourites, stationId];
-  return writePrefs({ watchTargets, favourites });
+  return writePrefs({ favourites });
 }

@@ -5,7 +5,7 @@ async function waitForApp(page: Page, options?: { map?: boolean }) {
     timeout: 30_000,
   });
   await expect(
-    page.getByText(/Cheapest nearby|Loading prices|No stations/i).first(),
+    page.getByText(/Cheapest in view|Loading prices|No stations/i).first(),
   ).toBeVisible({ timeout: 30_000 });
   if (options?.map !== false) {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({
@@ -93,7 +93,6 @@ test.describe("Fuel Pulse critical journeys", () => {
       );
     expect(listNames.length).toBeGreaterThan(0);
     expect(listNames.some((name) => !beforePins.includes(name))).toBeTruthy();
-    await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
     expect(beforeCheapest.length).toBeGreaterThan(0);
   });
 
@@ -172,8 +171,9 @@ test.describe("Fuel Pulse critical journeys", () => {
         nodes.map((node) => (node as HTMLElement).dataset.stationName ?? ""),
       );
     const e10Price = await page
-      .getByTestId("cheapest-nearby")
-      .locator(".font-mono.text-lg")
+      .getByTestId("station-card")
+      .first()
+      .locator(".font-mono.text-2xl")
       .innerText();
     await page.getByRole("button", { name: "U91" }).click();
     await expect(page.getByRole("button", { name: "U91" })).toHaveClass(
@@ -183,8 +183,9 @@ test.describe("Fuel Pulse critical journeys", () => {
     await expect
       .poll(async () => {
         const u91Price = await page
-          .getByTestId("cheapest-nearby")
-          .locator(".font-mono.text-lg")
+          .getByTestId("station-card")
+          .first()
+          .locator(".font-mono.text-2xl")
           .innerText();
         const u91Order = await page
           .getByTestId("station-card")
@@ -238,7 +239,7 @@ test.describe("Fuel Pulse critical journeys", () => {
       sheet.getByText(/Open 24h|Open · Closes|Closed · Opens/),
     ).toBeVisible();
     await expect(sheet.getByText(/for 50L/)).toBeVisible();
-    await expect(sheet.getByText(/vs median|Around median/)).toBeVisible();
+    await expect(sheet.getByTestId("price-verdict")).toBeVisible({ timeout: 15_000 });
     await expect(sheet.getByRole("link", { name: /Directions/i })).toHaveAttribute(
       "href",
       /google\.com\/maps|maps\.apple\.com/,
@@ -248,6 +249,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     await sheet.getByRole("button", { name: "Toggle favourite" }).click();
     await page.reload();
     await waitForApp(page);
+    await page.getByRole("button", { name: "List" }).click();
     await page.getByRole("button", { name: "Favourites" }).click();
     await expect(page.getByText(stationName).first()).toBeVisible({
       timeout: 20_000,
@@ -271,7 +273,10 @@ test.describe("Fuel Pulse critical journeys", () => {
     await expect(page.getByRole("link", { name: /Details/i }).first()).toBeVisible();
   });
 
-  test("Slow 3G load stays usable and the PWA manifest and service worker register", async ({
+  test.describe("PWA", () => {
+    test.use({ serviceWorkers: "allow" });
+
+    test("Slow 3G load stays usable and the PWA manifest and service worker register", async ({
     page,
     context,
     request,
@@ -319,6 +324,7 @@ test.describe("Fuel Pulse critical journeys", () => {
         { timeout: 15_000 },
       )
       .toBeTruthy();
+    });
   });
 
   test("per-state snapshot API returns compact NSW payload and 304s", async ({

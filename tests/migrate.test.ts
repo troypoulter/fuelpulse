@@ -81,6 +81,12 @@ describe("database migrations", () => {
     expect(applied.has("0002_multi_state.sql")).toBe(true);
     expect(applied.has("0003_station_hours.sql")).toBe(true);
     expect(applied.has("0004_tomorrow_prices.sql")).toBe(true);
+    expect(applied.has("0005_price_history_daily.sql")).toBe(true);
+
+    const historyTable = await client.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'price_history_daily'",
+    );
+    expect(historyTable.rows[0]?.name).toBe("price_history_daily");
 
     const tomorrowTable = await client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tomorrow_prices'",

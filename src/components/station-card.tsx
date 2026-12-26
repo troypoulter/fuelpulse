@@ -3,28 +3,20 @@ import { MapPinned, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { directionsUrl } from "@/lib/directions";
-import { tankSavings } from "@/lib/search-local";
-import {
-  formatDistance,
-  formatPrice,
-  formatSavings,
-  formatTankCost,
-} from "@/lib/format";
+import { formatDistance, formatPrice } from "@/lib/format";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
-import { formatPriceAge } from "@/lib/price-age";
+import { PriceVerdictBadge } from "@/src/components/price-verdict";
+import type { PriceVerdict } from "@/lib/verdict";
 import { octaneUpgradeHint } from "@/lib/octane";
-import { formatTomorrowDelta } from "@/lib/tomorrow";
 
 export const StationCard = ({
   station,
   primaryFuelType,
   lowestPrice,
-  nearbyAverage,
-  tankSize,
   displayPrice,
   pumpPrice,
-  tomorrowPrice,
+  verdict,
   selected = false,
   favourite = false,
   onHover,
@@ -39,6 +31,7 @@ export const StationCard = ({
   displayPrice?: number;
   pumpPrice?: number;
   tomorrowPrice?: number;
+  verdict?: PriceVerdict | null;
   selected?: boolean;
   favourite?: boolean;
   onHover?: (id: number | null) => void;
@@ -52,12 +45,7 @@ export const StationCard = ({
 
   const shownPrice = displayPrice ?? primaryFuel.price;
   const listedPump = pumpPrice ?? primaryFuel.price;
-  const baseline = nearbyAverage ?? lowestPrice;
-  const savingsVsAverage =
-    baseline !== Infinity ? tankSavings(shownPrice, baseline, tankSize) : 0;
   const isCheapest = shownPrice === lowestPrice;
-  const upgrade = octaneUpgradeHint(primaryFuelType, station.prices);
-  const age = formatPriceAge(primaryFuel.lastUpdatedUTC, station.state);
 
   return (
     <article
@@ -77,20 +65,16 @@ export const StationCard = ({
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {isCheapest ? (
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                Cheapest nearby
+                Cheapest in view
               </span>
             ) : null}
-            {upgrade ? (
+            <PriceVerdictBadge verdict={verdict} compact />
+            {octaneUpgradeHint(primaryFuelType, station.prices) ? (
               <span
                 data-testid="octane-upgrade"
-                className="rounded-full border border-border px-1.5 py-0.5 font-mono text-[10px] tabular-nums"
+                className="font-mono text-[10px] tabular-nums text-muted-foreground"
               >
-                {upgrade}
-              </span>
-            ) : null}
-            {station.priceDelayHours > 0 ? (
-              <span className="text-[11px] text-muted-foreground">
-                {station.priceDelayHours}h delayed
+                {octaneUpgradeHint(primaryFuelType, station.prices)}
               </span>
             ) : null}
           </div>
@@ -136,36 +120,11 @@ export const StationCard = ({
             {formatPrice(shownPrice)}
           </div>
           <div className="text-xs text-muted-foreground">
-            {primaryFuelType} · {formatTankCost(shownPrice, tankSize)} / {tankSize}L
+            {primaryFuelType}
             {shownPrice !== listedPump ? ` · pump ${formatPrice(listedPump)}` : ""}
           </div>
         </div>
-        <div
-          className={cn(
-            "font-mono text-xs tabular-nums",
-            savingsVsAverage > 0.05
-              ? "text-emerald-700 dark:text-emerald-400"
-              : "text-muted-foreground",
-          )}
-        >
-          {savingsVsAverage > 0.05
-            ? `${formatSavings(savingsVsAverage)} / ${tankSize}L`
-            : isCheapest
-              ? "Best price"
-              : "Near avg"}
-        </div>
       </div>
-
-      {age ? (
-        <p data-testid="price-age" className="mt-2 text-xs text-muted-foreground">
-          {age}
-        </p>
-      ) : null}
-      {tomorrowPrice !== undefined ? (
-        <p data-testid="tomorrow-price" className="mt-1 text-xs text-muted-foreground">
-          {formatTomorrowDelta(listedPump, tomorrowPrice)}
-        </p>
-      ) : null}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <a

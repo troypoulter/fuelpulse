@@ -39,8 +39,15 @@ test.describe("Fuel Pulse critical journeys", () => {
       timeout: 20_000,
     });
     await expect(page.locator(".fuel-price-pill .fuel-brand-logo").first()).toBeVisible();
+    await expect(page.locator(".fuel-price-pill .fuel-brand-logo img").first()).toHaveAttribute(
+      "src",
+      /\/brands\//,
+    );
     await expect(page.locator(".fuel-price-pill .fuel-price-pill-price").first()).toBeVisible();
-    await expect(page.getByTestId("cheapest-nearby").locator("[data-brand-logo]")).toBeVisible();
+    await expect(page.getByTestId("cheapest-nearby").locator("[data-brand-logo] img")).toHaveAttribute(
+      "src",
+      /\/brands\//,
+    );
   });
 
   test("panning and zooming updates map pins and the bottom-sheet list for the new viewport", async ({
@@ -156,6 +163,9 @@ test.describe("Fuel Pulse critical journeys", () => {
     await waitForApp(page);
     await page.getByRole("button", { name: "List" }).click();
     await expect(page.getByTestId("station-card").first()).toBeVisible();
+    await expect(
+      page.getByTestId("station-card").first().locator("[data-brand-logo] img"),
+    ).toHaveAttribute("src", /\/brands\//);
     const e10Order = await page
       .getByTestId("station-card")
       .evaluateAll((nodes) =>
@@ -223,7 +233,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator("[data-brand-logo]")).toBeVisible();
+    await expect(sheet.locator("[data-brand-logo] img")).toHaveAttribute("src", /\/brands\//);
     await expect(
       sheet.getByText(/Open 24h|Open · Closes|Closed · Opens/),
     ).toBeVisible();

@@ -41,7 +41,7 @@ describe("search queries", () => {
 
   it("counts stations without loading every row", async () => {
     const { getStationCount } = await import("../lib/db/queries");
-    await expect(getStationCount()).resolves.toBe(60);
+    await expect(getStationCount()).resolves.toBe(63);
   });
 
   it("returns nearby Bondi stations with one latest price per fuel type", async () => {

@@ -4,6 +4,7 @@ import {
   currentPrices,
   prices,
   stations,
+  tomorrowPrices,
 } from "../db/schema";
 import { chunkArray } from "../chunk";
 import type { FeedPrice, FeedSnapshot, FeedStation } from "./types";
@@ -127,13 +128,46 @@ export async function persistPriceChanges(rows: FeedPrice[]) {
   return { changed: changed.length, upserted: rows.length };
 }
 
+export async function persistTomorrowPrices(rows: FeedPrice[]) {
+  if (rows.length === 0) return { upserted: 0 };
+
+  for (const batch of chunkArray(rows, BATCH_SIZE)) {
+    await db
+      .insert(tomorrowPrices)
+      .values(
+        batch.map((price) => ({
+          stationCode: price.stationCode,
+          fuelType: price.fuelType,
+          price: price.price,
+          state: price.state,
+          effectiveDate: price.lastUpdatedRaw,
+          lastUpdatedUTC: price.lastUpdatedUTC,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [tomorrowPrices.stationCode, tomorrowPrices.fuelType],
+        set: {
+          price: sql`excluded.price`,
+          state: sql`excluded.state`,
+          effectiveDate: sql`excluded.effectiveDate`,
+          lastUpdatedUTC: sql`excluded.lastUpdatedUTC`,
+          updatedAt: sql`CURRENT_TIMESTAMP`,
+        },
+      });
+  }
+
+  return { upserted: rows.length };
+}
+
 export async function persistFeed(snapshot: FeedSnapshot) {
   await upsertStations(snapshot.stations);
   const priceResult = await persistPriceChanges(snapshot.prices);
+  const tomorrowResult = await persistTomorrowPrices(snapshot.tomorrowPrices ?? []);
   return {
     stations: snapshot.stations.length,
     prices: snapshot.prices.length,
     changedPrices: priceResult.changed,
+    tomorrowPrices: tomorrowResult.upserted,
   };
 }
 

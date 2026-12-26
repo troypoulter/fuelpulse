@@ -18,6 +18,7 @@ import { Route as ApiOgRouteImport } from './routes/api.og'
 import { Route as ApiQstashRouteImport } from './routes/api.qstash'
 import { Route as ApiReconcileStationsRouteImport } from './routes/api.reconcile-stations'
 import { Route as ApiSnapshotRouteImport } from './routes/api.snapshot'
+import { Route as ApiTrendsRouteImport } from './routes/api.trends'
 import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
 import { Route as ApiSnapshotManifestRouteImport } from './routes/api.snapshot.manifest'
 
@@ -66,6 +67,11 @@ const ApiSnapshotRoute = ApiSnapshotRouteImport.update({
   path: '/api/snapshot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTrendsRoute = ApiTrendsRouteImport.update({
+  id: '/api/trends',
+  path: '/api/trends',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StationsSlugRoute = StationsSlugRouteImport.update({
   id: '/stations/$slug',
   path: '/stations/$slug',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/api/qstash': typeof ApiQstashRoute
   '/api/reconcile-stations': typeof ApiReconcileStationsRoute
   '/api/snapshot': typeof ApiSnapshotRouteWithChildren
+  '/api/trends': typeof ApiTrendsRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/api/qstash': typeof ApiQstashRoute
   '/api/reconcile-stations': typeof ApiReconcileStationsRoute
   '/api/snapshot': typeof ApiSnapshotRouteWithChildren
+  '/api/trends': typeof ApiTrendsRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/api/qstash': typeof ApiQstashRoute
   '/api/reconcile-stations': typeof ApiReconcileStationsRoute
   '/api/snapshot': typeof ApiSnapshotRouteWithChildren
+  '/api/trends': typeof ApiTrendsRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/api/snapshot/manifest': typeof ApiSnapshotManifestRoute
 }
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/api/qstash'
     | '/api/reconcile-stations'
     | '/api/snapshot'
+    | '/api/trends'
     | '/stations/$slug'
     | '/api/snapshot/manifest'
   fileRoutesByTo: FileRoutesByTo
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/api/qstash'
     | '/api/reconcile-stations'
     | '/api/snapshot'
+    | '/api/trends'
     | '/stations/$slug'
     | '/api/snapshot/manifest'
   id:
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/api/qstash'
     | '/api/reconcile-stations'
     | '/api/snapshot'
+    | '/api/trends'
     | '/stations/$slug'
     | '/api/snapshot/manifest'
   fileRoutesById: FileRoutesById
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   ApiQstashRoute: typeof ApiQstashRoute
   ApiReconcileStationsRoute: typeof ApiReconcileStationsRoute
   ApiSnapshotRoute: typeof ApiSnapshotRouteWithChildren
+  ApiTrendsRoute: typeof ApiTrendsRoute
   StationsSlugRoute: typeof StationsSlugRoute
 }
 
@@ -237,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trends': {
+      id: '/api/trends'
+      path: '/api/trends'
+      fullPath: '/api/trends'
+      preLoaderRoute: typeof ApiTrendsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stations/$slug': {
       id: '/stations/$slug'
       path: '/stations/$slug'
@@ -276,6 +296,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiQstashRoute: ApiQstashRoute,
   ApiReconcileStationsRoute: ApiReconcileStationsRoute,
   ApiSnapshotRoute: ApiSnapshotRouteWithChildren,
+  ApiTrendsRoute: ApiTrendsRoute,
   StationsSlugRoute: StationsSlugRoute,
 }
 export const routeTree = rootRouteImport

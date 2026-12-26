@@ -1,4 +1,4 @@
-import { brandLabel, brandLogoMarkup, resolveBrandId } from "@/lib/brands";
+import { brandLabel, brandLogoSrc, resolveBrandId } from "@/lib/brands";
 import { cn } from "@/lib/utils";
 
 export function BrandLogo({
@@ -15,11 +15,12 @@ export function BrandLogo({
   const id = resolveBrandId(brand, name);
   return (
     <span
-      className={cn("fuel-brand-logo inline-flex shrink-0 overflow-hidden rounded-md", className)}
+      className={cn("fuel-brand-logo inline-flex shrink-0", className)}
       data-brand-logo={id}
       title={brandLabel(brand, name)}
       style={{ width: size, height: size }}
-      dangerouslySetInnerHTML={{ __html: brandLogoMarkup(brand, name) }}
-    />
+    >
+      <img src={brandLogoSrc(brand, name)} alt="" draggable={false} />
+    </span>
   );
 }

@@ -12,7 +12,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import { quartileTone } from "@/lib/search-local";
-import { brandLogoMarkup } from "@/lib/brands";
+import { brandLogoSrc, resolveBrandId } from "@/lib/brands";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -23,6 +23,7 @@ const MAX_DOM_MARKERS = 80;
 
 export type MapStation = StationWithPricesAndDistance & {
   price: number;
+  upgrade?: "98" | "U91" | null;
 };
 
 function createPriceMarker(
@@ -31,10 +32,14 @@ function createPriceMarker(
   selected: boolean,
   brand: string,
   name: string,
+  upgrade?: "98" | "U91" | null,
 ) {
   const el = document.createElement("button");
   el.type = "button";
-  el.setAttribute("aria-label", `${name} ${price.toFixed(1)}c`);
+  el.setAttribute(
+    "aria-label",
+    upgrade ? `${name} ${price.toFixed(1)}c, cheaper upgrade` : `${name} ${price.toFixed(1)}c`,
+  );
   el.dataset.stationName = name;
   el.className = cn(
     "fuel-price-pill",
@@ -46,18 +51,23 @@ function createPriceMarker(
   const logo = document.createElement("span");
   logo.className = "fuel-price-pill-logo fuel-brand-logo";
   logo.setAttribute("aria-hidden", "true");
-  logo.innerHTML = brandLogoMarkup(brand, name);
+  logo.dataset.brandLogo = resolveBrandId(brand, name);
+  const img = document.createElement("img");
+  img.src = brandLogoSrc(brand, name);
+  img.alt = "";
+  img.draggable = false;
+  logo.append(img);
   const label = document.createElement("span");
   label.className = "fuel-price-pill-price";
   label.textContent = `${price.toFixed(1)}c`;
   el.append(logo, label);
-  return el;
-}
-
-function createOriginMarker() {
-  const el = document.createElement("div");
-  el.className = "fuel-origin-marker";
-  el.setAttribute("aria-hidden", "true");
+  if (upgrade) {
+    const badge = document.createElement("span");
+    badge.className = "fuel-price-pill-upgrade";
+    badge.dataset.testid = "octane-upgrade";
+    badge.textContent = upgrade;
+    el.append(badge);
+  }
   return el;
 }
 
@@ -115,7 +125,6 @@ export function StationMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
-  const originMarkerRef = useRef<Marker | null>(null);
   const onSelectRef = useRef(onSelect);
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
@@ -173,6 +182,46 @@ export function StationMap({
           },
         });
 
+        map.addSource("origin", {
+          type: "geojson",
+          data: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                geometry: {
+                  type: "Point",
+                  coordinates: [originRef.current.lng, originRef.current.lat],
+                },
+                properties: {},
+              },
+            ],
+          },
+        });
+
+        map.addLayer({
+          id: "origin-halo",
+          type: "circle",
+          source: "origin",
+          paint: {
+            "circle-radius": 11,
+            "circle-color": dark ? "#fafafa" : "#0a0a0a",
+            "circle-opacity": 0.16,
+          },
+        });
+
+        map.addLayer({
+          id: "origin-marker",
+          type: "circle",
+          source: "origin",
+          paint: {
+            "circle-radius": 6,
+            "circle-color": dark ? "#fafafa" : "#0a0a0a",
+            "circle-stroke-width": 2,
+            "circle-stroke-color": dark ? "#0a0a0a" : "#fafafa",
+          },
+        });
+
         map.addLayer({
           id: "clusters",
           type: "circle",
@@ -188,7 +237,7 @@ export function StationMap({
               40,
               "#d97706",
             ],
-            "circle-radius": ["step", ["get", "point_count"], 16, 12, 20, 40, 26],
+            "circle-radius": ["step", ["get", "point_count"], 22, 12, 26, 40, 32],
             "circle-stroke-width": 2,
             "circle-stroke-color": "#ffffff",
           },
@@ -201,16 +250,23 @@ export function StationMap({
           filter: ["has", "point_count"],
           layout: {
             "text-field": [
-              "concat",
+              "format",
               ["to-string", ["get", "point_count"]],
-              " · ",
-              ["to-string", ["get", "minPrice"]],
-              "c",
+              {},
+              "\n",
+              {},
+              [
+                "concat",
+                ["to-string", ["round", ["get", "minPrice"]]],
+                "c",
+              ],
+              {},
             ],
-            "text-size": 11,
+            "text-size": 10,
+            "text-line-height": 1.05,
             "text-anchor": "center",
             "text-justify": "center",
-            "text-offset": [0, 0.05],
+            "text-offset": [0, 0],
             "text-allow-overlap": true,
             "text-ignore-placement": true,
             "text-padding": 0,
@@ -282,8 +338,6 @@ export function StationMap({
       cancelled = true;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
-      originMarkerRef.current?.remove();
-      originMarkerRef.current = null;
       map?.remove();
       mapRef.current = null;
       setReady(false);
@@ -316,19 +370,22 @@ export function StationMap({
     const prices = stations.map((station) => station.price);
     const source = map.getSource("stations") as GeoJSONSource | undefined;
     source?.setData(toGeoJson(stations, prices));
+    const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+    originSource?.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [origin.lng, origin.lat],
+          },
+          properties: {},
+        },
+      ],
+    });
 
     const syncMarkers = () => {
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
-      originMarkerRef.current?.remove();
-
-      originMarkerRef.current = new Marker({
-        element: createOriginMarker(),
-        anchor: "center",
-      })
-        .setLngLat([origin.lng, origin.lat])
-        .addTo(map);
-
       const zoom = map.getZoom();
       const bounds = map.getBounds();
       onMoveEndRef.current?.({
@@ -342,6 +399,11 @@ export function StationMap({
           maxLng: bounds.getEast(),
         },
       });
+
+      if (!map.isStyleLoaded() || !map.getLayer("unclustered")) return;
+
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
 
       if (zoom < PILL_ZOOM) {
         map.setLayoutProperty("unclustered", "visibility", "visible");
@@ -362,6 +424,7 @@ export function StationMap({
           selected,
           station.brand,
           station.name,
+          station.upgrade,
         );
         element.addEventListener("click", (event) => {
           event.stopPropagation();

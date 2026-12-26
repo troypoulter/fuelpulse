@@ -3,6 +3,7 @@ import { namespacedStationCode, normalizeWaProductId } from "../normalize";
 import { waDateToUtc } from "../time";
 import type { FeedPrice, FeedSnapshot, FeedStation, FuelAdapter } from "../types";
 import { parseProviderHours } from "../../hours";
+import { isWaTomorrowWindow } from "../../tomorrow";
 import { readXmlTag, splitXmlItems } from "../xml";
 
 const FUELWATCH_RSS = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS";
@@ -16,8 +17,12 @@ function waExternalId(name: string, lat: number, lng: number): string {
     .slice(0, 12);
 }
 
-async function fetchRss(product: number, stateRegion: number): Promise<string> {
-  const url = `${FUELWATCH_RSS}?Product=${product}&StateRegion=${stateRegion}&Day=today`;
+async function fetchRss(
+  product: number,
+  stateRegion: number,
+  day: "today" | "tomorrow",
+): Promise<string> {
+  const url = `${FUELWATCH_RSS}?Product=${product}&StateRegion=${stateRegion}&Day=${day}`;
   const response = await fetch(url, {
     headers: {
       Accept: "application/rss+xml, application/xml, text/xml",
@@ -30,65 +35,81 @@ async function fetchRss(product: number, stateRegion: number): Promise<string> {
   return response.text();
 }
 
+async function collectWaDay(
+  day: "today" | "tomorrow",
+  stations: Map<string, FeedStation>,
+  prices: FeedPrice[],
+) {
+  for (const product of PRODUCTS) {
+    const fuelType = normalizeWaProductId(product);
+    if (!fuelType) continue;
+
+    for (const region of STATE_REGIONS) {
+      const xml = await fetchRss(product, region, day);
+      for (const item of splitXmlItems(xml)) {
+        const name = readXmlTag(item, "trading-name") || readXmlTag(item, "title");
+        const lat = Number.parseFloat(readXmlTag(item, "latitude"));
+        const lng = Number.parseFloat(readXmlTag(item, "longitude"));
+        const price = Number.parseFloat(readXmlTag(item, "price"));
+        if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(price)) {
+          continue;
+        }
+
+        const externalId = waExternalId(name, lat, lng);
+        const code = namespacedStationCode("WA", externalId);
+        if (!stations.has(code)) {
+          const suburb = readXmlTag(item, "location");
+          const street = readXmlTag(item, "address");
+          const hours = parseProviderHours({
+            site_features:
+              readXmlTag(item, "site_features") ||
+              readXmlTag(item, "site-features") ||
+              readXmlTag(item, "description"),
+          });
+          stations.set(code, {
+            code,
+            externalId,
+            name,
+            brand: readXmlTag(item, "brand") || "Independent",
+            address: [street, suburb, "WA"].filter(Boolean).join(", "),
+            state: "WA",
+            latitude: lat,
+            longitude: lng,
+            source: "wa_fuelwatch",
+            priceDelayHours: 0,
+            openingHours: hours.openingHours,
+            is24Hours: hours.is24Hours,
+          });
+        }
+
+        const date = readXmlTag(item, "date") || new Date().toISOString().slice(0, 10);
+        prices.push({
+          stationCode: code,
+          fuelType,
+          price,
+          state: "WA",
+          lastUpdatedRaw: date,
+          lastUpdatedUTC: waDateToUtc(date),
+        });
+      }
+    }
+  }
+}
+
 export const waAdapter: FuelAdapter = {
   id: "wa_fuelwatch",
   enabled: () => true,
   async fetchAll(): Promise<FeedSnapshot> {
     const stations = new Map<string, FeedStation>();
     const prices: FeedPrice[] = [];
+    const tomorrowPrices: FeedPrice[] = [];
 
-    for (const product of PRODUCTS) {
-      const fuelType = normalizeWaProductId(product);
-      if (!fuelType) continue;
-
-      for (const region of STATE_REGIONS) {
-        const xml = await fetchRss(product, region);
-        for (const item of splitXmlItems(xml)) {
-          const name = readXmlTag(item, "trading-name") || readXmlTag(item, "title");
-          const lat = Number.parseFloat(readXmlTag(item, "latitude"));
-          const lng = Number.parseFloat(readXmlTag(item, "longitude"));
-          const price = Number.parseFloat(readXmlTag(item, "price"));
-          if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(price)) {
-            continue;
-          }
-
-          const externalId = waExternalId(name, lat, lng);
-          const code = namespacedStationCode("WA", externalId);
-          if (!stations.has(code)) {
-            const suburb = readXmlTag(item, "location");
-            const street = readXmlTag(item, "address");
-            const hours = parseProviderHours({
-              site_features:
-                readXmlTag(item, "site_features") ||
-                readXmlTag(item, "site-features") ||
-                readXmlTag(item, "description"),
-            });
-            stations.set(code, {
-              code,
-              externalId,
-              name,
-              brand: readXmlTag(item, "brand") || "Independent",
-              address: [street, suburb, "WA"].filter(Boolean).join(", "),
-              state: "WA",
-              latitude: lat,
-              longitude: lng,
-              source: "wa_fuelwatch",
-              priceDelayHours: 0,
-              openingHours: hours.openingHours,
-              is24Hours: hours.is24Hours,
-            });
-          }
-
-          const date = readXmlTag(item, "date") || new Date().toISOString().slice(0, 10);
-          prices.push({
-            stationCode: code,
-            fuelType,
-            price,
-            state: "WA",
-            lastUpdatedRaw: date,
-            lastUpdatedUTC: waDateToUtc(date),
-          });
-        }
+    await collectWaDay("today", stations, prices);
+    if (isWaTomorrowWindow()) {
+      try {
+        await collectWaDay("tomorrow", stations, tomorrowPrices);
+      } catch (error) {
+        console.error("WA FuelWatch tomorrow prices unavailable", error);
       }
     }
 
@@ -96,6 +117,7 @@ export const waAdapter: FuelAdapter = {
       source: "wa_fuelwatch",
       stations: [...stations.values()],
       prices,
+      tomorrowPrices,
     };
   },
 };

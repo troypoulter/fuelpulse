@@ -35,7 +35,7 @@ export function ToolChip({
       type="button"
       data-testid={testId}
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-medium",
+        "inline-flex h-11 shrink-0 items-center rounded-full border px-3 text-xs font-medium",
         active
           ? "border-foreground bg-foreground text-background"
           : "border-border bg-card/95 text-foreground",
@@ -78,11 +78,15 @@ export function FilterPanel({
   return (
     <div
       data-testid="filter-panel"
-      className="rounded-2xl border border-border bg-card p-3 shadow-none"
+      className="max-h-[min(52dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3 shadow-none"
     >
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-medium">Filters</p>
-        <button type="button" className="text-xs text-muted-foreground" onClick={onClose}>
+        <button
+          type="button"
+          className="inline-flex h-11 items-center px-2 text-xs text-muted-foreground"
+          onClick={onClose}
+        >
           Done
         </button>
       </div>
@@ -192,6 +196,7 @@ export function PriceCycleSheet({
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
   const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(
     null,
   );
@@ -254,7 +259,7 @@ export function PriceCycleSheet({
     return () => {
       cancelled = true;
     };
-  }, [days, fuelType, lat, lng, regionKey, stationPrice]);
+  }, [days, fuelType, lat, lng, regionKey, reloadKey, stationPrice]);
 
   return (
     <div data-testid="trends-panel" className="flex min-h-0 flex-1 flex-col">
@@ -266,7 +271,11 @@ export function PriceCycleSheet({
               {payload?.regionLabel ?? selectedRegion?.label ?? "Local history"}
             </p>
           </div>
-          <button type="button" className="text-xs text-muted-foreground" onClick={onClose}>
+          <button
+            type="button"
+            className="inline-flex h-11 items-center px-2 text-xs text-muted-foreground"
+            onClick={onClose}
+          >
             Close
           </button>
         </div>
@@ -369,7 +378,19 @@ export function PriceCycleSheet({
             {payload.verdict?.detail || payload.cycle.detail}
           </p>
         ) : null}
-        {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
+        {error ? (
+          <div className="mt-2 flex flex-col items-start gap-2">
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <button
+              type="button"
+              data-testid="cycle-retry"
+              className="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium"
+              onClick={() => setReloadKey((current) => current + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -392,6 +413,7 @@ export function StationPriceHistory({
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
   const loading = !payload && !error;
 
   useEffect(() => {
@@ -423,7 +445,7 @@ export function StationPriceHistory({
     return () => {
       cancelled = true;
     };
-  }, [days, fuelType, lat, lng, regionKey, stationPrice]);
+  }, [days, fuelType, lat, lng, regionKey, reloadKey, stationPrice]);
 
   return (
     <div data-testid="station-price-history" className="mt-3">
@@ -455,22 +477,6 @@ export function StationPriceHistory({
       </div>
       {loading ? (
         <p className="mb-2 text-xs text-muted-foreground">Loading history…</p>
-      ) : null}
-      {payload?.verdict ? (
-        <div className="mb-2 flex min-w-0 items-center gap-2">
-          <PriceVerdictBadge verdict={payload.verdict} compact testId="station-history-verdict" />
-          <p className="min-w-0 truncate text-xs text-muted-foreground">
-            {payload.verdict.fillHint || payload.cycle.label}
-          </p>
-        </div>
-      ) : null}
-      {payload?.verdict?.detail ? (
-        <p
-          data-testid="station-history-guidance"
-          className="mb-2 text-sm text-muted-foreground"
-        >
-          {payload.verdict.detail}
-        </p>
       ) : null}
       {payload?.series.length ? (
         <div
@@ -511,7 +517,19 @@ export function StationPriceHistory({
           </div>
         </div>
       ) : null}
-      {error ? <p className="mt-2 text-xs text-muted-foreground">{error}</p> : null}
+      {error ? (
+        <div className="mt-2 flex flex-col items-start gap-2">
+          <p className="text-sm text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            data-testid="station-history-retry"
+            className="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium"
+            onClick={() => setReloadKey((current) => current + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

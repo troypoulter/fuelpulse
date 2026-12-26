@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, MapPinned } from "lucide-react";
+import { ArrowLeft, MapPinned, Moon, Sun } from "lucide-react";
 import { fetchStationDetails } from "@/src/server/fuel";
 import { RouteErrorState } from "@/src/components/error-state";
 import { StationMapPanel } from "@/src/components/station-map-panel";
@@ -15,7 +15,7 @@ import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brand
 import { getFuelFreshness } from "@/lib/fuel-freshness";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { readPrefs } from "@/lib/prefs";
-import { resolveTheme } from "@/lib/theme";
+import { cycleTheme, resolveTheme } from "@/lib/theme";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 
 export const Route = createFileRoute("/stations/$slug")({
@@ -104,16 +104,30 @@ function StationPage() {
 
   if (!station) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
-        <h1 className="text-2xl font-semibold">Station {slug} not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          That station is not in the current Fuel Pulse listings.
-        </p>
-        <Button className="mt-4" asChild>
-          <Link to="/search" search={SYDNEY_SEARCH}>
-            Back to search
-          </Link>
-        </Button>
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card"
+            onClick={() => {
+              cycleTheme();
+            }}
+            aria-label="Toggle colour theme"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
+          <h1 className="text-2xl font-semibold">Station {slug} not found</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            That station is not in the current Fuel Pulse listings.
+          </p>
+          <Button className="mt-4" asChild>
+            <Link to="/search" search={SYDNEY_SEARCH}>
+              Back to search
+            </Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -133,14 +147,26 @@ function StationPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <button
-        type="button"
-        onClick={goBackToSearch}
-        className="inline-flex items-center text-sm font-medium text-foreground hover:underline"
-      >
-        <ArrowLeft className="mr-1 h-4 w-4" />
-        Back to search
-      </button>
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={goBackToSearch}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-foreground hover:underline"
+        >
+          <ArrowLeft className="mr-1 h-4 w-4" />
+          Back to search
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card"
+          onClick={() => {
+            cycleTheme();
+          }}
+          aria-label="Toggle colour theme"
+        >
+          {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+      </div>
       <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex items-start gap-3">
           <BrandLogo brand={station.brand} name={station.name} size={32} />

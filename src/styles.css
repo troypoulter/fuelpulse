@@ -463,3 +463,50 @@ body[style] {
 .cycle-sparkline-cheap {
   fill: #059669;
 }
+
+.fuel-chip-row {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.75rem;
+  padding-inline-end: 1.5rem;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 0.4rem,
+    #000 calc(100% - 1.1rem),
+    transparent
+  );
+}
+
+.fuel-chip-row > * {
+  scroll-snap-align: start;
+}
+
+.price-cycle-chart.is-scroll-quiet .price-cycle-readout,
+.price-cycle-chart.is-scroll-quiet .price-cycle-crosshair,
+.price-cycle-chart.is-scroll-quiet .price-cycle-active-glow,
+.price-cycle-chart.is-scroll-quiet .price-cycle-active-dot {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fuel-sheet-backdrop,
+  .fuel-sheet-panel,
+  .price-cycle-readout,
+  .price-cycle-swap {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .fuel-sheet-panel,
+  .fuel-sheet-panel.is-open {
+    transform: none;
+  }
+
+  .price-cycle-swap {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,4 +1,4 @@
-const CACHE = "fuelpulse-shell-v3";
+const CACHE = "fuelpulse-shell-v4";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -123,6 +123,8 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => cached);
+      // Runtime cache covers hashed /assets chunks, including the lazy
+      // postcode dataset used for offline suburb search.
       return cached || fetched;
     }),
   );

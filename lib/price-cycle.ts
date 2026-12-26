@@ -1,3 +1,7 @@
+import {
+  filterRepresentativeHistory,
+  MIN_REPRESENTATIVE_HISTORY_DAYS,
+} from "./history-quality";
 import { median } from "./search-local";
 
 export const PETROL_CYCLE_FUELS = ["E10", "U91", "P95", "P98"] as const;
@@ -13,6 +17,7 @@ export type PriceCyclePoint = {
   max: number;
   p10?: number;
   p90?: number;
+  stationCount?: number;
 };
 
 export type WindowStats = {
@@ -30,7 +35,8 @@ export type BuyingAdviceKind =
   | "typical"
   | "below-average"
   | "steady"
-  | "elevated";
+  | "elevated"
+  | "insufficient";
 
 export type BuyingAdviceBadge =
   | "Near low"
@@ -40,7 +46,8 @@ export type BuyingAdviceBadge =
   | "Typical"
   | "Below average"
   | "Steady"
-  | "Elevated";
+  | "Elevated"
+  | "Building history";
 
 export type BuyingAdvice = {
   kind: BuyingAdviceKind;
@@ -304,6 +311,31 @@ function petrolAdvice(options: {
   };
 }
 
+export function insufficientHistoryDetail(dayCount: number): string {
+  const days = Math.max(0, dayCount);
+  const noun = days === 1 ? "day" : "days";
+  return `Only ${days} ${noun} of price history so far — check back once a full week is recorded`;
+}
+
+function insufficientAdvice(options: {
+  fuelClass: FuelClass;
+  dayCount: number;
+}): BuyingAdvice {
+  return {
+    kind: "insufficient",
+    badge: "Building history",
+    guidance: insufficientHistoryDetail(options.dayCount),
+    fillHint: "Early data",
+    fuelClass: options.fuelClass,
+    window30: null,
+    window90: null,
+    delta3d: null,
+    delta7d: null,
+    trough14d: null,
+    vsTrough14d: null,
+  };
+}
+
 export function buyingAdvice(options: {
   price: number;
   fuelType?: string | null;
@@ -315,8 +347,12 @@ export function buyingAdvice(options: {
     latestMedian: number;
   } | null;
 }): BuyingAdvice {
-  const series = options.series ?? [];
+  const rawSeries = options.series ?? [];
+  const series = filterRepresentativeHistory(rawSeries);
   const fuelClass = classifyFuel(options.fuelType);
+  if (rawSeries.length > 0 && series.length < MIN_REPRESENTATIVE_HISTORY_DAYS) {
+    return insufficientAdvice({ fuelClass, dayCount: series.length });
+  }
   const window30 = series.length
     ? windowStats(lastNDays(series, 30))
     : options.stats

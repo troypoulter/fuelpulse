@@ -9,6 +9,7 @@ import {
   isAuState,
 } from "./states";
 import { sanitizeSnapshotStations } from "./price-freshness";
+import { isActiveWaTomorrowDate } from "./tomorrow";
 
 export const SNAPSHOT_CACHE_CONTROL =
   "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
@@ -92,6 +93,37 @@ function compactStation(row: {
   return station;
 }
 
+async function overlayActiveTomorrowPrices(
+  state: AuState,
+  stationsPayload: SnapshotStation[],
+): Promise<SnapshotStation[]> {
+  if (state !== "WA") return stationsPayload;
+
+  const tomorrowRows = await db
+    .select()
+    .from(tomorrowPrices)
+    .where(eq(tomorrowPrices.state, state));
+
+  const byCode = new Map(
+    stationsPayload.map((station) => [
+      station.code,
+      { ...station, tomorrow: undefined as Record<string, number> | undefined },
+    ]),
+  );
+  for (const price of tomorrowRows) {
+    if (!isActiveWaTomorrowDate(price.effectiveDate)) continue;
+    const station = byCode.get(price.stationCode);
+    if (!station) continue;
+    station.tomorrow = station.tomorrow ?? {};
+    station.tomorrow[price.fuelType] = price.price;
+  }
+  return [...byCode.values()].map((station) => {
+    if (station.tomorrow && Object.keys(station.tomorrow).length > 0) return station;
+    const { tomorrow: _tomorrow, ...rest } = station;
+    return rest;
+  });
+}
+
 export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot> {
   const stationRows = await db
     .select()
@@ -116,6 +148,7 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
     station.updated[price.fuelType] = price.lastUpdatedUTC;
   }
   for (const price of tomorrowRows) {
+    if (state === "WA" && !isActiveWaTomorrowDate(price.effectiveDate)) continue;
     const station = byCode.get(price.stationCode);
     if (!station) continue;
     station.tomorrow = station.tomorrow ?? {};
@@ -164,7 +197,8 @@ export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
 
   if (cached) {
     const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
-    const stations = sanitizeSnapshotStations(payload.stations ?? []);
+    const sanitized = sanitizeSnapshotStations(payload.stations ?? []);
+    const stations = await overlayActiveTomorrowPrices(state, sanitized);
     const filtered = {
       ...payload,
       stations,

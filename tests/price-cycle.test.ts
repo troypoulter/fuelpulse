@@ -263,6 +263,7 @@ describe("short badge labels", () => {
       "Steady",
       "Below average",
       "Elevated",
+      "Building history",
     ];
     for (const badge of badges) {
       expect(badge.split(/\s+/).length).toBeLessThanOrEqual(2);

@@ -6,6 +6,7 @@ import {
   type PriceVerdict,
 } from "./verdict";
 import {
+  filterRepresentativeHistory,
   readDailyHistory,
   resolveRequestRegion,
   type DailyHistoryPoint,
@@ -31,8 +32,24 @@ export type TrendsPayload = {
 const memoryCache = new Map<string, { expiresAt: number; payload: TrendsPayload; etag: string }>();
 const CACHE_MS = 5 * 60 * 1000;
 
+export const TRENDS_NO_STORE = "no-store";
+
 function hashPayload(payload: string): string {
   return `"${createHash("sha1").update(payload).digest("hex")}"`;
+}
+
+export function resetTrendsCache(): void {
+  memoryCache.clear();
+}
+
+export function trendsUnavailableResponse(): Response {
+  return new Response(JSON.stringify({ error: "Price trends unavailable" }), {
+    status: 503,
+    headers: {
+      "Cache-Control": TRENDS_NO_STORE,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
 }
 
 export async function getPriceTrends(options: {
@@ -57,21 +74,14 @@ export async function getPriceTrends(options: {
     return { payload: cached.payload, etag: cached.etag };
   }
 
-  let series: DailyHistoryPoint[] = [];
-  let resolved: PriceRegion = region;
-  let fallback = false;
-  try {
-    const history = await readDailyHistory({
-      region,
-      fuelType: options.fuelType,
-      days,
-    });
-    series = history.series;
-    resolved = history.region;
-    fallback = history.fallback;
-  } catch {
-    series = [];
-  }
+  const history = await readDailyHistory({
+    region,
+    fuelType: options.fuelType,
+    days,
+  });
+  const series = filterRepresentativeHistory(history.series);
+  const resolved: PriceRegion = history.region;
+  const fallback = history.fallback;
 
   const statsRaw = summariseHistory(series);
   const stats = statsRaw

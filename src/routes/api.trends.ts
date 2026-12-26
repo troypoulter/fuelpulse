@@ -3,7 +3,9 @@ import { snapshotResponse } from "@/lib/snapshot";
 import { parseSnapshotState } from "@/lib/snapshot";
 import { listHistoryRegionKeys } from "@/lib/history";
 import { historyRegionOptions } from "@/lib/regions";
-import { getPriceTrends } from "@/lib/trends";
+import { getPriceTrends, trendsUnavailableResponse } from "@/lib/trends";
+import { captureException } from "@/lib/sentry";
+import { getServerSentryDsn } from "@/lib/sentry/config";
 
 const FUEL_TYPES = new Set(["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"]);
 
@@ -13,38 +15,51 @@ function asNumber(value: string | null): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+async function reportTrendsFailure(error: unknown): Promise<void> {
+  if (getServerSentryDsn()) {
+    await captureException(error);
+    return;
+  }
+  console.error("Price trends request failed", error);
+}
+
 export const Route = createFileRoute("/api/trends")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const url = new URL(request.url);
-        const state = parseSnapshotState(url.searchParams.get("state"));
-        const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
-        const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
-        if (url.searchParams.get("regions") === "1") {
-          const keys = await listHistoryRegionKeys(fuelType);
-          const regions = historyRegionOptions(keys).map((region) => ({
-            key: region.key,
-            label: region.label,
-            state: region.state,
-          }));
-          return Response.json({ fuelType, regions });
+        try {
+          const url = new URL(request.url);
+          const state = parseSnapshotState(url.searchParams.get("state"));
+          const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
+          const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
+          if (url.searchParams.get("regions") === "1") {
+            const keys = await listHistoryRegionKeys(fuelType);
+            const regions = historyRegionOptions(keys).map((region) => ({
+              key: region.key,
+              label: region.label,
+              state: region.state,
+            }));
+            return Response.json({ fuelType, regions });
+          }
+          const days = url.searchParams.get("days") === "30" ? 30 : 90;
+          const { payload, etag } = await getPriceTrends({
+            state,
+            fuelType,
+            days,
+            region: url.searchParams.get("region"),
+            lat: asNumber(url.searchParams.get("lat")),
+            lng: asNumber(url.searchParams.get("lng")),
+            price: asNumber(url.searchParams.get("price")),
+          });
+          return snapshotResponse(
+            payload,
+            etag,
+            request.headers.get("if-none-match"),
+          );
+        } catch (error) {
+          await reportTrendsFailure(error);
+          return trendsUnavailableResponse();
         }
-        const days = url.searchParams.get("days") === "30" ? 30 : 90;
-        const { payload, etag } = await getPriceTrends({
-          state,
-          fuelType,
-          days,
-          region: url.searchParams.get("region"),
-          lat: asNumber(url.searchParams.get("lat")),
-          lng: asNumber(url.searchParams.get("lng")),
-          price: asNumber(url.searchParams.get("price")),
-        });
-        return snapshotResponse(
-          payload,
-          etag,
-          request.headers.get("if-none-match"),
-        );
       },
     },
   },

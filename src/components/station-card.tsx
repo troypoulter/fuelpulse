@@ -10,7 +10,7 @@ import { PriceVerdictBadge } from "@/src/components/price-verdict";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import type { PriceVerdict } from "@/lib/verdict";
 import { octaneUpgradeHint } from "@/lib/octane";
-import { brandLabel, formatStationName } from "@/lib/brands";
+import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brands";
 import {
   extraDetourKm,
   formatNearbyTankSavings,
@@ -120,7 +120,7 @@ export const StationCard = ({
             data-testid="station-address"
             className="mt-0.5 truncate text-sm text-muted-foreground"
           >
-            {displayBrand} · {station.address}
+            {displayBrand} · {formatStationAddress(station.address)}
           </p>
           {freshness.isStale && freshness.warning ? (
             <p

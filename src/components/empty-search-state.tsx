@@ -1,8 +1,14 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MapPinned, Navigation } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { POPULAR_NSW_SEARCHES, resolvePopularSearch } from "@/lib/postcodes";
+import {
+  loadPostcodes,
+  POPULAR_NSW_SEARCHES,
+  postcodesReady,
+  resolvePopularSearch,
+} from "@/lib/postcodes";
 import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
 
 export function EmptySearchState({
@@ -12,6 +18,13 @@ export function EmptySearchState({
   outsideNsw: boolean;
   locationLabel?: string;
 }) {
+  const [ready, setReady] = useState(postcodesReady);
+
+  useEffect(() => {
+    if (ready) return;
+    void loadPostcodes().then(() => setReady(true));
+  }, [ready]);
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border bg-white px-5 py-8 text-center shadow-sm">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#007DFC]">
@@ -43,7 +56,7 @@ export function EmptySearchState({
       </Link>
       <div className="flex flex-wrap justify-center gap-2">
         {POPULAR_NSW_SEARCHES.map((item) => {
-          const match = resolvePopularSearch(item.query);
+          const match = ready ? resolvePopularSearch(item.query) : undefined;
           if (!match) return null;
           return (
             <Link

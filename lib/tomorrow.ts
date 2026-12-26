@@ -5,6 +5,48 @@ export function formatTomorrowDelta(today: number, tomorrow: number): string {
   return `Tomorrow ${delta.toFixed(0)}c — wait`;
 }
 
+export type TomorrowPriceTone = "drop" | "jump" | "same";
+
+export type TomorrowPriceCallout = {
+  tone: TomorrowPriceTone;
+  delta: number;
+  label: string;
+  detail: string;
+};
+
+export function tomorrowPriceDelta(today: number, tomorrow: number): number {
+  return Math.round((tomorrow - today) * 10) / 10;
+}
+
+export function formatTomorrowPriceCallout(
+  today: number,
+  tomorrow: number,
+  options?: { includeEffectiveCopy?: boolean; omitUnchanged?: boolean },
+): TomorrowPriceCallout | null {
+  const delta = tomorrowPriceDelta(today, tomorrow);
+  const includeEffectiveCopy = options?.includeEffectiveCopy === true;
+  const omitUnchanged = options?.omitUnchanged === true;
+  const detail = includeEffectiveCopy ? "From 6am tomorrow" : "";
+
+  if (Math.abs(delta) < 0.05) {
+    if (omitUnchanged) return null;
+    return {
+      tone: "same",
+      delta: 0,
+      label: "Tomorrow same",
+      detail,
+    };
+  }
+
+  const signed = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}c`;
+  return {
+    tone: delta < 0 ? "drop" : "jump",
+    delta,
+    label: `Tomorrow ${tomorrow.toFixed(1)}c (${signed})`,
+    detail,
+  };
+}
+
 export function perthDateKey(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Australia/Perth",

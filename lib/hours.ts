@@ -124,13 +124,82 @@ export function serializeHours(hours: OpeningHours | null | undefined): string |
   return any ? JSON.stringify(compact) : null;
 }
 
+const COMPACT_SLOT = /^(x|\d{4}-\d{4})$/;
+
+function compactClock(value: string): string {
+  return value.replace(":", "").padStart(4, "0").slice(0, 4);
+}
+
+function expandClock(value: string): string {
+  const digits = value.padStart(4, "0");
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+function compactSlot(slot: DayHours | null | undefined): string {
+  if (!slot) return "x";
+  return `${compactClock(slot.open)}-${compactClock(slot.close)}`;
+}
+
+function expandSlot(token: string): DayHours | null {
+  if (token === "x") return null;
+  const [open, close] = token.split("-");
+  if (!open || !close) return null;
+  return { open: expandClock(open), close: expandClock(close) };
+}
+
+export function isCompactSnapshotHours(value: string): boolean {
+  const text = value.trim();
+  if (text === "24") return true;
+  if (text.startsWith("=") && COMPACT_SLOT.test(text.slice(1))) return true;
+  const parts = text.split("|");
+  return parts.length === WEEKDAYS.length && parts.every((part) => COMPACT_SLOT.test(part));
+}
+
+export function compactHoursForSnapshot(
+  value: string | null | undefined,
+): string | undefined {
+  if (!value) return undefined;
+  if (isCompactSnapshotHours(value)) return value.trim();
+  const hours = parseStoredHours(value);
+  if (!hours) return value;
+  const tokens = WEEKDAYS.map((day) => compactSlot(hours[day]));
+  if (tokens.every((token) => token === "0000-2400")) return "24";
+  if (tokens.every((token) => token === tokens[0])) return `=${tokens[0]}`;
+  return tokens.join("|");
+}
+
+export function expandHoursFromSnapshot(
+  value: string | null | undefined,
+): string | null {
+  if (!value) return null;
+  const text = value.trim();
+  if (!text) return null;
+  if (!isCompactSnapshotHours(text)) return text;
+  if (text === "24") {
+    return serializeHours(
+      Object.fromEntries(
+        WEEKDAYS.map((day) => [day, { open: "00:00", close: "24:00" }]),
+      ) as OpeningHours,
+    );
+  }
+  const tokens = text.startsWith("=")
+    ? Array.from({ length: WEEKDAYS.length }, () => text.slice(1))
+    : text.split("|");
+  const hours: OpeningHours = {};
+  WEEKDAYS.forEach((day, index) => {
+    hours[day] = expandSlot(tokens[index] ?? "x");
+  });
+  return serializeHours(hours);
+}
+
 export function parseStoredHours(value: string | null | undefined): OpeningHours | null {
   if (!value) return null;
+  const expanded = expandHoursFromSnapshot(value) ?? value;
   try {
-    const parsed = JSON.parse(value) as OpeningHours;
+    const parsed = JSON.parse(expanded) as OpeningHours;
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
-    return parseHoursText(value).hours;
+    return parseHoursText(expanded).hours;
   }
 }
 

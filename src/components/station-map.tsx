@@ -15,6 +15,13 @@ import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
 import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
 import { mapPinFreshnessClass } from "@/lib/home-display";
 import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
+import {
+  mapCameraPadding,
+  mapPaddingEquals,
+  pinPriority,
+  pinZIndex,
+  shouldReloadMapStyle,
+} from "@/lib/map-camera";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -23,7 +30,22 @@ const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
 const MAX_MAP_FEATURES = 900;
-const MAP_PADDING = { top: 132, bottom: 168, left: 12, right: 12 };
+function currentMapPadding(container?: HTMLElement | null) {
+  const width =
+    container?.clientWidth ||
+    (typeof window !== "undefined" ? window.innerWidth : 1024);
+  const height =
+    container?.clientHeight ||
+    (typeof window !== "undefined" ? window.innerHeight : 800);
+  return mapCameraPadding({ width, height });
+}
+
+function applyMapPadding(map: MapLibreMap) {
+  const next = currentMapPadding(map.getContainer());
+  if (!mapPaddingEquals(map.getPadding(), next)) {
+    map.setPadding(next);
+  }
+}
 
 export type MapStation = StationWithPricesAndDistance & {
   price: number;
@@ -140,22 +162,30 @@ function createPriceMarker(
 function toGeoJson(
   stations: MapStation[],
   thresholds: { q1: number; median: number },
+  options?: { selectedId?: number | null; cheapestId?: number | null },
 ) {
   return {
     type: "FeatureCollection" as const,
-    features: stations.map((station) => ({
-      type: "Feature" as const,
-      geometry: {
-        type: "Point" as const,
-        coordinates: [station.longitude, station.latitude],
-      },
-      properties: {
-        id: station.id,
-        price: station.price,
-        tone: toneFromThresholds(station.price, thresholds),
-        freshness: station.freshnessTier ?? "fresh",
-      },
-    })),
+    features: stations.map((station) => {
+      const selected = station.id === options?.selectedId;
+      const cheapest = station.id === options?.cheapestId;
+      return {
+        type: "Feature" as const,
+        geometry: {
+          type: "Point" as const,
+          coordinates: [station.longitude, station.latitude],
+        },
+        properties: {
+          id: station.id,
+          price: station.price,
+          tone: toneFromThresholds(station.price, thresholds),
+          freshness: station.freshnessTier ?? "fresh",
+          selected: selected ? 1 : 0,
+          cheapest: cheapest ? 1 : 0,
+          priority: pinPriority({ selected, cheapest }),
+        },
+      };
+    }),
   };
 }
 
@@ -248,7 +278,14 @@ function installStationOverlays(
   dark: boolean,
   origin: { lat: number; lng: number },
 ) {
-  if (map.getSource("stations")) return;
+  if (map.getSource("stations") && map.getLayer("unclustered")) return;
+  if (map.getLayer("unclustered")) map.removeLayer("unclustered");
+  if (map.getLayer("cluster-count")) map.removeLayer("cluster-count");
+  if (map.getLayer("clusters")) map.removeLayer("clusters");
+  if (map.getLayer("origin-marker")) map.removeLayer("origin-marker");
+  if (map.getLayer("origin-halo")) map.removeLayer("origin-halo");
+  if (map.getSource("stations")) map.removeSource("stations");
+  if (map.getSource("origin")) map.removeSource("origin");
 
   map.addSource("stations", {
     type: "geojson",
@@ -359,6 +396,9 @@ function installStationOverlays(
     source: "stations",
     filter: ["!", ["has", "point_count"]],
     maxzoom: PILL_ZOOM,
+    layout: {
+      "circle-sort-key": ["get", "priority"],
+    },
     paint: {
       "circle-radius": 7,
       "circle-color": [
@@ -401,14 +441,31 @@ function installStationOverlays(
   });
 }
 
+function restoreMapAfterStyleLoad(
+  map: MapLibreMap,
+  dark: boolean,
+  origin: { lat: number; lng: number },
+) {
+  try {
+    installStationOverlays(map, dark, origin);
+    map.resize();
+    applyMapPadding(map);
+  } catch {
+    // Style reloads can race the first paint of a cached style; the idle/load
+    // handlers retry overlay install once the style is ready.
+  }
+}
+
 export function StationMap({
   stations,
   origin,
   selectedId,
+  cheapestId,
   hoveredId,
   onSelect,
   onHover,
   onMoveEnd,
+  onUserMoveStart,
   className,
   initialZoom = 13,
   dark = false,
@@ -419,6 +476,7 @@ export function StationMap({
   origin: { lat: number; lng: number };
   lowestPrice?: number;
   selectedId?: number | null;
+  cheapestId?: number | null;
   hoveredId?: number | null;
   onSelect?: (id: number) => void;
   onHover?: (id: number | null) => void;
@@ -428,21 +486,25 @@ export function StationMap({
     zoom: number;
     bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
   }) => void;
+  onUserMoveStart?: () => void;
   className?: string;
   initialZoom?: number;
   dark?: boolean;
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;
 }) {
+  const hostRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Map<number, MarkerRecord>>(new Map());
   const stationsRef = useRef(stations);
   const selectedIdRef = useRef(selectedId);
+  const cheapestIdRef = useRef(cheapestId);
   const hoveredIdRef = useRef(hoveredId);
   const onSelectRef = useRef(onSelect);
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
+  const onUserMoveStartRef = useRef(onUserMoveStart);
   const originRef = useRef(origin);
   const [documentDark, setDocumentDark] = useState(
     () =>
@@ -478,13 +540,26 @@ export function StationMap({
   useEffect(() => {
     stationsRef.current = stations;
     selectedIdRef.current = selectedId;
+    cheapestIdRef.current = cheapestId;
     hoveredIdRef.current = hoveredId;
     onSelectRef.current = onSelect;
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
+    onUserMoveStartRef.current = onUserMoveStart;
     originRef.current = origin;
     darkRef.current = resolvedDark;
-  }, [resolvedDark, hoveredId, onHover, onMoveEnd, onSelect, origin, selectedId, stations]);
+  }, [
+    resolvedDark,
+    cheapestId,
+    hoveredId,
+    onHover,
+    onMoveEnd,
+    onUserMoveStart,
+    onSelect,
+    origin,
+    selectedId,
+    stations,
+  ]);
 
   const emitViewport = (map: MapLibreMap) => {
     const bounds = map.getBounds();
@@ -535,6 +610,7 @@ export function StationMap({
     for (const station of visible) {
       const selected =
         station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
+      const cheapest = station.id === cheapestIdRef.current;
       const tone = toneFromThresholds(station.price, thresholds);
       const freshnessTier = station.freshnessTier ?? "";
       const current = existing.get(station.id);
@@ -548,6 +624,8 @@ export function StationMap({
           station.name,
           freshnessTier,
         );
+        current.element.style.zIndex = pinZIndex({ selected, cheapest });
+        current.element.dataset.pinPriority = pinZIndex({ selected, cheapest });
         current.marker.setLngLat([station.longitude, station.latitude]);
         continue;
       }
@@ -560,6 +638,8 @@ export function StationMap({
         station.name,
         freshnessTier,
       );
+      element.style.zIndex = pinZIndex({ selected, cheapest });
+      element.dataset.pinPriority = pinZIndex({ selected, cheapest });
       element.addEventListener("click", (event) => {
         event.stopPropagation();
         onSelectRef.current?.(station.id);
@@ -595,13 +675,16 @@ export function StationMap({
   const refreshStationData = useCallback(
     (map: MapLibreMap, force = false) => {
       const inView = stationsForMapView(map, stationsRef.current);
-      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}`;
+      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}|${selectedIdRef.current ?? ""}|${cheapestIdRef.current ?? ""}`;
       const prices = inView.map((station) => station.price);
       const thresholds = priceToneThresholds(prices);
       const source = map.getSource("stations") as GeoJSONSource | undefined;
       if (force || key !== stationsDataKeyRef.current) {
         stationsDataKeyRef.current = key;
-        const nextData = toGeoJson(inView, thresholds);
+        const nextData = toGeoJson(inView, thresholds, {
+          selectedId: selectedIdRef.current,
+          cheapestId: cheapestIdRef.current,
+        });
         source?.setData(nextData);
       }
       const originSource = map.getSource("origin") as GeoJSONSource | undefined;
@@ -636,7 +719,9 @@ export function StationMap({
   }, [refreshStationData]);
 
   useEffect(() => {
-    if (!containerRef.current || failed) return;
+    const container = containerRef.current;
+    const host = hostRef.current;
+    if (!container || failed) return;
 
     let cancelled = false;
     let map: MapLibreMap | undefined;
@@ -673,7 +758,7 @@ export function StationMap({
     try {
       const camera = cameraRef.current;
       map = new MapLibreMap({
-        container: containerRef.current,
+        container,
         style: mapStyleUrl(darkRef.current),
         center: camera?.center ?? [originRef.current.lng, originRef.current.lat],
         zoom: camera?.zoom ?? initialZoom,
@@ -685,10 +770,13 @@ export function StationMap({
       if (window.matchMedia("(min-width: 768px)").matches) {
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
       }
-      map.setPadding(MAP_PADDING);
+      map.resize();
+      applyMapPadding(map);
       mapRef.current = map;
-      (containerRef.current as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap =
-        map;
+      (container as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap = map;
+      if (host) {
+        (host as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap = map;
+      }
 
       map.on("load", () => {
         if (cancelled || !map) return;
@@ -729,6 +817,9 @@ export function StationMap({
       markers.clear();
       map?.remove();
       mapRef.current = null;
+      if (host) {
+        delete (host as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap;
+      }
       setReady(false);
     };
   }, [failed, initialZoom, refreshStationData]);
@@ -737,28 +828,35 @@ export function StationMap({
     const map = mapRef.current;
     if (!map || !ready) return;
     const nextStyle = mapStyleUrl(resolvedDark);
-    if (styleUrlRef.current === nextStyle) return;
+    if (!shouldReloadMapStyle(styleUrlRef.current, nextStyle)) return;
 
     const camera = readCamera(map);
     cameraRef.current = camera;
     styleUrlRef.current = nextStyle;
-    map.setStyle(nextStyle);
 
-    const onStyleLoad = () => {
+    let settled = false;
+    const finishStyleReload = () => {
+      if (settled) return;
       const current = mapRef.current;
       if (!current) return;
-      installStationOverlays(current, resolvedDark, originRef.current);
+      settled = true;
+      restoreMapAfterStyleLoad(current, resolvedDark, originRef.current);
       stationsDataKeyRef.current = "";
       restoreCamera(current, cameraRef.current);
-      current.setPadding(MAP_PADDING);
-        refreshStationData(current, true);
-        emitViewport(current);
-        setStyleEpoch((value) => value + 1);
+      refreshStationData(current, true);
+      emitViewport(current);
+      setStyleEpoch((value) => value + 1);
     };
 
-    map.once("style.load", onStyleLoad);
+    map.on("style.load", finishStyleReload);
+    map.setStyle(nextStyle);
+    const fallback = window.setTimeout(() => {
+      finishStyleReload();
+    }, 1200);
+
     return () => {
-      map.off("style.load", onStyleLoad);
+      window.clearTimeout(fallback);
+      map.off("style.load", finishStyleReload);
     };
   }, [resolvedDark, ready, refreshStationData]);
 
@@ -768,16 +866,22 @@ export function StationMap({
     if (fitBounds) {
       if (appliedFitKeyRef.current === fitKey) return;
       appliedFitKeyRef.current = fitKey;
-      map.fitBounds(
-        [
-          [fitBounds.minLng, fitBounds.minLat],
-          [fitBounds.maxLng, fitBounds.maxLat],
-        ],
-        {
+      applyMapPadding(map);
+      const bounds: [[number, number], [number, number]] = [
+        [fitBounds.minLng, fitBounds.minLat],
+        [fitBounds.maxLng, fitBounds.maxLat],
+      ];
+      if (map.cameraForBounds(bounds, { maxZoom: 14 })) {
+        map.fitBounds(bounds, {
           duration: 400,
           maxZoom: 14,
-        },
-      );
+        });
+      } else {
+        map.easeTo({
+          center: [origin.lng, origin.lat],
+          duration: 400,
+        });
+      }
       return;
     }
     const previousOrigin = appliedOriginRef.current;
@@ -791,20 +895,53 @@ export function StationMap({
     }
     appliedOriginRef.current = { lat: origin.lat, lng: origin.lng };
     appliedFitKeyRef.current = fitKey;
-    map.easeTo({ center: [origin.lng, origin.lat], duration: 400 });
+    applyMapPadding(map);
+    map.easeTo({
+      center: [origin.lng, origin.lat],
+      duration: 400,
+    });
   }, [fitBounds, fitKey, origin.lat, origin.lng, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
     refreshStationData(map);
-  }, [stations, origin.lat, origin.lng, ready, styleEpoch, refreshStationData]);
+  }, [stations, origin.lat, origin.lng, ready, styleEpoch, selectedId, cheapestId, refreshStationData]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
     scheduleMarkerSync();
-  }, [selectedId, hoveredId, ready, scheduleMarkerSync]);
+  }, [selectedId, cheapestId, hoveredId, ready, scheduleMarkerSync]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !ready || !container) return;
+    const resize = () => {
+      map.resize();
+      applyMapPadding(map);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    window.addEventListener("resize", resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [ready, styleEpoch]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || selectedId == null) return;
+    const station = stationsRef.current.find((row) => row.id === selectedId);
+    if (!station) return;
+    applyMapPadding(map);
+    map.easeTo({
+      center: [station.longitude, station.latitude],
+      duration: 400,
+    });
+  }, [selectedId, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -819,12 +956,17 @@ export function StationMap({
     const onZoomEnd = () => {
       scheduleStationRefresh();
     };
+    const onDragStart = () => {
+      onUserMoveStartRef.current?.();
+    };
 
     map.on("moveend", onMoveEndInternal);
     map.on("zoomend", onZoomEnd);
+    map.on("dragstart", onDragStart);
     return () => {
       map.off("moveend", onMoveEndInternal);
       map.off("zoomend", onZoomEnd);
+      map.off("dragstart", onDragStart);
     };
   }, [ready, styleEpoch, scheduleStationRefresh]);
 
@@ -844,13 +986,14 @@ export function StationMap({
 
   return (
     <div
-      ref={containerRef}
+      ref={hostRef}
       className={cn(
-        "h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
-        resolvedDark && "bg-slate-950",
+        "relative h-full min-h-[240px] overflow-hidden bg-background dark:bg-slate-950",
         className,
       )}
       data-testid="station-map"
-    />
+    >
+      <div ref={containerRef} className="h-full w-full" />
+    </div>
   );
 }

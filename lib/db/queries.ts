@@ -4,10 +4,12 @@ import {
   currentPrices,
   prices,
   stations,
+  tomorrowPrices,
   type Price,
   type Station,
   type StationWithPricesAndDistance,
 } from "./schema";
+import { isActiveWaTomorrowDate } from "../tomorrow";
 import { haversineDistance } from "../utils";
 import {
   chunkArray,
@@ -133,6 +135,7 @@ export async function getLatestPricesForStations(
 export async function getStationWithLatestPrices(id: number): Promise<
   | (Station & {
       prices: Price[];
+      tomorrow?: Record<string, number>;
     })
   | undefined
 > {
@@ -142,7 +145,25 @@ export async function getStationWithLatestPrices(id: number): Promise<
   }
 
   const latestPrices = await getLatestPricesForStations([station.code]);
-  return { ...station, prices: latestPrices };
+  if (station.state !== "WA") {
+    return { ...station, prices: latestPrices };
+  }
+
+  const tomorrowRows = await db
+    .select()
+    .from(tomorrowPrices)
+    .where(eq(tomorrowPrices.stationCode, station.code));
+  const tomorrow: Record<string, number> = {};
+  for (const row of tomorrowRows) {
+    if (!isActiveWaTomorrowDate(row.effectiveDate)) continue;
+    tomorrow[row.fuelType] = row.price;
+  }
+
+  return {
+    ...station,
+    prices: latestPrices,
+    ...(Object.keys(tomorrow).length > 0 ? { tomorrow } : {}),
+  };
 }
 
 function boundingBox(lat: number, lng: number, radiusKm: number) {

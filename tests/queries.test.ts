@@ -100,4 +100,11 @@ describe("search queries", () => {
     expect(station?.name).toBe("Bondi Beach 7-Eleven");
     expect(station?.prices.length).toBe(6);
   });
+
+  it("includes active WA tomorrow prices on the station page payload", async () => {
+    const { getStationWithLatestPrices } = await import("../lib/db/queries");
+    const station = await getStationWithLatestPrices(62);
+    expect(station?.state).toBe("WA");
+    expect(station?.tomorrow?.U91).toBeGreaterThan(0);
+  });
 });

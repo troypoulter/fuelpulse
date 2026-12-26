@@ -10,6 +10,7 @@ import {
 } from "./states";
 import { sanitizeSnapshotStations } from "./price-freshness";
 import { isActiveWaTomorrowDate } from "./tomorrow";
+import { compactHoursForSnapshot } from "./hours";
 
 export const SNAPSHOT_CACHE_CONTROL =
   "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
@@ -88,9 +89,20 @@ function compactStation(row: {
     prices: {},
     updated: {},
   };
-  if (row.openingHours) station.hours = row.openingHours;
+  const compactHours = compactHoursForSnapshot(row.openingHours);
+  if (compactHours) station.hours = compactHours;
   if (row.is24Hours === true || row.is24Hours === 1) station.h24 = 1;
   return station;
+}
+
+export function compactSnapshotStationHours(
+  stationsPayload: SnapshotStation[],
+): SnapshotStation[] {
+  return stationsPayload.map((station) => {
+    if (!station.hours) return station;
+    const hours = compactHoursForSnapshot(station.hours);
+    return hours && hours !== station.hours ? { ...station, hours } : station;
+  });
 }
 
 async function overlayActiveTomorrowPrices(
@@ -155,7 +167,9 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
     station.tomorrow[price.fuelType] = price.price;
   }
 
-  const stationsPayload = sanitizeSnapshotStations([...byCode.values()]);
+  const stationsPayload = compactSnapshotStationHours(
+    sanitizeSnapshotStations([...byCode.values()]),
+  );
   const updatedAt = new Date().toISOString();
   const body = {
     state,
@@ -197,7 +211,9 @@ export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
 
   if (cached) {
     const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
-    const sanitized = sanitizeSnapshotStations(payload.stations ?? []);
+    const sanitized = compactSnapshotStationHours(
+      sanitizeSnapshotStations(payload.stations ?? []),
+    );
     const stations = await overlayActiveTomorrowPrices(state, sanitized);
     const filtered = {
       ...payload,

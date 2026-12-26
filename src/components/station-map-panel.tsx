@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ClientOnly } from "@tanstack/react-router";
 import type { MapStation } from "./station-map";
 
@@ -14,11 +14,35 @@ function MapFallback() {
   );
 }
 
+function useDocumentDarkMode(explicitDark?: boolean): boolean {
+  const [documentDark, setDocumentDark] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("dark"),
+  );
+
+  useEffect(() => {
+    const sync = () => {
+      setDocumentDark(document.documentElement.classList.contains("dark"));
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return Boolean(explicitDark) || documentDark;
+}
+
 export function StationMapPanel(props: {
   stations: MapStation[];
   origin: { lat: number; lng: number };
   lowestPrice?: number;
   selectedId?: number | null;
+  cheapestId?: number | null;
   hoveredId?: number | null;
   onSelect?: (id: number) => void;
   onHover?: (id: number | null) => void;
@@ -28,16 +52,14 @@ export function StationMapPanel(props: {
     zoom: number;
     bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
   }) => void;
+  onUserMoveStart?: () => void;
   className?: string;
   initialZoom?: number;
   dark?: boolean;
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;
 }) {
-  const documentDark =
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("dark");
-  const dark = Boolean(props.dark) || documentDark;
+  const dark = useDocumentDarkMode(props.dark);
 
   return (
     <ClientOnly fallback={<MapFallback />}>

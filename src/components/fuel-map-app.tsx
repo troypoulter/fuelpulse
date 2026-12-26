@@ -57,12 +57,12 @@ import {
   hydrateInitialSnapshot,
   loadInitialStateSnapshot,
   loadStateSnapshot,
-  prefetchRemainingActiveStates,
   readCachedState,
   resolveInitialState,
+  statesToLoadOnDemand,
   type CachedStateSnapshot,
 } from "@/lib/snapshot-client";
-import { stateFromLatLng, statesOverlappingBounds, type AuState } from "@/lib/states";
+import { stateFromLatLng, type AuState } from "@/lib/states";
 import { applyTheme, cycleTheme, resolveTheme } from "@/lib/theme";
 import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
 import {
@@ -78,7 +78,7 @@ import {
   netPriceForStation,
 } from "@/lib/discounts";
 import { octaneUpgradeHint } from "@/lib/octane";
-import { formatTomorrowDelta } from "@/lib/tomorrow";
+import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 import {
   DEFAULT_STATION_FILTERS,
   filtersActive,
@@ -204,6 +204,7 @@ export function FuelMapApp({
     bounds: Bounds;
   } | null>(null);
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
+  const searchBoundsLockRef = useRef(false);
   const sheetPanelRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -306,11 +307,17 @@ export function FuelMapApp({
       setGeoHint(null);
       setSearchPad(DEFAULT_SEARCH_PAD);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
-      const nextBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      const filterBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      const cameraBounds = boundsAroundPoint(
+        nextLat,
+        nextLng,
+        DEFAULT_SEARCH_PAD,
+      );
       pendingSearchRef.current = { lat: nextLat, lng: nextLng };
+      searchBoundsLockRef.current = true;
       setActiveState(state);
-      setBounds(nextBounds);
-      setFitBounds(nextBounds);
+      setBounds(filterBounds);
+      setFitBounds(cameraBounds);
       setFitKey((current) => current + 1);
       const next = writePrefs({
         lastLat: nextLat,
@@ -352,10 +359,9 @@ export function FuelMapApp({
   const ensureViewportSnapshots = useCallback(
     (bounds: Bounds, lat: number, lng: number) => {
       const loaded = new Set(snapshotsRef.current.map((snapshot) => snapshot.state));
-      const states = new Set(statesOverlappingBounds(bounds));
-      states.add(stateFromLatLng(lat, lng));
+      const states = statesToLoadOnDemand({ loaded, bounds, lat, lng });
       for (const state of states) {
-        if (loaded.has(state) || snapshotLoadsRef.current.has(state)) continue;
+        if (snapshotLoadsRef.current.has(state)) continue;
         snapshotLoadsRef.current.add(state);
         void loadStateSnapshot(state)
           .then((snapshot) => {
@@ -391,11 +397,15 @@ export function FuelMapApp({
         if (!pending) return;
         setViewLat(pending.lat);
         setViewLng(pending.lng);
-        setBounds((current) =>
-          boundsEqual(current, pending.bounds) ? current : pending.bounds,
-        );
+        if (!searchBoundsLockRef.current) {
+          setBounds((current) =>
+            boundsEqual(current, pending.bounds) ? current : pending.bounds,
+          );
+        }
       }, VIEWPORT_DEBOUNCE_MS);
-      setBounds((current) => current ?? next.bounds);
+      if (!searchBoundsLockRef.current) {
+        setBounds((current) => current ?? next.bounds);
+      }
     },
     [ensureViewportSnapshots],
   );
@@ -423,10 +433,6 @@ export function FuelMapApp({
 
       afterFirstPaint(() => {
         if (cancelled) return;
-        void prefetchRemainingActiveStates(initial.state, (snapshot) => {
-          if (!cancelled) mergeSnapshot(snapshot);
-        });
-
         if (hadStoredState) return;
         void detectGeoState().then((geoState) => {
           if (cancelled || !geoState || geoState === initial.state) return;
@@ -759,6 +765,7 @@ export function FuelMapApp({
   const zoomOutToFindStations = () => {
     const nextPad = Math.min(searchPad * 2.2, 0.45);
     setSearchPad(nextPad);
+    searchBoundsLockRef.current = false;
     const nextBounds = boundsAroundPoint(viewLat, viewLng, nextPad);
     setBounds(nextBounds);
     setFitBounds(nextBounds);
@@ -865,11 +872,15 @@ export function FuelMapApp({
         origin={{ lat, lng }}
         lowestPrice={lowestPrice}
         selectedId={selectedId}
+        cheapestId={cheapest?.id ?? null}
         onSelect={(id) => {
           setSelectedId(id);
           setSheet("station");
         }}
         onMoveEnd={handleMoveEnd}
+        onUserMoveStart={() => {
+          searchBoundsLockRef.current = false;
+        }}
         className="absolute inset-0 h-full rounded-none"
         initialZoom={13}
         dark={theme === "dark"}
@@ -1078,6 +1089,15 @@ export function FuelMapApp({
                       <div className="mt-0.5">
                         <FuelFreshnessBadge freshness={cheapestFreshness} />
                       </div>
+                    ) : null}
+                    {cheapest.state === "WA" ? (
+                      <TomorrowPricePill
+                        today={stationPumpPrice(cheapest, fuelType) ?? cheapestNet}
+                        tomorrow={snapshotById.get(cheapest.id)?.tomorrow?.[fuelType]}
+                        compact
+                        omitUnchanged
+                        testId="cheapest-tomorrow-price"
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -1361,6 +1381,8 @@ export function FuelMapApp({
                       tankSize={tankSize}
                       displayPrice={stationNetPrice(station, fuelType, prefs.discounts)}
                       pumpPrice={stationPumpPrice(station, fuelType)}
+                      tomorrowPrice={snapshotById.get(station.id)?.tomorrow?.[fuelType]}
+                      showTomorrowPrice={station.state === "WA"}
                       verdict={verdictFor(stationNetPrice(station, fuelType, prefs.discounts))}
                       selected={station.id === selectedId}
                       favourite={prefs.favourites.includes(station.id)}
@@ -1567,9 +1589,11 @@ function StationSheet({
         </p>
       ) : null}
       {tomorrowPrice !== undefined ? (
-        <p data-testid="tomorrow-price" className="mt-1 text-xs text-muted-foreground">
-          {formatTomorrowDelta(pump, tomorrowPrice)}
-        </p>
+        <TomorrowPricePill
+          today={pump}
+          tomorrow={tomorrowPrice}
+          includeEffectiveCopy
+        />
       ) : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <a

@@ -152,6 +152,16 @@ test.describe("Preview deployment smoke", () => {
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
       timeout: 20_000,
     });
+    await expect
+      .poll(async () => {
+        const camera = await readMapCamera(page);
+        if (!camera) return false;
+        return (
+          Math.abs(camera.lat - HORNSBY.lat) < 0.08 &&
+          Math.abs(camera.lng - HORNSBY.lng) < 0.08
+        );
+      }, { timeout: 20_000 })
+      .toBeTruthy();
     const priceText = await page
       .getByTestId("cheapest-nearby")
       .locator("p.font-mono")
@@ -162,14 +172,21 @@ test.describe("Preview deployment smoke", () => {
     await expect(page.getByTestId("station-card").first()).toBeVisible({
       timeout: 20_000,
     });
-    const addresses = await page
-      .getByTestId("station-card")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLElement).innerText),
-      );
-    expect(addresses.some((text) => /Hornsby|Asquith|Waitara|Normanhurst/i.test(text))).toBe(
-      true,
-    );
+    await expect
+      .poll(
+        async () => {
+          const addresses = await page
+            .getByTestId("station-card")
+            .evaluateAll((nodes) =>
+              nodes.map((node) => (node as HTMLElement).innerText),
+            );
+          return addresses.some((text) =>
+            /Hornsby|Asquith|Waitara|Normanhurst/i.test(text),
+          );
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
     await assertNoHorizontalOverflow(page);
   });
 

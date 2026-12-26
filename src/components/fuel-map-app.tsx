@@ -171,6 +171,7 @@ export function FuelMapApp({
     lng: number;
     bounds: Bounds;
   } | null>(null);
+  const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -267,8 +268,11 @@ export function FuelMapApp({
       setRegionOverride(null);
       if (nextLocation) setLocation(nextLocation);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
+      const nextBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
+      pendingSearchRef.current = { lat: nextLat, lng: nextLng };
       setActiveState(state);
-      setFitBounds(areaBounds ?? boundsAroundPoint(nextLat, nextLng));
+      setBounds(nextBounds);
+      setFitBounds(nextBounds);
       setFitKey((current) => current + 1);
       const next = writePrefs({
         lastLat: nextLat,
@@ -330,6 +334,14 @@ export function FuelMapApp({
 
   const handleMoveEnd = useCallback(
     (next: { lat: number; lng: number; bounds: Bounds }) => {
+      const pendingSearch = pendingSearchRef.current;
+      if (pendingSearch) {
+        const nearSearch =
+          Math.abs(next.lat - pendingSearch.lat) < 0.08 &&
+          Math.abs(next.lng - pendingSearch.lng) < 0.08;
+        if (!nearSearch) return;
+        pendingSearchRef.current = null;
+      }
       viewportPendingRef.current = next;
       ensureViewportSnapshots(next.bounds, next.lat, next.lng);
 

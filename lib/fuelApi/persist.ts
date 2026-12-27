@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db";
 import {
@@ -26,8 +26,11 @@ export {
 
 const BATCH_SIZE = 200;
 export const PRUNE_STATION_BATCH_SIZE = 300;
-export const PRUNE_DELETE_BATCH_SIZE = 100;
+/** Simple pair deletes per `db.batch()` call (avoids SQLite OR expression depth limits). */
+export const PRUNE_PAIR_DELETE_BATCH_SIZE = 25;
 const SQL_STATEMENT_BATCH_SIZE = 10;
+
+type StationFuelPair = { stationCode: string; fuelType: string };
 
 type CurrentPriceSnapshot = {
   price: number;
@@ -43,6 +46,36 @@ async function runStatementBatches(statements: BatchItem<"sqlite">[]) {
     }
     await db.batch(group as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   }
+}
+
+async function batchDeleteStationFuelPairs(
+  pairs: StationFuelPair[],
+  table: typeof currentPrices | typeof tomorrowPrices,
+): Promise<number> {
+  let pruned = 0;
+  for (const group of chunkArray(pairs, PRUNE_PAIR_DELETE_BATCH_SIZE)) {
+    if (group.length === 0) continue;
+    const statements = group.map((row) =>
+      db.delete(table).where(
+        and(
+          eq(table.stationCode, row.stationCode),
+          eq(table.fuelType, row.fuelType),
+        ),
+      ),
+    );
+    if (statements.length === 1) {
+      const result = await statements[0]!;
+      pruned += Number(result.rowsAffected ?? 1);
+      continue;
+    }
+    const results = await db.batch(
+      statements as unknown as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+    );
+    for (const result of results) {
+      pruned += Number(result.rowsAffected ?? 1);
+    }
+  }
+  return pruned;
 }
 
 export async function countActiveStationsForSource(
@@ -255,21 +288,7 @@ export async function pruneWithdrawnTomorrowPrices(
     (row) => !keep.has(`${row.stationCode}|${row.fuelType}`),
   );
 
-  let pruned = 0;
-  for (const deleteBatch of chunkArray(toDelete, PRUNE_DELETE_BATCH_SIZE)) {
-    if (deleteBatch.length === 0) continue;
-    const result = await db.delete(tomorrowPrices).where(
-      or(
-        ...deleteBatch.map((row) =>
-          and(
-            eq(tomorrowPrices.stationCode, row.stationCode),
-            eq(tomorrowPrices.fuelType, row.fuelType),
-          ),
-        ),
-      ),
-    );
-    pruned += Number(result.rowsAffected ?? deleteBatch.length);
-  }
+  const pruned = await batchDeleteStationFuelPairs(toDelete, tomorrowPrices);
   return { pruned };
 }
 
@@ -349,20 +368,7 @@ export async function pruneUnreportedFuelsForReports(
       toDelete.push({ stationCode: row.stationCode, fuelType: row.fuelType });
     }
 
-    for (const deleteBatch of chunkArray(toDelete, PRUNE_DELETE_BATCH_SIZE)) {
-      if (deleteBatch.length === 0) continue;
-      const result = await db.delete(currentPrices).where(
-        or(
-          ...deleteBatch.map((row) =>
-            and(
-              eq(currentPrices.stationCode, row.stationCode),
-              eq(currentPrices.fuelType, row.fuelType),
-            ),
-          ),
-        ),
-      );
-      pruned += Number(result.rowsAffected ?? deleteBatch.length);
-    }
+    pruned += await batchDeleteStationFuelPairs(toDelete, currentPrices);
   }
 
   return { pruned };

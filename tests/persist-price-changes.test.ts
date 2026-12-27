@@ -111,16 +111,19 @@ describe("persistPriceChanges", () => {
   });
 });
 
-describe("pruneWithdrawnTomorrowPrices", () => {
-  it("deletes withdrawn rows in batches instead of one delete per row", async () => {
+describe("safe batched pair deletes", () => {
+  it("pruneWithdrawnTomorrowPrices uses db.batch with at most PRUNE_PAIR_DELETE_BATCH_SIZE deletes", async () => {
     const isolated = await createIsolatedExampleDb();
+    process.env.DATABASE_URL = isolated.url;
+    process.env.DATABASE_AUTH_TOKEN = "notarealtoken";
+    vi.resetModules();
     const client = createClient({
       url: isolated.url,
       authToken: "notarealtoken",
     });
     const persist = await import("../lib/fuelApi/persist");
     const dbModule = await import("../lib/db");
-    const deleteSpy = vi.spyOn(dbModule.db, "delete");
+    const batchSpy = vi.spyOn(dbModule.db, "batch");
 
     try {
       const stations = await client.execute(
@@ -144,7 +147,7 @@ describe("pruneWithdrawnTomorrowPrices", () => {
       const totalBefore = Number(remainingBefore.rows[0]?.count ?? 0);
       expect(totalBefore).toBeGreaterThanOrEqual(2);
 
-      deleteSpy.mockClear();
+      batchSpy.mockClear();
       const keepCode = codes[0]!;
       const result = await persist.pruneWithdrawnTomorrowPrices("WA", [
         {
@@ -158,11 +161,76 @@ describe("pruneWithdrawnTomorrowPrices", () => {
       ]);
 
       expect(result.pruned).toBe(totalBefore - 1);
-      if (result.pruned > 1) {
-        expect(deleteSpy.mock.calls.length).toBeLessThan(result.pruned);
+      for (const call of batchSpy.mock.calls) {
+        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(
+          persist.PRUNE_PAIR_DELETE_BATCH_SIZE,
+        );
       }
     } finally {
-      deleteSpy.mockRestore();
+      batchSpy.mockRestore();
+      client.close();
+      await isolated.cleanup();
+    }
+  });
+
+  it("pruneUnreportedFuelsForReports batch-deletes without large OR trees", async () => {
+    const isolated = await createIsolatedExampleDb();
+    process.env.DATABASE_URL = isolated.url;
+    process.env.DATABASE_AUTH_TOKEN = "notarealtoken";
+    vi.resetModules();
+    const client = createClient({
+      url: isolated.url,
+      authToken: "notarealtoken",
+    });
+    const persist = await import("../lib/fuelApi/persist");
+    const dbModule = await import("../lib/db");
+    const batchSpy = vi.spyOn(dbModule.db, "batch");
+
+    const stationCode = "NSW-PAIR-DELETE-TEST";
+    const fuels = [
+      "U91",
+      "P95",
+      "P98",
+      "DL",
+      "PDL",
+      "LPG",
+      "E10",
+      "E85",
+      "B20",
+      "EV",
+    ] as const;
+
+    try {
+      await client.execute({
+        sql: `INSERT INTO stations (id, name, address, code, brand, latitude, longitude, source, isActive)
+              VALUES (9999901, 'Test', '1 Test St', ?, 'BP', -33.8, 151.0, 'nsw_fuelcheck', 1)
+              ON CONFLICT(code) DO UPDATE SET isActive = 1`,
+        args: [stationCode],
+      });
+
+      for (const fuelType of fuels) {
+        await client.execute({
+          sql: `INSERT INTO current_prices (stationCode, fuelType, price, state, lastUpdatedUTC)
+                VALUES (?, ?, 199.9, 'NSW', '2026-12-26T00:00:00.000Z')
+                ON CONFLICT(stationCode, fuelType) DO UPDATE SET price = excluded.price`,
+          args: [stationCode, fuelType],
+        });
+      }
+
+      batchSpy.mockClear();
+      const result = await persist.pruneUnreportedFuelsForReports([
+        { stationCode, fuels: ["E10"] },
+      ]);
+
+      expect(result.pruned).toBe(fuels.length - 1);
+      expect(batchSpy.mock.calls.length).toBeGreaterThan(0);
+      for (const call of batchSpy.mock.calls) {
+        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(
+          persist.PRUNE_PAIR_DELETE_BATCH_SIZE,
+        );
+      }
+    } finally {
+      batchSpy.mockRestore();
       client.close();
       await isolated.cleanup();
     }

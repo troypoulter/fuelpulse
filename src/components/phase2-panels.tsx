@@ -12,6 +12,7 @@ import {
   type PriceRegion,
 } from "@/lib/regions";
 import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
+import { ShareLinkButton } from "@/src/components/share-link-button";
 import {
   cheapestHistoryDay,
   formatHistoryDay,
@@ -191,6 +192,8 @@ export function PriceCycleSheet({
   stationPrice,
   onRegionChange,
   onFuelTypeChange,
+  onDaysChange,
+  initialDays = DEFAULT_HISTORY_DAYS,
   onClose,
   layout = "sheet",
 }: {
@@ -201,10 +204,12 @@ export function PriceCycleSheet({
   stationPrice?: number | null;
   onRegionChange: (region: string) => void;
   onFuelTypeChange?: (fuelType: string) => void;
+  onDaysChange?: (days: 30 | 90) => void;
+  initialDays?: 30 | 90;
   onClose: () => void;
   layout?: "sheet" | "page";
 }) {
-  const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
+  const [days, setDays] = useState<30 | 90>(initialDays);
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
@@ -222,6 +227,10 @@ export function PriceCycleSheet({
   const weekDelta = payload?.series ? weeklyAverageDelta(payload.series) : null;
   const todayAvg = payload?.series.at(-1)?.median ?? payload?.stats?.average ?? null;
   const pageLayout = layout === "page";
+
+  useEffect(() => {
+    setDays(initialDays);
+  }, [initialDays]);
 
   useEffect(() => {
     let cancelled = false;
@@ -350,12 +359,21 @@ export function PriceCycleSheet({
                 "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
                 days === value ? "border-foreground bg-foreground text-background" : "border-border",
               )}
-              onClick={() => setDays(value as 30 | 90)}
+              onClick={() => {
+                const next = value as 30 | 90;
+                setDays(next);
+                onDaysChange?.(next);
+              }}
             >
               {value}d
             </button>
           ))}
         </div>
+        {pageLayout ? (
+          <div className="mt-3 flex justify-end">
+            <ShareLinkButton testId="trends-share-link" />
+          </div>
+        ) : null}
       </div>
       <div
         className={cn(

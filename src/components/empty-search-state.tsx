@@ -9,7 +9,8 @@ import {
   postcodesReady,
   resolvePopularSearch,
 } from "@/lib/postcodes";
-import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
+import { DEFAULT_SEARCH_FILTERS } from "@/lib/search-defaults";
+import { appSearch, sydneyAppSearch } from "@/lib/url-state";
 
 export function EmptySearchState({
   outsideNsw,
@@ -48,7 +49,7 @@ export function EmptySearchState({
       </div>
       <Link
         to="/search"
-        search={SYDNEY_SEARCH}
+        search={sydneyAppSearch()}
         className={cn(buttonVariants(), "w-full sm:w-auto")}
       >
         <Navigation className="mr-1 h-4 w-4" />
@@ -62,12 +63,14 @@ export function EmptySearchState({
             <Link
               key={item.label}
               to="/search"
-              search={{
+              search={appSearch({
                 lat: match.lat,
-                long: match.lng,
-                location: match.label,
-                ...DEFAULT_SEARCH_FILTERS,
-              }}
+                lng: match.lng,
+                q: match.label,
+                fuel: DEFAULT_SEARCH_FILTERS.fuelType,
+                tank: DEFAULT_SEARCH_FILTERS.tankSize,
+                sort: DEFAULT_SEARCH_FILTERS.sortBy,
+              })}
               className="rounded-full border bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-[#007DFC] hover:text-[#007DFC]"
             >
               {item.label}

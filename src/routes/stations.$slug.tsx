@@ -6,7 +6,8 @@ import { fetchStationDetails } from "@/src/server/fuel";
 import { RouteErrorState } from "@/src/components/error-state";
 import { StationMapPanel } from "@/src/components/station-map-panel";
 import { formatDistanceToNow } from "date-fns";
-import { LAST_SEARCH_STORAGE_KEY, SYDNEY_SEARCH } from "@/lib/search-defaults";
+import { LAST_SEARCH_STORAGE_KEY } from "@/lib/search-defaults";
+import { sydneyAppSearch } from "@/lib/url-state";
 import { directionsUrl } from "@/lib/directions";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/src/components/brand-logo";
@@ -100,7 +101,7 @@ function StationPage() {
       router.history.back();
       return;
     }
-    void router.navigate({ to: "/search", search: SYDNEY_SEARCH });
+    void router.navigate({ to: "/search", search: sydneyAppSearch() });
   };
 
   if (!station) {
@@ -124,7 +125,7 @@ function StationPage() {
             That station is not in the current Fuel Pulse listings.
           </p>
           <Button className="mt-4" asChild>
-            <Link to="/search" search={SYDNEY_SEARCH}>
+            <Link to="/search" search={sydneyAppSearch()}>
               Back to search
             </Link>
           </Button>

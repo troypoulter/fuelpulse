@@ -67,7 +67,7 @@ import {
 } from "@/lib/snapshot-client";
 import { stateFromLatLng, type AuState } from "@/lib/states";
 import { applyTheme, cycleTheme, resolveTheme } from "@/lib/theme";
-import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
+import { SYDNEY_SEARCH } from "@/lib/search-defaults";
 import {
   boundsAroundPoint,
   boundsForPostcodeMatch,
@@ -98,7 +98,22 @@ import {
   type PriceVerdict,
 } from "@/lib/verdict";
 import { CycleSparkline } from "@/src/components/cycle-sparkline";
-
+import { ShareLinkButton } from "@/src/components/share-link-button";
+import {
+  DEFAULT_APP_URL_STATE,
+  filtersFromUrlState,
+  urlStateHasViewport,
+  appUrlStateFromRuntime,
+  serializeAppUrlSearch,
+  type AppTab,
+  type AppUrlState,
+  appSearch,
+  type MapFuelCode,
+} from "@/lib/url-state";
+import {
+  useAppUrlNavigation,
+  type RuntimeUrlSnapshot,
+} from "@/src/hooks/use-app-url-sync";
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
 const VIEWPORT_DEBOUNCE_MS = 120;
@@ -135,7 +150,6 @@ type Bounds = {
 };
 
 type SheetKind = "none" | "station";
-type AppTab = "map" | "list" | "trends" | "saved";
 
 function boundsEqual(left: Bounds | null, right: Bounds) {
   if (!left) return false;
@@ -149,31 +163,28 @@ function boundsEqual(left: Bounds | null, right: Bounds) {
 }
 
 export function FuelMapApp({
-  initialSearch,
+  urlState = DEFAULT_APP_URL_STATE,
+  routePath = "/",
 }: {
-  initialSearch?: {
-    lat?: number;
-    long?: number;
-    fuelType?: string;
-    radius?: number;
-    tankSize?: number;
-    sortBy?: string;
-    location?: string;
-  };
+  urlState?: AppUrlState;
+  routePath?: "/" | "/search";
 }) {
+  const { commit, markSheetPushed, closeSheetWithHistory, seedSerialized } =
+    useAppUrlNavigation(routePath);
+  const viewportFromUrl = urlStateHasViewport(urlState);
   const [prefs, setPrefs] = useState<FuelPrefs>(DEFAULT_PREFS);
-  const [lat, setLat] = useState(initialSearch?.lat ?? SYDNEY_SEARCH.lat);
-  const [lng, setLng] = useState(initialSearch?.long ?? SYDNEY_SEARCH.long);
+  const [lat, setLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
+  const [lng, setLng] = useState(urlState.lng ?? SYDNEY_SEARCH.long);
   const [location, setLocation] = useState(
-    initialSearch?.location ?? "Sydney NSW 2000",
+    urlState.q ?? "Sydney NSW 2000",
   );
-  const [fuelType, setFuelType] = useState(
-    initialSearch?.fuelType ?? DEFAULT_SEARCH_FILTERS.fuelType,
-  );
-  const [tankSize, setTankSize] = useState(initialSearch?.tankSize ?? 50);
-  const [radius] = useState(initialSearch?.radius ?? 8);
-  const [sortBy, setSortBy] = useState(initialSearch?.sortBy ?? "price");
-  const [tab, setTab] = useState<AppTab>("map");
+  const [fuelType, setFuelType] = useState(urlState.fuel);
+  const [tankSize, setTankSize] = useState(urlState.tank);
+  const [radius] = useState(8);
+  const [sortBy, setSortBy] = useState(urlState.sort);
+  const [tab, setTab] = useState<AppTab>(urlState.tab);
+  const [trendsRange, setTrendsRange] = useState<30 | 90>(urlState.range);
+  const [mapZoom, setMapZoom] = useState(urlState.z ?? 13);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [peekOpen, setPeekOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>("none");
@@ -183,8 +194,8 @@ export function FuelMapApp({
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
   const [bounds, setBounds] = useState<Bounds | null>(() => {
-    const startLat = initialSearch?.lat ?? SYDNEY_SEARCH.lat;
-    const startLng = initialSearch?.long ?? SYDNEY_SEARCH.long;
+    const startLat = urlState.lat ?? SYDNEY_SEARCH.lat;
+    const startLng = urlState.lng ?? SYDNEY_SEARCH.long;
     return boundsAroundPoint(startLat, startLng, 0.06);
   });
   const [fitBounds, setFitBounds] = useState<GeoBounds | null>(null);
@@ -195,9 +206,11 @@ export function FuelMapApp({
   const [snapshotError, setSnapshotError] = useState(false);
   const [snapshotRetryKey, setSnapshotRetryKey] = useState(0);
   const [searchPad, setSearchPad] = useState(DEFAULT_SEARCH_PAD);
-  const [viewLat, setViewLat] = useState(initialSearch?.lat ?? SYDNEY_SEARCH.lat);
-  const [viewLng, setViewLng] = useState(initialSearch?.long ?? SYDNEY_SEARCH.long);
-  const [regionOverride, setRegionOverride] = useState<string | null>(null);
+  const [viewLat, setViewLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
+  const [viewLng, setViewLng] = useState(urlState.lng ?? SYDNEY_SEARCH.long);
+  const [regionOverride, setRegionOverride] = useState<string | null>(
+    urlState.area ?? null,
+  );
   const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
   const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
   const [historyRegionKeys, setHistoryRegionKeys] = useState<string[] | null>(null);
@@ -217,15 +230,76 @@ export function FuelMapApp({
   const bottomChromeRef = useRef<HTMLDivElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-
+  const pendingStationFromUrlRef = useRef<number | undefined>(urlState.station);
+  const skipGeoFromUrlRef = useRef(viewportFromUrl);
   useEffect(() => {
     snapshotsRef.current = snapshots;
   }, [snapshots]);
 
+  const buildUrlSnapshot = useCallback((): RuntimeUrlSnapshot => {
+    return {
+      tab,
+      fuelType,
+      stationId: sheet !== "none" && selectedId != null ? selectedId : null,
+      lat: viewLat,
+      lng: viewLng,
+      zoom: mapZoom,
+      location,
+      filters: prefs.filters,
+      truePrice: discountsActive(prefs.discounts),
+      tankSize,
+      consumption: prefs.consumption,
+      sortBy,
+      area: regionOverride,
+      range: trendsRange,
+    };
+  }, [
+    tab,
+    fuelType,
+    sheet,
+    selectedId,
+    viewLat,
+    viewLng,
+    mapZoom,
+    location,
+    prefs.filters,
+    prefs.discounts,
+    prefs.consumption,
+    tankSize,
+    sortBy,
+    regionOverride,
+    trendsRange,
+  ]);
+
   useLayoutEffect(() => {
     const stored = readPrefs();
-    setPrefs(stored);
-    if (initialSearch?.lat == null) {
+    const urlFilters = filtersFromUrlState(urlState);
+    const hasUrlFilters =
+      urlFilters.brands.length > 0 || urlFilters.openNow || urlFilters.only24h;
+    const mergedPrefs: FuelPrefs = {
+      ...stored,
+      fuelType: urlState.fuel,
+      tankSize: urlState.tank,
+      consumption: urlState.eff,
+      sortBy: urlState.sort,
+      filters: hasUrlFilters ? urlFilters : stored.filters,
+      discounts: urlState.truePrice
+        ? { ...stored.discounts, enabled: true }
+        : stored.discounts,
+    };
+    if (!urlState.truePrice && stored.discounts.enabled) {
+      mergedPrefs.discounts = stored.discounts;
+    }
+    writePrefs({
+      fuelType: mergedPrefs.fuelType,
+      tankSize: mergedPrefs.tankSize,
+      consumption: mergedPrefs.consumption,
+      sortBy: mergedPrefs.sortBy,
+      filters: mergedPrefs.filters,
+      discounts: mergedPrefs.discounts,
+    });
+    setPrefs(mergedPrefs);
+    if (!viewportFromUrl) {
       if (stored.lastLat != null) {
         setLat(stored.lastLat);
         setViewLat(stored.lastLat);
@@ -236,42 +310,47 @@ export function FuelMapApp({
       }
       if (stored.lastSuburb) setLocation(stored.lastSuburb);
     }
-    if (!initialSearch?.fuelType && stored.fuelType) setFuelType(stored.fuelType);
-    if (initialSearch?.tankSize == null && stored.tankSize) {
-      setTankSize(stored.tankSize);
+    if (!hasUrlFilters && stored.filters) {
+      setPrefs((current) => ({ ...current, filters: stored.filters }));
     }
-    if (!initialSearch?.sortBy && stored.sortBy) setSortBy(stored.sortBy);
     const nextTheme = resolveTheme(stored.theme ?? "system");
     applyTheme(stored.theme ?? "system");
     setTheme(nextTheme);
-    const cached = hydrateInitialSnapshot(
-      stateFromLatLng(
-        initialSearch?.lat ?? stored.lastLat ?? SYDNEY_SEARCH.lat,
-        initialSearch?.long ?? stored.lastLng ?? SYDNEY_SEARCH.long,
-      ),
-    );
+    const originLat = urlState.lat ?? stored.lastLat ?? SYDNEY_SEARCH.lat;
+    const originLng = urlState.lng ?? stored.lastLng ?? SYDNEY_SEARCH.long;
+    const cached = hydrateInitialSnapshot(stateFromLatLng(originLat, originLng));
     if (cached) {
       setSnapshots([cached]);
       setActiveState(cached.state);
       setFreshness(formatFreshness(cached.updatedAt, cached.lastCheckedAt));
     } else {
-      setActiveState(
-        resolveInitialState(
-          stateFromLatLng(
-            initialSearch?.lat ?? stored.lastLat ?? SYDNEY_SEARCH.lat,
-            initialSearch?.long ?? stored.lastLng ?? SYDNEY_SEARCH.long,
-          ),
-        ),
-      );
+      setActiveState(resolveInitialState(stateFromLatLng(originLat, originLng)));
     }
-  }, [
-    initialSearch?.lat,
-    initialSearch?.long,
-    initialSearch?.location,
-    initialSearch?.fuelType,
-    initialSearch?.tankSize,
-    initialSearch?.sortBy,
-  ]);
+    if (viewportFromUrl && urlState.lat != null && urlState.lng != null) {
+      const cameraBounds = boundsAroundPoint(urlState.lat, urlState.lng, DEFAULT_SEARCH_PAD);
+      setBounds(cameraBounds);
+      setFitBounds(cameraBounds);
+      setFitKey((current) => current + 1);
+    }
+    seedSerialized({
+      tab: urlState.tab,
+      fuelType: urlState.fuel,
+      stationId: urlState.station ?? null,
+      lat: urlState.lat ?? originLat,
+      lng: urlState.lng ?? originLng,
+      zoom: urlState.z ?? 13,
+      location: urlState.q ?? stored.lastSuburb ?? "Sydney NSW 2000",
+      filters: mergedPrefs.filters,
+      truePrice: urlState.truePrice,
+      tankSize: urlState.tank,
+      consumption: urlState.eff,
+      sortBy: urlState.sort,
+      area: urlState.area ?? null,
+      range: urlState.range,
+    });
+    // Hydrate from the initial URL once; device prefs fill only missing pieces.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     applyTheme(prefs.theme ?? "system");
@@ -402,7 +481,8 @@ export function FuelMapApp({
   }, [mergeSnapshot, tab]);
 
   const handleMoveEnd = useCallback(
-    (next: { lat: number; lng: number; bounds: Bounds }) => {
+    (next: { lat: number; lng: number; zoom: number; bounds: Bounds }) => {
+      setMapZoom(next.zoom);
       const pendingSearch = pendingSearchRef.current;
       if (pendingSearch) {
         const nearSearch =
@@ -458,7 +538,7 @@ export function FuelMapApp({
 
       afterFirstPaint(() => {
         if (cancelled) return;
-        if (hadStoredState) return;
+        if (hadStoredState || skipGeoFromUrlRef.current) return;
         void detectGeoState().then((geoState) => {
           if (cancelled || !geoState || geoState === initial.state) return;
           void loadStateSnapshot(geoState)
@@ -595,6 +675,103 @@ export function FuelMapApp({
     }
     return map;
   }, [snapshots]);
+
+  const urlStateRevision = useRef<string | null>(null);
+  useEffect(() => {
+    const incoming = serializeAppUrlSearch(urlState);
+    const revision = JSON.stringify(incoming);
+    if (urlStateRevision.current === revision) return;
+    const local = serializeAppUrlSearch(appUrlStateFromRuntime(buildUrlSnapshot()));
+    if (revision === JSON.stringify(local)) {
+      urlStateRevision.current = revision;
+      return;
+    }
+    urlStateRevision.current = revision;
+
+    setTab(urlState.tab);
+    setFuelType(urlState.fuel);
+    setTankSize(urlState.tank);
+    setSortBy(urlState.sort);
+    setTrendsRange(urlState.range);
+    setRegionOverride(urlState.area ?? null);
+    if (urlState.lat != null && urlState.lng != null) {
+      setLat(urlState.lat);
+      setLng(urlState.lng);
+      setViewLat(urlState.lat);
+      setViewLng(urlState.lng);
+    }
+    if (urlState.q) setLocation(urlState.q);
+    if (urlState.z != null) setMapZoom(urlState.z);
+    const nextFilters = filtersFromUrlState(urlState);
+    setPrefs((current) =>
+      writePrefs({
+        ...current,
+        filters: nextFilters,
+        fuelType: urlState.fuel,
+        tankSize: urlState.tank,
+        consumption: urlState.eff,
+        sortBy: urlState.sort,
+        discounts: urlState.truePrice
+          ? { ...current.discounts, enabled: true }
+          : current.discounts,
+      }),
+    );
+    if (urlState.station != null) {
+      pendingStationFromUrlRef.current = urlState.station;
+    } else if (sheet === "station") {
+      setSheet("none");
+    }
+  }, [urlState, buildUrlSnapshot, sheet]);
+
+  useEffect(() => {
+    const pending = pendingStationFromUrlRef.current;
+    if (pending == null) return;
+    if (!snapshotById.has(pending)) return;
+    setSelectedId(pending);
+    setSheet("station");
+    pendingStationFromUrlRef.current = undefined;
+  }, [snapshotById]);
+
+  const prevTabForUrlRef = useRef<AppTab>(tab);
+  const prevStationForUrlRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const snapshot = buildUrlSnapshot();
+    let mode: "replace" | "push" | "debounced-replace" = "replace";
+    if (
+      snapshot.stationId != null &&
+      snapshot.stationId !== prevStationForUrlRef.current
+    ) {
+      mode = "push";
+      markSheetPushed();
+    } else if (snapshot.tab !== prevTabForUrlRef.current) {
+      mode = "push";
+    } else if (snapshot.tab === "map" && snapshot.stationId == null) {
+      mode = "debounced-replace";
+    }
+    prevStationForUrlRef.current = snapshot.stationId;
+    prevTabForUrlRef.current = snapshot.tab;
+    commit(snapshot, mode);
+  }, [
+    buildUrlSnapshot,
+    commit,
+    markSheetPushed,
+    tab,
+    fuelType,
+    sheet,
+    selectedId,
+    location,
+    prefs.filters,
+    prefs.discounts,
+    prefs.consumption,
+    tankSize,
+    sortBy,
+    regionOverride,
+    trendsRange,
+    viewLat,
+    viewLng,
+    mapZoom,
+  ]);
 
   const truePriceOn = discountsActive(prefs.discounts);
   const historyStats = useMemo(() => summariseHistory(historySeries), [historySeries]);
@@ -826,6 +1003,7 @@ export function FuelMapApp({
   };
 
   const closeSheet = () => {
+    if (closeSheetWithHistory()) return;
     setSheet("none");
   };
 
@@ -943,7 +1121,7 @@ export function FuelMapApp({
           searchBoundsLockRef.current = false;
         }}
         className="absolute inset-0 h-full rounded-none"
-        initialZoom={13}
+        initialZoom={mapZoom}
         dark={theme === "dark"}
         fitBounds={fitBounds}
         fitKey={fitKey}
@@ -958,6 +1136,7 @@ export function FuelMapApp({
           <div className="flex items-center gap-2">
             <Link
               to="/"
+              search={appSearch()}
               className="hidden h-11 items-center rounded-full border border-border bg-card/95 px-3 text-sm font-medium md:inline-flex"
             >
               Fuel Pulse
@@ -1219,9 +1398,14 @@ export function FuelMapApp({
                 fuelType={fuelType}
                 regionKey={regionKey}
                 layout="page"
+                initialDays={trendsRange}
+                onDaysChange={setTrendsRange}
                 onFuelTypeChange={(next) => {
-                  setFuelType(next);
-                  setPrefs(writePrefs({ fuelType: next }));
+                  const fuel = MAP_FUEL_PILLS.includes(next as MapFuelCode)
+                    ? (next as MapFuelCode)
+                    : fuelType;
+                  setFuelType(fuel);
+                  setPrefs(writePrefs({ fuelType: fuel }));
                 }}
                 onRegionChange={setRegionOverride}
                 onClose={() => setTab("map")}
@@ -1635,14 +1819,21 @@ function StationSheet({
             />
           </div>
         </div>
-        <button
-          type="button"
-          className="relative z-10 inline-flex h-11 w-11 items-center justify-center"
-          onClick={onToggleFavourite}
-          aria-label="Toggle favourite"
-        >
-          <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <ShareLinkButton
+            testId="station-share-link"
+            text={`${displayName} on Fuel Pulse`}
+            className="h-11 border-0 px-2"
+          />
+          <button
+            type="button"
+            className="relative z-10 inline-flex h-11 w-11 items-center justify-center"
+            onClick={onToggleFavourite}
+            aria-label="Toggle favourite"
+          >
+            <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
+          </button>
+        </div>
       </div>
       {upgrade ? (
         <p data-testid="octane-upgrade" className="mt-2 text-xs text-muted-foreground">

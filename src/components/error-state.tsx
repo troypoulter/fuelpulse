@@ -3,7 +3,7 @@ import { AlertTriangle, Navigation, RotateCcw } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { USER_FACING_FUEL_ERROR } from "@/lib/errors";
-import { SYDNEY_SEARCH } from "@/lib/search-defaults";
+import { sydneyAppSearch } from "@/lib/url-state";
 
 export function ErrorState({
   reset,
@@ -36,7 +36,7 @@ export function ErrorState({
         </Button>
         <Link
           to="/search"
-          search={SYDNEY_SEARCH}
+          search={sydneyAppSearch()}
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           <Navigation className="mr-1 h-4 w-4" />

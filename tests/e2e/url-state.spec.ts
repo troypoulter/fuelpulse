@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+async function waitForMap(page: import("@playwright/test").Page) {
+  await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+test.describe("Shareable URL state", () => {
+  test("fuel and tab changes update the URL; reload restores state", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForMap(page);
+
+    await page.getByRole("button", { name: "P98", exact: true }).click();
+    await expect(page).toHaveURL(/fuel=P98/, { timeout: 5_000 });
+
+    await page.getByTestId("tab-list").click();
+    await expect(page).toHaveURL(/tab=list/);
+    await expect(page.getByTestId("list-tab-panel")).toBeVisible();
+
+    const url = page.url();
+    await page.goto(url);
+    await waitForMap(page);
+    await expect(page.getByTestId("list-tab-panel")).toBeVisible();
+    await expect(page.getByRole("button", { name: "P98", exact: true })).toHaveClass(
+      /bg-foreground/,
+    );
+  });
+
+  test("shared station param opens the station sheet after load", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/search?lat=-33.8930404&lng=151.2765367&fuel=E10&q=Bondi%20NSW%202026",
+    );
+    await waitForMap(page);
+    await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    await page.locator(".fuel-price-pill").first().click();
+    await expect(page.getByTestId("station-sheet")).toBeVisible();
+    await expect(page).toHaveURL(/station=\d+/);
+
+    const shared = page.url();
+    await page.goto(shared);
+    await waitForMap(page);
+    await expect(page.getByTestId("station-sheet")).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+});

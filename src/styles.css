@@ -80,7 +80,7 @@ body[style] {
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.011em;
   }
 }
@@ -131,7 +131,7 @@ body[style] {
 .price-cycle-today-label,
 .price-cycle-marker-label {
   fill: hsl(var(--muted-foreground));
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -259,7 +259,7 @@ body[style] {
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
   padding: 0 8px 0 3px;
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -314,7 +314,7 @@ body[style] {
   justify-content: center;
   height: 16px;
   padding: 0;
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -328,7 +328,7 @@ body[style] {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   padding: 0 4px;
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
   line-height: 1;

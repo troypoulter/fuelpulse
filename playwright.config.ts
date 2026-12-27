@@ -12,7 +12,7 @@ export default defineConfig({
   retries: 0,
   timeout: 30_000,
   use: {
-    baseURL: previewBaseURL ?? "http://127.0.0.1:3000",
+    baseURL: previewBaseURL ?? "http://localhost:3000",
     actionTimeout: 10_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -32,15 +32,15 @@ export default defineConfig({
     : {
         command: isCI
           ? "node .output/server/index.mjs"
-          : "node scripts/refresh-example-db.mjs && npx vite dev --host 127.0.0.1 --port 3000",
-        url: "http://127.0.0.1:3000",
+          : "node scripts/refresh-example-db.mjs && npx vite dev --host localhost --port 3000",
+        url: "http://localhost:3000",
         reuseExistingServer: !isCI,
         timeout: isCI ? 60_000 : 120_000,
         env: {
           SKIP_ENV_VALIDATION: "true",
           DATABASE_URL: "file:./fuelpulse_e2e.db",
           DATABASE_AUTH_TOKEN: "notarealtoken",
-          HOST: "127.0.0.1",
+          HOST: "localhost",
           PORT: "3000",
         },
       },

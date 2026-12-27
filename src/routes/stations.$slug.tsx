@@ -22,6 +22,15 @@ import {
 } from "@/lib/url-state";
 import { stationPageHead, stationNotFoundHead } from "@/lib/seo";
 
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "isNotFound" in error &&
+    (error as { isNotFound?: boolean }).isNotFound === true
+  );
+}
+
 export const Route = createFileRoute("/stations/$slug")({
   ...appUrlRouteSearchConfig,
   loader: async ({ params, location }) => {
@@ -40,17 +49,24 @@ export const Route = createFileRoute("/stations/$slug")({
         statusCode: 301,
       });
     }
-    const station = await fetchStationDetails({ data: { id } });
-    if (!station) {
-      throw notFound();
+    try {
+      const station = await fetchStationDetails({ data: { id } });
+      if (!station) {
+        throw notFound();
+      }
+      return {
+        station: {
+          ...station,
+          prices: filterLiveFuelPrices(station.prices),
+        },
+        slug: canonicalSlug,
+      };
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw error;
+      }
+      return { station: undefined, slug: canonicalSlug };
     }
-    return {
-      station: {
-        ...station,
-        prices: filterLiveFuelPrices(station.prices),
-      },
-      slug: canonicalSlug,
-    };
   },
   head: ({ loaderData }) => {
     const station = loaderData?.station;
@@ -100,12 +116,35 @@ function StationPage() {
   const { station, slug } = Route.useLoaderData();
   const search = Route.useSearch();
   const routeTarget = { to: "/stations/$slug" as const, slug };
-  const urlState = stationUrlState(search, station);
+  const parentHref = station ? parentSearchHref(search, station) : null;
 
   useLayoutEffect(() => {
-    seedStationPageHistory(parentSearchHref(search, station));
-  }, [search, station]);
+    if (!parentHref) return;
+    seedStationPageHistory(parentHref);
+  }, [parentHref]);
 
+  if (!station) {
+    const stationId = parseStationSlugParam(slug);
+    const offlineState =
+      stationId != null
+        ? parseAppUrlSearch({
+            ...search,
+            station: stationId,
+            tab: search.tab === "saved" ? search.tab : "map",
+          })
+        : search;
+    return (
+      <>
+        <h1 className="sr-only">Station {slug}</h1>
+        <FuelMapApp
+          urlState={offlineState}
+          routeTarget={stationId != null ? routeTarget : { to: "/" }}
+        />
+      </>
+    );
+  }
+
+  const urlState = stationUrlState(search, station);
   const displayName = formatStationName(station.name);
 
   return (

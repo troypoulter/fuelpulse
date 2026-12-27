@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SW_UPDATE_THROTTLE_MS,
   isUpdateThrottled,
+  shouldApplyWaitingUpdateOnResume,
+  shouldReloadForFirstControl,
   shouldReloadOnControllerChange,
 } from "../src/lib/sw-register";
 
@@ -10,6 +12,18 @@ describe("service worker auto-update helpers", () => {
     expect(shouldReloadOnControllerChange(true, false)).toBe(true);
     expect(shouldReloadOnControllerChange(false, false)).toBe(false);
     expect(shouldReloadOnControllerChange(true, true)).toBe(false);
+  });
+
+  it("reloads once on first control only before user interaction", () => {
+    expect(shouldReloadForFirstControl(false, false, false)).toBe(true);
+    expect(shouldReloadForFirstControl(false, true, false)).toBe(false);
+    expect(shouldReloadForFirstControl(true, false, false)).toBe(false);
+  });
+
+  it("applies waiting updates when returning from background", () => {
+    expect(shouldApplyWaitingUpdateOnResume("visible", true, true)).toBe(true);
+    expect(shouldApplyWaitingUpdateOnResume("visible", false, true)).toBe(false);
+    expect(shouldApplyWaitingUpdateOnResume("hidden", true, true)).toBe(false);
   });
 
   it("throttles background update checks", () => {

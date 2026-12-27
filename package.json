@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build && tsc --noEmit",
+    "postbuild": "node scripts/assert-stamped-sw.mjs",
     "build:vercel": "node scripts/vercel-build.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:prepare-e2e": "node scripts/refresh-example-db.mjs",

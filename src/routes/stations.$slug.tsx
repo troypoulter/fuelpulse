@@ -1,7 +1,15 @@
-import { useLayoutEffect } from "react";
-import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect } from "react";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  redirect,
+  useNavigate,
+} from "@tanstack/react-router";
+import { ArrowLeft, MapPinOff } from "lucide-react";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { RouteErrorState } from "@/src/components/error-state";
+import { StatusPanel } from "@/src/components/status-panel";
 import { fetchStationDetails } from "@/src/server/fuel";
 import {
   appUrlRouteSearchConfig,
@@ -112,9 +120,17 @@ function parentSearchHref(
   return `/search${stringifyAppUrlLocationSearch(serializeAppUrlSearch(withoutStation))}`;
 }
 
+function parentSearchFromHref(parentHref: string): AppUrlState {
+  const parentUrl = new URL(parentHref, "http://local");
+  return parseAppUrlSearch(
+    Object.fromEntries(parentUrl.searchParams.entries()),
+  );
+}
+
 function StationPage() {
   const { station, slug } = Route.useLoaderData();
   const search = Route.useSearch();
+  const navigate = useNavigate();
   const routeTarget = { to: "/stations/$slug" as const, slug };
   const parentHref = station ? parentSearchHref(search, station) : null;
 
@@ -122,6 +138,22 @@ function StationPage() {
     if (!parentHref) return;
     seedStationPageHistory(parentHref);
   }, [parentHref]);
+
+  useEffect(() => {
+    if (!parentHref) return;
+    const parentSearch = parentSearchFromHref(parentHref);
+    const onPop = () => {
+      window.requestAnimationFrame(() => {
+        const onStationPath = window.location.pathname.startsWith("/stations/");
+        const params = new URLSearchParams(window.location.search);
+        if (onStationPath && params.get("station") == null) {
+          void navigate({ to: "/search", search: parentSearch, replace: true });
+        }
+      });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [navigate, parentHref]);
 
   if (!station) {
     const stationId = parseStationSlugParam(slug);
@@ -158,19 +190,21 @@ function StationPage() {
 function StationNotFound() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold">Station not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          That station is not listed on FuelPulse.
-        </p>
+      <StatusPanel
+        icon={MapPinOff}
+        title="Station not found"
+        description="That station is not listed on FuelPulse."
+        testId="station-not-found"
+      >
         <Link
           to="/search"
           search={appSearch()}
-          className="mt-4 inline-flex min-h-11 items-center text-sm font-medium"
+          className="inline-flex min-h-11 items-center text-sm font-medium"
         >
+          <ArrowLeft className="mr-1 h-4 w-4" />
           Back to search
         </Link>
-      </div>
+      </StatusPanel>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { EmptySearchState } from "@/src/components/empty-search-state";
+import { StationListSkeleton } from "@/src/components/station-list-skeleton";
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { StationCard } from "@/src/components/station-card";
 import { StationMapPanel } from "@/src/components/station-map-panel";
@@ -1284,7 +1285,7 @@ export function FuelMapApp({
             ) : null}
             <button
               type="button"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card/95"
+              className="fuel-focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card/95"
               onClick={() => {
                 const next = cycleTheme();
                 setPrefs(readPrefs());
@@ -1315,7 +1316,7 @@ export function FuelMapApp({
 
           <div
             className={cn(
-              "fuel-chip-row flex items-center gap-1.5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none]",
+              "fuel-map-fuel-chips fuel-chip-row flex items-center gap-1.5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none]",
               tab === "trends" && "hidden",
             )}
           >
@@ -1324,7 +1325,7 @@ export function FuelMapApp({
                 key={code}
                 type="button"
                 className={cn(
-                  "relative inline-flex h-11 shrink-0 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums min-[390px]:px-3",
+                  "fuel-focus-ring relative inline-flex h-11 shrink-0 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums min-[390px]:px-3",
                   fuelType === code
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card/95 text-foreground",
@@ -1404,7 +1405,7 @@ export function FuelMapApp({
                       type="button"
                       data-testid={`sort-${value}`}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs",
+                        "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 text-xs",
                         sortBy === value
                           ? "border-foreground bg-foreground text-background"
                           : "border-border",
@@ -1421,7 +1422,7 @@ export function FuelMapApp({
               </div>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-3 touch-pan-y">
                 {stations.length === 0 && snapshots.length === 0 && !snapshotError ? (
-                  <p className="px-1 py-3 text-sm text-muted-foreground">Loading prices…</p>
+                  <StationListSkeleton />
                 ) : null}
                 {stations.length === 0 && (snapshots.length > 0 || snapshotError) ? (
                   outsideActiveCoverage && !snapshotError ? (
@@ -1769,44 +1770,46 @@ export function FuelMapApp({
           </div>
         ) : null}
 
-        <nav
-          data-testid="bottom-tab-bar"
-          aria-label="Primary"
-          className="pointer-events-auto border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1"
-        >
-          <div className="mx-auto grid max-w-3xl grid-cols-4">
-            {(
-              [
-                ["map", "Map", MapIcon],
-                ["list", "List", List],
-                ["trends", "Trends", TrendingUp],
-                ["saved", "Saved", Bookmark],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={id === "trends" ? "open-trends" : `tab-${id}`}
-                aria-current={tab === id ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium",
-                  tab === id ? "text-foreground" : "text-muted-foreground",
-                )}
-                onClick={() => {
-                  setFiltersOpen(false);
-                  setPeekOpen(false);
-                  pendingStationFromUrlRef.current = undefined;
-                  setSheet("none");
-                  setSelectedId(null);
-                  setTab(id);
-                }}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
+        {renderedSheet === "none" ? (
+          <nav
+            data-testid="bottom-tab-bar"
+            aria-label="Primary"
+            className="pointer-events-auto border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1"
+          >
+            <div className="mx-auto grid max-w-3xl grid-cols-4">
+              {(
+                [
+                  ["map", "Map", MapIcon],
+                  ["list", "List", List],
+                  ["trends", "Trends", TrendingUp],
+                  ["saved", "Saved", Bookmark],
+                ] as const
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={id === "trends" ? "open-trends" : `tab-${id}`}
+                  aria-current={tab === id ? "page" : undefined}
+                  className={cn(
+                    "fuel-focus-ring inline-flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium",
+                    tab === id ? "text-foreground" : "text-muted-foreground",
+                  )}
+                  onClick={() => {
+                    setFiltersOpen(false);
+                    setPeekOpen(false);
+                    pendingStationFromUrlRef.current = undefined;
+                    setSheet("none");
+                    setSelectedId(null);
+                    setTab(id);
+                  }}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        ) : null}
       </div>
 
       {renderedSheet !== "none" ? (
@@ -1817,7 +1820,7 @@ export function FuelMapApp({
             tabIndex={-1}
             data-testid="station-sheet-backdrop"
             className={cn(
-              "fuel-sheet-backdrop fixed inset-x-0 top-0 z-[68] bg-black/30",
+              "fuel-sheet-backdrop fixed inset-x-0 top-0 z-[78] bg-black/30",
               sheetEntered && "is-open",
             )}
             style={{ bottom: "var(--fuel-bottom-chrome, 4.5rem)" }}
@@ -1830,7 +1833,7 @@ export function FuelMapApp({
             aria-modal="true"
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
-              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-[70] mx-auto flex min-h-0 max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-[80] mx-auto flex min-h-0 max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >

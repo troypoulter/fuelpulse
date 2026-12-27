@@ -150,7 +150,7 @@ export const StationCard = ({
           <button
             type="button"
             aria-label={favourite ? "Remove favourite" : "Save favourite"}
-            className="rounded-full p-1 text-muted-foreground hover:text-foreground"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
             onClick={(event) => {
               event.stopPropagation();
               onToggleFavourite?.(station.id);
@@ -200,7 +200,7 @@ export const StationCard = ({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-border text-sm font-medium"
+          className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"
         >
           <MapPinned className="mr-1 h-4 w-4" />
           Directions
@@ -214,7 +214,7 @@ export const StationCard = ({
             lng: station.longitude,
           })}
           onClick={(event) => event.stopPropagation()}
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-border text-sm font-medium"
+          className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"
         >
           Details
         </Link>

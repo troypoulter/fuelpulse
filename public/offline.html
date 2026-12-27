@@ -9,11 +9,28 @@
     <meta name="theme-color" content="#fafafa" />
     <title>Not available offline | Fuel Pulse</title>
     <style>
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --fg: #0a0a0a;
+        --muted: #525252;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0a0a0a;
+          --fg: #fafafa;
+          --muted: #a3a3a3;
+        }
+        meta[name="theme-color"] {
+          content: #0a0a0a;
+        }
+      }
       body {
         margin: 0;
         font-family: system-ui, -apple-system, sans-serif;
-        background: #fafafa;
-        color: #0a0a0a;
+        background: var(--bg);
+        color: var(--fg);
         display: flex;
         min-height: 100dvh;
         align-items: center;
@@ -30,16 +47,25 @@
         margin-bottom: 0.5rem;
       }
       p {
-        color: #525252;
+        color: var(--muted);
         font-size: 0.9rem;
         line-height: 1.45;
         margin: 0 0 1rem;
       }
       a {
-        color: #0a0a0a;
+        color: var(--fg);
         font-weight: 500;
       }
     </style>
+    <script>
+      try {
+        if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute("content", "#0a0a0a");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <main>

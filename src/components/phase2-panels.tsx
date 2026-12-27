@@ -26,6 +26,7 @@ import { PriceCycleChart } from "./price-cycle-chart";
 import { PriceVerdictBadge } from "./price-verdict";
 import { BrandLogo } from "./brand-logo";
 import { FuelFreshnessBadge } from "./fuel-freshness-badge";
+import { ShareLinkButton } from "@/src/components/share-link-button";
 import { stationFuelFreshness } from "@/lib/home-display";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 
@@ -204,6 +205,8 @@ export function PriceCycleSheet({
   onSelectStation,
   onRegionChange,
   onFuelTypeChange,
+  onDaysChange,
+  initialDays = DEFAULT_HISTORY_DAYS,
   onClose,
   layout = "sheet",
 }: {
@@ -216,10 +219,12 @@ export function PriceCycleSheet({
   onSelectStation?: (stationId: number) => void;
   onRegionChange: (region: string) => void;
   onFuelTypeChange?: (fuelType: string) => void;
+  onDaysChange?: (days: 30 | 90) => void;
+  initialDays?: 30 | 90;
   onClose: () => void;
   layout?: "sheet" | "page";
 }) {
-  const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
+  const [days, setDays] = useState<30 | 90>(initialDays);
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
@@ -248,6 +253,10 @@ export function PriceCycleSheet({
           days,
         })
       : null;
+
+  useEffect(() => {
+    setDays(initialDays);
+  }, [initialDays]);
 
   useEffect(() => {
     let cancelled = false;
@@ -314,7 +323,9 @@ export function PriceCycleSheet({
               {payload?.regionLabel ?? selectedRegion?.label ?? "Local history"}
             </p>
           </div>
-          {pageLayout ? null : (
+          {pageLayout ? (
+            <ShareLinkButton testId="trends-share-link" className="h-8 shrink-0 px-2 text-xs" />
+          ) : (
             <button
               type="button"
               className="inline-flex h-11 items-center px-2 text-xs text-muted-foreground"
@@ -375,7 +386,11 @@ export function PriceCycleSheet({
                 "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
                 days === value ? "border-foreground bg-foreground text-background" : "border-border",
               )}
-              onClick={() => setDays(value as 30 | 90)}
+              onClick={() => {
+                const next = value as 30 | 90;
+                setDays(next);
+                onDaysChange?.(next);
+              }}
             >
               {value}d
             </button>

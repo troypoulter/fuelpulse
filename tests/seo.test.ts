@@ -50,7 +50,7 @@ describe("homePageHead", () => {
 
 describe("searchPageHead", () => {
   it("uses the suburb in the title when present", () => {
-    const head = searchPageHead({ location: "Bondi Beach", fuelType: "e10" });
+    const head = searchPageHead({ q: "Bondi Beach", fuel: "e10" });
     const title = head.meta.find((m) => "title" in m)?.title as string;
     expect(title).toContain("Bondi Beach");
     expect(title.toUpperCase()).toContain("E10");

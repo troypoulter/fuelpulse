@@ -163,15 +163,26 @@ export function homePageHead(stationCount: number): HeadDescriptor {
 }
 
 export function searchPageHead(search: Record<string, unknown>): HeadDescriptor {
-  const location =
-    typeof search.location === "string" && search.location.length > 0
+  const place =
+    (typeof search.q === "string" && search.q.length > 0
+      ? search.q
+      : undefined) ??
+    (typeof search.location === "string" && search.location.length > 0
       ? search.location
-      : undefined;
-  const fuelType =
-    typeof search.fuelType === "string" && search.fuelType.length > 0
-      ? search.fuelType.toUpperCase()
-      : "U91";
-  const place = location ?? "your area";
+      : undefined) ??
+    (typeof search.area === "string" && search.area.length > 0
+      ? search.area
+      : undefined) ??
+    "your area";
+  const fuelRaw =
+    (typeof search.fuel === "string" && search.fuel.length > 0
+      ? search.fuel
+      : undefined) ??
+    (typeof search.fuelType === "string" && search.fuelType.length > 0
+      ? search.fuelType
+      : undefined) ??
+    "U91";
+  const fuelType = fuelRaw.toUpperCase();
   const title = `Cheapest ${fuelType} fuel near ${place} | FuelPulse`;
   const description = `Live ${fuelType} petrol prices near ${place}. Filter by radius, fuel type and sort by cheapest pump price updated from official Australian fuel reporting sources.`;
   return pageHead({

@@ -42,3 +42,4 @@ fuelpulse_e2e.db-*
 /playwright-report/
 /test-results/
 /blob-report/
+/.swc

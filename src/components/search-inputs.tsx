@@ -17,6 +17,7 @@ import { ChevronDown, Fuel, Loader2, LocateFixed, Radius } from "lucide-react";
 import { fuelTypes } from "@/lib/constants";
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/search-defaults";
+import { appSearch } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 
 export const SearchInputs = () => {
@@ -25,19 +26,19 @@ export const SearchInputs = () => {
 
   const [loading, setLoading] = useState(false);
   const [latitude, setLatitude] = useState<number | undefined>(search.lat);
-  const [longitude, setLongitude] = useState<number | undefined>(search.long);
-  const [location, setLocation] = useState(search.location ?? "");
-  const [fuelType, setFuelType] = useState(
-    search.fuelType ?? DEFAULT_SEARCH_FILTERS.fuelType,
+  const [longitude, setLongitude] = useState<number | undefined>(search.lng);
+  const [location, setLocation] = useState(search.q ?? "");
+  const [fuelType, setFuelType] = useState<string>(
+    search.fuel ?? DEFAULT_SEARCH_FILTERS.fuelType,
   );
-  const [sortBy, setSortBy] = useState(
-    search.sortBy ?? DEFAULT_SEARCH_FILTERS.sortBy,
+  const [sortBy, setSortBy] = useState<string>(
+    search.sort ?? DEFAULT_SEARCH_FILTERS.sortBy,
   );
-  const [radius, setRadius] = useState([
-    search.radius ?? DEFAULT_SEARCH_FILTERS.radius,
+  const [radius, setRadius] = useState<number[]>([
+    DEFAULT_SEARCH_FILTERS.radius,
   ]);
-  const [tankSize, setTankSize] = useState([
-    search.tankSize ?? DEFAULT_SEARCH_FILTERS.tankSize,
+  const [tankSize, setTankSize] = useState<number[]>([
+    search.tank ?? DEFAULT_SEARCH_FILTERS.tankSize,
   ]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -83,15 +84,14 @@ export const SearchInputs = () => {
     }
 
     void navigate({
-      search: {
+      search: appSearch({
         lat: latitude,
-        long: longitude,
-        location: location || undefined,
-        fuelType,
-        sortBy,
-        radius: radius[0] ?? DEFAULT_SEARCH_FILTERS.radius,
-        tankSize: tankSize[0] ?? DEFAULT_SEARCH_FILTERS.tankSize,
-      },
+        lng: longitude,
+        q: location || undefined,
+        fuel: fuelType,
+        sort: sortBy,
+        tank: tankSize[0] ?? DEFAULT_SEARCH_FILTERS.tankSize,
+      }),
       replace: true,
     });
   }, [
@@ -109,33 +109,22 @@ export const SearchInputs = () => {
     if (search.lat !== undefined) {
       setLatitude(search.lat);
     }
-    if (search.long !== undefined) {
-      setLongitude(search.long);
+    if (search.lng !== undefined) {
+      setLongitude(search.lng);
     }
-    if (search.location !== undefined) {
-      setLocation(search.location);
+    if (search.q !== undefined) {
+      setLocation(search.q);
     }
-    if (search.fuelType) {
-      setFuelType(search.fuelType);
+    if (search.fuel) {
+      setFuelType(search.fuel);
     }
-    if (search.sortBy) {
-      setSortBy(search.sortBy);
+    if (search.sort) {
+      setSortBy(search.sort);
     }
-    if (search.radius !== undefined) {
-      setRadius([search.radius]);
+    if (search.tank !== undefined) {
+      setTankSize([search.tank]);
     }
-    if (search.tankSize !== undefined) {
-      setTankSize([search.tankSize]);
-    }
-  }, [
-    search.lat,
-    search.long,
-    search.location,
-    search.fuelType,
-    search.sortBy,
-    search.radius,
-    search.tankSize,
-  ]);
+  }, [search.lat, search.lng, search.q, search.fuel, search.sort, search.tank]);
 
   return (
     <div className="rounded-2xl border bg-white p-3 shadow-sm sm:p-4">

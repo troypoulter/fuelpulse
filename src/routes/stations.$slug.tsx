@@ -19,6 +19,7 @@ import { readPrefs } from "@/lib/prefs";
 import { cycleTheme, resolveTheme } from "@/lib/theme";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
+import { stationPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/stations/$slug")({
   loader: async ({ params }) => {
@@ -35,20 +36,18 @@ export const Route = createFileRoute("/stations/$slug")({
   },
   head: ({ loaderData }) => {
     const station = loaderData?.station;
-    const displayName = station ? formatStationName(station.name) : "";
-    const livePrices = station ? filterLiveFuelPrices(station.prices) : [];
-    const description = station
-      ? `Today's fuel prices for ${displayName}: ${livePrices
-          .map((price) => `${price.fuelType}: ${price.price.toFixed(1)}`)
-          .join(", ")}`
-      : "";
-
-    return {
-      meta: [
-        { title: station ? `${displayName} - Fuel Pulse` : "Fuel Pulse" },
-        { name: "description", content: description },
-      ],
-    };
+    if (!station) {
+      return {
+        meta: [
+          { title: "Station not found | FuelPulse" },
+          {
+            name: "description",
+            content: "This fuel station is not listed on FuelPulse.",
+          },
+        ],
+      };
+    }
+    return stationPageHead({ station, slug: loaderData?.slug ?? String(station.id) });
   },
   component: StationPage,
   errorComponent: RouteErrorState,

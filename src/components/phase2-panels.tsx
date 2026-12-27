@@ -391,7 +391,7 @@ export function PriceCycleSheet({
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y",
           pageLayout
-            ? "flex flex-col gap-1.5 overflow-hidden px-3 pb-2 pt-1.5"
+            ? "flex min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain px-3 pb-2 pt-1.5"
             : "px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
         )}
       >
@@ -648,7 +648,7 @@ export function StationPriceHistory({
           key={chartKey}
           className={cn(
             "price-cycle-swap overscroll-contain",
-            chartFill && "flex min-h-0 flex-1 flex-col max-md:min-h-[6.5rem]",
+            chartFill && "flex min-h-[120px] min-h-0 flex-1 flex-col",
           )}
           onTouchMove={(event) => {
             if (event.target instanceof Element && event.target.closest(".price-cycle-chart")) {

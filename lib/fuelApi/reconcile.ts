@@ -12,61 +12,36 @@ import {
 } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
-import type { AuState } from "../states";
 import { isAuState } from "../states";
 import { errorMessage } from "../retry";
 import { captureException } from "../sentry";
+import {
+  type ReconcileStep,
+  SAFETY_THRESHOLDS,
+  providerForState,
+} from "./reconcile-shared";
 
-const SAFETY_THRESHOLDS: Record<string, number> = {
-  nsw_fuelcheck: 1500,
-  wa_fuelwatch: 300,
-  vic_servo_saver: 800,
-  informed_sources: 800,
-};
-
-export const RECONCILE_STEPS = ["all", "reconcile", "snapshots", "history"] as const;
-export type ReconcileStep = (typeof RECONCILE_STEPS)[number];
-
-const STATE_PROVIDER: Record<AuState, IngestProvider> = {
-  NSW: "nsw_tas",
-  ACT: "nsw_tas",
-  TAS: "nsw_tas",
-  WA: "wa",
-  VIC: "vic",
-  QLD: "qld_sa_nt",
-  SA: "qld_sa_nt",
-  NT: "qld_sa_nt",
-};
-
-export function parseReconcileStep(
-  value: string | null | undefined,
-): ReconcileStep {
-  if (!value) return "all";
-  const normalized = value.trim().toLowerCase();
-  return (RECONCILE_STEPS as readonly string[]).includes(normalized)
-    ? (normalized as ReconcileStep)
-    : "all";
-}
-
-export function parseSkipSnapshots(value: string | null | undefined): boolean {
-  if (!value) return false;
-  return ["1", "true", "yes"].includes(value.trim().toLowerCase());
-}
-
-export function providerForState(state: AuState): IngestProvider {
-  return STATE_PROVIDER[state];
-}
+export {
+  RECONCILE_STEPS,
+  type ReconcileStep,
+  SAFETY_THRESHOLDS,
+  STATE_PROVIDER,
+  parseReconcileStep,
+  parseSkipSnapshots,
+  providerForState,
+} from "./reconcile-shared";
 
 export async function reconcileStations(
   provider: IngestProvider = "all",
   options?: {
     step?: ReconcileStep;
-    state?: AuState | null;
+    state?: import("../states").AuState | null;
     skipSnapshots?: boolean;
   },
 ) {
   const step = options?.step ?? "all";
-  const state = options?.state && isAuState(options.state) ? options.state : null;
+  const state =
+    options?.state && isAuState(options.state) ? options.state : null;
   const resolvedProvider = state ? providerForState(state) : provider;
   const targetStates = state ? [state] : PROVIDER_STATES[resolvedProvider];
   const results = [];

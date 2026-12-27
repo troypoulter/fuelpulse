@@ -153,7 +153,7 @@ test.describe("data honesty, freshness, and savings", () => {
     const stats = sheet.getByTestId("station-history-stats");
     await expect(stats).toBeVisible();
     await expect(stats).toContainText("Low");
-    await expect(stats).toContainText("Average");
+    await expect(stats).toContainText(/Avg|Average/i);
     await expect(stats).toContainText("High");
     await expect(sheet.getByTestId("price-verdict-detail")).toBeVisible();
     await expect(sheet.getByTestId("station-history-verdict")).toHaveCount(0);

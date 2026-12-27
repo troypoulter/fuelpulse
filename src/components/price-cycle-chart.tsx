@@ -369,7 +369,7 @@ export function PriceCycleChart({
       className={cn(
         "price-cycle-chart relative w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border/80",
         fill
-          ? "h-full min-h-[7.5rem]"
+          ? "h-full min-h-[120px]"
           : compact
             ? "h-[196px]"
             : tall

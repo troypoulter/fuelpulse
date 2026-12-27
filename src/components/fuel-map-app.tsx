@@ -984,7 +984,7 @@ export function FuelMapApp({
         fitKey={fitKey}
       />
 
-      {tab === "map" || renderedSheet !== "none" ? (
+      {tab !== "trends" || renderedSheet !== "none" ? (
       <div
         ref={chromeRef}
         data-testid="top-chrome"
@@ -1807,12 +1807,12 @@ function StationSheet({
             <div
               key={entry.fuelType}
               className={cn(
-                "flex items-center justify-between gap-2 px-2 py-1.5 max-md:min-h-[2.25rem] max-md:rounded-lg max-md:border max-md:border-border",
+                "px-2 py-1.5 max-md:min-h-[2.25rem] max-md:rounded-lg max-md:border max-md:border-border",
                 entry.fuelType === fuelType && "max-md:border-foreground/40",
                 "md:rounded-none md:border-0 md:px-0 md:py-2",
               )}
             >
-              <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={cn(
                     "font-mono text-xs font-medium tabular-nums md:text-sm",
@@ -1821,27 +1821,19 @@ function StationSheet({
                 >
                   {entry.fuelType}
                 </span>
-                <div className="mt-1 hidden md:block">
-                  <FuelFreshnessBadge freshness={fuelFreshness} />
-                  {fuelFreshness.isStale && fuelFreshness.warning ? (
-                    <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
-                      {fuelFreshness.warning}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-              <div className="flex flex-col items-end md:hidden">
-                <span className="font-mono text-[13px] font-semibold tabular-nums">
+                <span className="font-mono text-[13px] font-semibold tabular-nums md:text-base">
                   {formatPrice(entry.price)}
                 </span>
-                <FuelFreshnessBadge
-                  freshness={fuelFreshness}
-                  className="mt-0.5 max-w-full px-1 py-0 text-[9px] leading-tight"
-                />
               </div>
-              <span className="hidden font-mono text-base font-semibold tabular-nums md:inline">
-                {formatPrice(entry.price)}
-              </span>
+              <FuelFreshnessBadge
+                freshness={fuelFreshness}
+                className="mt-0.5 max-w-full px-1 py-0 text-[9px] leading-tight md:mt-1 md:px-2 md:py-0.5 md:text-[11px]"
+              />
+              {fuelFreshness.isStale && fuelFreshness.warning ? (
+                <p className="mt-0.5 hidden text-[11px] text-amber-800 md:block dark:text-amber-300">
+                  {fuelFreshness.warning}
+                </p>
+              ) : null}
             </div>
           );
         })}
@@ -1895,23 +1887,28 @@ function StationSheet({
           Close
         </button>
       </div>
-      <div className="mt-2 hidden shrink-0 grid-cols-2 gap-2 max-md:grid">
-        <a
-          href={directionsUrl(station.latitude, station.longitude, displayName)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-9 items-center justify-center rounded-lg border border-border text-xs font-medium"
-        >
-          <MapPinned className="mr-1 h-3.5 w-3.5" />
-          Directions
-        </a>
-        <Link
-          to="/stations/$slug"
-          params={{ slug: String(station.id) }}
-          className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground text-xs font-medium text-background"
-        >
-          Details
-        </Link>
+      <div className="mt-1.5 shrink-0 space-y-1.5 max-md:block md:hidden">
+        {tomorrowPrice !== undefined ? (
+          <TomorrowPricePill today={pump} tomorrow={tomorrowPrice} includeEffectiveCopy />
+        ) : null}
+        <div className="grid grid-cols-2 gap-2">
+          <a
+            href={directionsUrl(station.latitude, station.longitude, displayName)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-border text-xs font-medium"
+          >
+            <MapPinned className="mr-1 h-3.5 w-3.5" />
+            Directions
+          </a>
+          <Link
+            to="/stations/$slug"
+            params={{ slug: String(station.id) }}
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground text-xs font-medium text-background"
+          >
+            Station details
+          </Link>
+        </div>
       </div>
     </div>
   );

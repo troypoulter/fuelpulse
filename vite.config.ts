@@ -2,6 +2,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
+import { workflow } from "workflow/vite";
 import { defineConfig, loadEnv } from "vite";
 import { stampServiceWorkerCache } from "./vite-plugin-stamp-sw";
 
@@ -37,6 +38,7 @@ export default defineConfig(({ mode }) => {
       exclude: ["maplibre-gl"],
     },
     plugins: [
+      workflow(),
       tanstackStart(),
       nitro({
         serverAssets: [

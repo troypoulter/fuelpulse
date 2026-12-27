@@ -1,6 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
-import { appUrlStateFromRuntime, serializeAppUrlSearch } from "@/lib/url-state";
+import { appUrlStateToNavigateSearch } from "@/lib/app-url-router-search";
+import {
+  appUrlStateFromRuntime,
+  serializeAppUrlSearch,
+  type AppUrlState,
+} from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
 
@@ -43,7 +48,9 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
         skipUrlReconcileRef.current = true;
         void navigate({
           to: routePath,
-          search: fullSearch,
+          search: appUrlStateToNavigateSearch(
+            fullSearch,
+          ) as unknown as AppUrlState,
           replace: mode !== "push",
         });
       };

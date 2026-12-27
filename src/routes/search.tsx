@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { RouteErrorState } from "@/src/components/error-state";
 import { LAST_SEARCH_STORAGE_KEY } from "@/lib/search-defaults";
+import { appUrlRouteSearchConfig } from "@/lib/app-url-router-search";
 import { searchPageHead } from "@/lib/seo";
-import { parseAppUrlSearch, serializeAppUrlSearch } from "@/lib/url-state";
+import { serializeAppUrlSearch } from "@/lib/url-state";
 import { useEffect } from "react";
 
 export const Route = createFileRoute("/search")({
-  validateSearch: parseAppUrlSearch,
+  ...appUrlRouteSearchConfig,
   head: ({ match }) =>
     searchPageHead(match.search as unknown as Record<string, unknown>),
   component: SearchPage,

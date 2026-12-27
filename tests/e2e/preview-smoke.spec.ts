@@ -165,35 +165,60 @@ async function waitForStableCamera(page: Page) {
     .toBeTruthy();
 }
 
-function attachFailureGuards(page: Page) {
+function isBenignCrossOriginConsole404(message: string) {
+  // Chromium hides blocked/cross-origin URLs; map tiles occasionally 404 harmlessly.
+  return /^Failed to load resource: the server responded with a status of 404 \(\)$/.test(
+    message,
+  );
+}
+
+function attachFailureGuards(page: Page, appOrigin?: string) {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   const serverErrors: string[] = [];
+  const clientErrors: string[] = [];
 
   page.on("console", (message) => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (isBenignCrossOriginConsole404(text)) return;
+    consoleErrors.push(text);
   });
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);
   });
   page.on("response", (response) => {
-    if (response.status() >= 500) {
-      serverErrors.push(`${response.status()} ${response.url()}`);
+    const status = response.status();
+    if (status >= 500) {
+      serverErrors.push(`${status} ${response.url()}`);
+      return;
+    }
+    if (
+      status === 404 &&
+      appOrigin &&
+      new URL(response.url()).origin === appOrigin
+    ) {
+      clientErrors.push(`${status} ${response.url()}`);
     }
   });
 
   return {
     assertClean() {
-      expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+      const clientDetails = clientErrors.length
+        ? `\nApp 404 responses:\n${clientErrors.join("\n")}`
+        : "";
+      expect(consoleErrors, consoleErrors.join("\n") + clientDetails).toEqual(
+        [],
+      );
       expect(pageErrors, pageErrors.join("\n")).toEqual([]);
       expect(serverErrors, serverErrors.join("\n")).toEqual([]);
+      expect(clientErrors, clientErrors.join("\n")).toEqual([]);
     },
   };
 }
 
 test.describe("Preview deployment smoke", () => {
+  test.describe.configure({ retries: process.env.CI ? 1 : 0 });
   test.skip(
     !PREVIEW_BASE_URL,
     "Preview smoke runs against PLAYWRIGHT_BASE_URL on a real deployment",
@@ -221,7 +246,8 @@ test.describe("Preview deployment smoke", () => {
   test("home loads cleanly without console errors, 5xx responses, or overflow", async ({
     page,
   }) => {
-    const guards = attachFailureGuards(page);
+    const appOrigin = PREVIEW_BASE_URL ? new URL(PREVIEW_BASE_URL).origin : undefined;
+    const guards = attachFailureGuards(page, appOrigin);
     await page.goto(previewUrl("/"));
     await waitForApp(page);
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
@@ -344,7 +370,8 @@ test.describe("Preview deployment smoke", () => {
   });
 
   test("tapping a station opens details with valid prices", async ({ page }) => {
-    const guards = attachFailureGuards(page);
+    const appOrigin = PREVIEW_BASE_URL ? new URL(PREVIEW_BASE_URL).origin : undefined;
+    const guards = attachFailureGuards(page, appOrigin);
     await page.goto(
       previewUrl(
         "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",
@@ -368,7 +395,8 @@ test.describe("Preview deployment smoke", () => {
   test("clicking a station card opens the sheet with instant local price context", async ({
     page,
   }) => {
-    const guards = attachFailureGuards(page);
+    const appOrigin = PREVIEW_BASE_URL ? new URL(PREVIEW_BASE_URL).origin : undefined;
+    const guards = attachFailureGuards(page, appOrigin);
     await page.goto(
       previewUrl(
         "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",

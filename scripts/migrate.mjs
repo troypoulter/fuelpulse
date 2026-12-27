@@ -79,26 +79,76 @@ export async function getAppliedMigrationNames(client) {
   return new Set(result.rows.map((row) => String(row.name)));
 }
 
-export async function runMigrations(options = {}) {
-  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
-  const authToken =
-    options.databaseAuthToken ?? process.env.DATABASE_AUTH_TOKEN;
+export function isWriteBlockedError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? String(error.code)
+      : "";
+  return (
+    code === "BLOCKED" ||
+    /BLOCKED|write operations are forbidden|writes are blocked/i.test(message)
+  );
+}
+
+function isMissingMigrationsTableError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /no such table:\s*_migrations/i.test(message);
+}
+
+export async function readAppliedMigrationsState(client) {
+  try {
+    const applied = await getAppliedMigrationNames(client);
+    return { kind: "ok", applied };
+  } catch (error) {
+    if (isMissingMigrationsTableError(error)) {
+      return { kind: "no_table" };
+    }
+    throw error;
+  }
+}
+
+export function listPendingMigrationFiles(files, applied) {
+  return files.filter((fileName) => !applied.has(fileName));
+}
+
+function formatWriteBlockedError(pendingFiles) {
+  const list = pendingFiles.length ? pendingFiles.join(", ") : "schema setup";
+  return new Error(
+    `Cannot apply pending migration(s): ${list}. Database write operations are blocked.`,
+  );
+}
+
+export async function runMigrationsOnClient(client, options = {}) {
+  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL ?? "";
   const migrationsDir = options.migrationsDir ?? defaultMigrationsDir;
 
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL is required to run migrations");
+  await configureSqliteClient(client, databaseUrl);
+
+  const files = await listMigrationFiles(migrationsDir);
+  const state = await readAppliedMigrationsState(client);
+
+  if (state.kind === "ok") {
+    const pending = listPendingMigrationFiles(files, state.applied);
+    if (pending.length === 0) {
+      return client;
+    }
   }
 
-  const client = createClient({
-    url: databaseUrl,
-    authToken: authToken || undefined,
-  });
-
-  await configureSqliteClient(client, databaseUrl);
-  await executeWithBusyRetry(client, MIGRATIONS_TABLE);
+  try {
+    await executeWithBusyRetry(client, MIGRATIONS_TABLE);
+  } catch (error) {
+    if (isWriteBlockedError(error)) {
+      const pending =
+        state.kind === "no_table"
+          ? files
+          : listPendingMigrationFiles(files, state.applied);
+      throw formatWriteBlockedError(pending);
+    }
+    throw error;
+  }
 
   const applied = await getAppliedMigrationNames(client);
-  const files = await listMigrationFiles(migrationsDir);
 
   for (const fileName of files) {
     if (applied.has(fileName)) {
@@ -109,16 +159,47 @@ export async function runMigrations(options = {}) {
     const statements = splitSqlStatements(sql);
 
     for (const statement of statements) {
-      await executeWithBusyRetry(client, statement);
+      try {
+        await executeWithBusyRetry(client, statement);
+      } catch (error) {
+        if (isWriteBlockedError(error)) {
+          throw formatWriteBlockedError([fileName]);
+        }
+        throw error;
+      }
     }
 
-    await executeWithBusyRetry(client, {
-      sql: "INSERT OR IGNORE INTO _migrations (name, applied_at) VALUES (?, ?)",
-      args: [fileName, new Date().toISOString()],
-    });
+    try {
+      await executeWithBusyRetry(client, {
+        sql: "INSERT OR IGNORE INTO _migrations (name, applied_at) VALUES (?, ?)",
+        args: [fileName, new Date().toISOString()],
+      });
+    } catch (error) {
+      if (isWriteBlockedError(error)) {
+        throw formatWriteBlockedError([fileName]);
+      }
+      throw error;
+    }
   }
 
   return client;
+}
+
+export async function runMigrations(options = {}) {
+  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+  const authToken =
+    options.databaseAuthToken ?? process.env.DATABASE_AUTH_TOKEN;
+
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is required to run migrations");
+  }
+
+  const client = createClient({
+    url: databaseUrl,
+    authToken: authToken || undefined,
+  });
+
+  return runMigrationsOnClient(client, { ...options, databaseUrl });
 }
 
 async function main() {

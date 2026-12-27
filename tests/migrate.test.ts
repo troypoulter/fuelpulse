@@ -9,7 +9,9 @@ import {
   defaultMigrationsDir,
   getAppliedMigrationNames,
   isLocalSqliteDatabaseUrl,
+  listMigrationFiles,
   runMigrations,
+  runMigrationsOnClient,
 } from "../scripts/migrate.mjs";
 
 async function listIndexNames(client: Client) {
@@ -36,6 +38,31 @@ describe("isLocalSqliteDatabaseUrl", () => {
     expect(isLocalSqliteDatabaseUrl("http://127.0.0.1:8080")).toBe(false);
     expect(isLocalSqliteDatabaseUrl("wss://my-db-user.turso.io")).toBe(false);
     expect(isLocalSqliteDatabaseUrl("ws://127.0.0.1:8080")).toBe(false);
+  });
+});
+
+describe("runMigrationsOnClient", () => {
+  it("skips all writes when every migration file is already recorded", async () => {
+    const files = await listMigrationFiles(defaultMigrationsDir);
+    const executed: string[] = [];
+    const client = {
+      execute: async (statement: string | { sql: string }) => {
+        const sql = typeof statement === "string" ? statement : statement.sql;
+        executed.push(sql);
+        if (sql.includes("SELECT name FROM _migrations")) {
+          return { rows: files.map((name) => ({ name })) };
+        }
+        throw new Error(`Unexpected write: ${sql}`);
+      },
+      close: async () => {},
+    };
+
+    await runMigrationsOnClient(client as unknown as Client, {
+      databaseUrl: "libsql://example.turso.io",
+      migrationsDir: defaultMigrationsDir,
+    });
+
+    expect(executed).toEqual(["SELECT name FROM _migrations"]);
   });
 });
 

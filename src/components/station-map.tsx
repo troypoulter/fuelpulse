@@ -784,7 +784,6 @@ export function StationMap({
 
   const syncMarkers = (map: MapLibreMap) => {
     if (!map.getLayer("unclustered")) return;
-    if (map.isZooming() || map.isMoving()) return;
 
     const currentStations = stationsRef.current;
     const zoom = map.getZoom();
@@ -1332,15 +1331,32 @@ export function StationMap({
     const onDragStart = () => {
       onUserMoveStartRef.current?.();
     };
+    let zoomPresentationRaf: number | null = null;
+    const onZoomPresentation = () => {
+      if (zoomPresentationRaf != null) return;
+      zoomPresentationRaf = window.requestAnimationFrame(() => {
+        zoomPresentationRaf = null;
+        const current = mapRef.current;
+        if (!current?.getLayer("unclustered")) return;
+        syncMarkers(current);
+        syncClusterMarkers(current);
+      });
+    };
 
     map.on("moveend", onMoveEndInternal);
     map.on("idle", onIdle);
+    map.on("zoom", onZoomPresentation);
     map.on("rotate", syncOrientation);
     map.on("pitch", syncOrientation);
     map.on("dragstart", onDragStart);
     return () => {
+      if (zoomPresentationRaf != null) {
+        window.cancelAnimationFrame(zoomPresentationRaf);
+        zoomPresentationRaf = null;
+      }
       map.off("moveend", onMoveEndInternal);
       map.off("idle", onIdle);
+      map.off("zoom", onZoomPresentation);
       map.off("rotate", syncOrientation);
       map.off("pitch", syncOrientation);
       map.off("dragstart", onDragStart);

@@ -1,6 +1,6 @@
 {
-  "name": "Fuel Pulse",
-  "short_name": "Fuel Pulse",
+  "name": "FuelPulse",
+  "short_name": "FuelPulse",
   "description": "Find the cheapest fuel near you across Australia.",
   "start_url": "/",
   "scope": "/",

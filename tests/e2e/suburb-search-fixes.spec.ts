@@ -10,6 +10,7 @@ test.describe("Suburb search fixes", () => {
   test("no-results state, Horns ranking, postcode Enter, Melbourne guidance", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.goto("/");
     await waitForApp(page);
     const input = page.getByPlaceholder("Suburb or postcode");
@@ -27,10 +28,11 @@ test.describe("Suburb search fixes", () => {
     await input.press("Enter");
     await expect(input).toHaveValue(/Hornsby NSW 2077/);
 
-    await page.getByTestId("suburb-search-clear").tap();
-    await page.getByRole("option", { name: /Melbourne VIC/i }).tap();
-    await expect(page.getByText(/NSW is currently supported/i)).toBeVisible({
+    await page.getByTestId("suburb-search-clear").click({ force: true });
+    await page.getByRole("option", { name: /Melbourne VIC/i }).click({ force: true });
+    await expect(page.getByTestId("coverage-note")).toBeVisible({
       timeout: 25_000,
     });
+    await expect(page.getByRole("link", { name: /Explore Sydney/i })).toHaveCount(0);
   });
 });

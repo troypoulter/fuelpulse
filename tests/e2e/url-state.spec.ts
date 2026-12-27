@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickFuelType } from "./helpers";
 
 async function waitForMap(page: import("@playwright/test").Page) {
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
@@ -16,7 +17,7 @@ test.describe("Shareable URL state", () => {
     await page.goto("/");
     await waitForMap(page);
 
-    await page.getByRole("button", { name: "P98", exact: true }).click();
+    await pickFuelType(page, "P98");
     await expect(page).toHaveURL(/fuel=P98/, { timeout: 5_000 });
 
     await page.getByTestId("tab-list").click();
@@ -25,11 +26,11 @@ test.describe("Shareable URL state", () => {
 
     const url = page.url();
     await page.goto(url);
-    await waitForMap(page);
+    await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByTestId("list-tab-panel")).toBeVisible();
-    await expect(page.getByRole("button", { name: "P98", exact: true })).toHaveClass(
-      /bg-foreground/,
-    );
+    await expect(page.getByTestId("filter-pill-fuel")).toContainText("P98");
   });
 
   test("closing the station sheet keeps lat, lng, and fuel in the URL", async ({

@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Filter, TrendingUp } from "lucide-react";
+import {
+  FilterPickerOption,
+  FilterPickerPill,
+} from "@/src/components/filter-picker-pill";
 import { DISCOUNT_PRESETS, type DiscountPresetId, type DiscountSettings } from "@/lib/discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filters";
 import type { BrandId } from "@/lib/brands";
@@ -14,8 +18,6 @@ import {
 import { MIN_REPRESENTATIVE_HISTORY_DAYS } from "@/lib/history-quality";
 import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
 import {
-  cheapestHistoryDay,
-  formatHistoryDay,
   formatTrendsTankSummary,
   formatWeeklyDelta,
   weeklyAverageDelta,
@@ -236,6 +238,7 @@ export function PriceCycleSheet({
   const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(
     null,
   );
+  const [openTrendsPill, setOpenTrendsPill] = useState<string | null>(null);
   const selectedRegion = regionByKey(regionKey);
   const viewportRegion = classifyRegion(lat, lng);
   const regionOptions = useMemo(() => {
@@ -254,7 +257,6 @@ export function PriceCycleSheet({
   const showFillAdvice =
     Boolean(payload?.series.length) &&
     (areaPinned || payload?.state === viewportRegion.state);
-  const cheapestDay = payload?.series ? cheapestHistoryDay(payload.series) : null;
   const weekDelta = payload?.series ? weeklyAverageDelta(payload.series) : null;
   const todayAvg = payload?.series.at(-1)?.median ?? payload?.stats?.average ?? null;
   const pageLayout = layout === "page";
@@ -321,24 +323,29 @@ export function PriceCycleSheet({
     };
   }, [days, fuelType, lat, lng, regionKey, reloadKey]);
 
+  const regionLabel =
+    payload?.regionLabel ?? selectedRegion?.label ?? "Local";
+  const shortRegionLabel = regionLabel
+    .replace(/^Greater\s+/i, "")
+    .replace(/\s+NSW$/i, "")
+    .split(" ")[0]!;
+
   return (
     <div data-testid="trends-panel" className="flex min-h-0 flex-1 flex-col">
-      <div className="sticky top-0 z-10 border-b border-border bg-background px-4 pb-3">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <p className={cn("font-medium", pageLayout ? "text-lg" : "text-sm")}>
-              {pageLayout ? "Trends" : "Price cycle"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {payload?.regionLabel ?? selectedRegion?.label ?? "Local history"}
-            </p>
-          </div>
+      <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background px-3 pb-2 pt-1">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-medium">
+            {pageLayout ? "Trends" : "Price cycle"}
+            <span className="ml-1.5 font-normal text-muted-foreground">
+              · {regionLabel}
+            </span>
+          </p>
           {pageLayout ? (
             <ShareLinkButton testId="trends-share-link" className="h-8 shrink-0 px-2 text-xs" />
           ) : (
             <button
               type="button"
-              className="inline-flex h-11 items-center px-2 text-xs text-muted-foreground"
+              className="inline-flex h-11 shrink-0 items-center px-2 text-xs text-muted-foreground"
               onClick={onClose}
             >
               Close
@@ -346,73 +353,149 @@ export function PriceCycleSheet({
           )}
         </div>
         {pageLayout ? (
-          <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none]">
-            {TRENDS_FUEL_PILLS.map((code) => (
-              <button
-                key={code}
-                type="button"
-                className={cn(
-                  "inline-flex h-11 shrink-0 items-center rounded-full border px-3 font-mono text-xs tabular-nums",
-                  fuelType === code
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-background text-foreground",
-                )}
-                onClick={() => onFuelTypeChange?.(code)}
-              >
-                {code}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <label className="mb-3 block">
-          <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-            Area
-          </span>
-          <select
-            data-testid="cycle-region-select"
-            className="cycle-region-select h-11 w-full appearance-none rounded-xl border border-border bg-background px-3 text-sm text-foreground"
-            value={regionKey}
-            onChange={(event) => onRegionChange(event.target.value)}
-          >
-            {(regionOptions.length > 0
-              ? regionOptions
-              : selectedRegion
-                ? [selectedRegion]
-                : []
-            ).map((region) => (
-              <option key={region.key} value={region.key}>
-                {region.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex gap-1.5">
-          {[30, 90].map((value) => (
-            <button
-              key={value}
-              type="button"
-              data-testid={`trends-days-${value}`}
-              className={cn(
-                "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums",
-                days === value ? "border-foreground bg-foreground text-background" : "border-border",
-              )}
-              onClick={() => {
-                const next = value as 30 | 90;
-                setDays(next);
-                onDaysChange?.(next);
-              }}
+          <div data-testid="trends-filter-row" className="flex gap-1">
+            <FilterPickerPill
+              testId="trends-filter-fuel"
+              label="Fuel"
+              value={fuelType}
+              open={openTrendsPill === "fuel"}
+              onOpenChange={(open) =>
+                setOpenTrendsPill(open ? "fuel" : null)
+              }
             >
-              {value}d
-            </button>
+              {TRENDS_FUEL_PILLS.map((code) => (
+                <FilterPickerOption
+                  key={code}
+                  testId={`trends-fuel-${code}`}
+                  selected={fuelType === code}
+                  onSelect={() => {
+                    onFuelTypeChange?.(code);
+                    setOpenTrendsPill(null);
+                  }}
+                >
+                  <span className="font-mono tabular-nums">{code}</span>
+                </FilterPickerOption>
+              ))}
+            </FilterPickerPill>
+            <FilterPickerPill
+              testId="trends-filter-area"
+              label="Area"
+              value={shortRegionLabel}
+              open={openTrendsPill === "area"}
+              onOpenChange={(open) => setOpenTrendsPill(open ? "area" : null)}
+            >
+              {(regionOptions.length > 0
+                ? regionOptions
+                : selectedRegion
+                  ? [selectedRegion]
+                  : []
+              ).map((region) => (
+                <FilterPickerOption
+                  key={region.key}
+                  testId={`trends-area-${region.key}`}
+                  selected={regionKey === region.key}
+                  onSelect={() => {
+                    onRegionChange(region.key);
+                    setOpenTrendsPill(null);
+                  }}
+                >
+                  {region.label}
+                </FilterPickerOption>
+              ))}
+            </FilterPickerPill>
+            <FilterPickerPill
+              testId="trends-filter-range"
+              label="Range"
+              value={`${days}d`}
+              open={openTrendsPill === "range"}
+              onOpenChange={(open) => setOpenTrendsPill(open ? "range" : null)}
+            >
+              {[30, 90].map((value) => (
+                <FilterPickerOption
+                  key={value}
+                  testId={`trends-days-${value}`}
+                  selected={days === value}
+                  onSelect={() => {
+                    const next = value as 30 | 90;
+                    setDays(next);
+                    onDaysChange?.(next);
+                    setOpenTrendsPill(null);
+                  }}
+                >
+                  {value} days
+                </FilterPickerOption>
+              ))}
+            </FilterPickerPill>
+          </div>
+        ) : (
+          <>
+            <label className="mb-2 block">
+              <select
+                data-testid="cycle-region-select"
+                className="cycle-region-select h-11 w-full appearance-none rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                value={regionKey}
+                onChange={(event) => onRegionChange(event.target.value)}
+              >
+                {(regionOptions.length > 0
+                  ? regionOptions
+                  : selectedRegion
+                    ? [selectedRegion]
+                    : []
+                ).map((region) => (
+                  <option key={region.key} value={region.key}>
+                    {region.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-1.5">
+              {[30, 90].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  data-testid={`trends-days-${value}`}
+                  className={cn(
+                    "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums",
+                    days === value
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border",
+                  )}
+                  onClick={() => {
+                    const next = value as 30 | 90;
+                    setDays(next);
+                    onDaysChange?.(next);
+                  }}
+                >
+                  {value}d
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <select
+          data-testid="cycle-region-select"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          value={regionKey}
+          onChange={(event) => onRegionChange(event.target.value)}
+        >
+          {(regionOptions.length > 0
+            ? regionOptions
+            : selectedRegion
+              ? [selectedRegion]
+              : []
+          ).map((region) => (
+            <option key={region.key} value={region.key}>
+              {region.label}
+            </option>
           ))}
-        </div>
+        </select>
       </div>
       <div
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 touch-pan-y",
-          pageLayout
-            ? "pb-4"
-            : "pb-[max(1rem,env(safe-area-inset-bottom))]",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 touch-pan-y",
+          pageLayout ? "overflow-hidden pb-1 pt-1.5" : "pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
         )}
       >
         {loading ? (
@@ -465,55 +548,29 @@ export function PriceCycleSheet({
         {pageLayout ? (
           <div
             data-testid="history-stats"
-            className="mb-3 grid grid-cols-2 gap-2"
+            className="mb-1.5 grid grid-cols-3 gap-1.5 text-center"
           >
-            <div className="rounded-2xl border border-border bg-background px-3 py-3">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                Today&apos;s avg
-              </p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+            <div className="rounded-xl border border-border bg-background px-2 py-2">
+              <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Today</p>
+              <p className="font-mono text-lg font-semibold tabular-nums">
                 {todayAvg != null ? `${todayAvg.toFixed(1)}c` : "—"}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {weekDelta == null ? "Building history" : formatWeeklyDelta(weekDelta)}
+              <p className="truncate text-[10px] text-muted-foreground">
+                {weekDelta == null ? "…" : formatWeeklyDelta(weekDelta)}
               </p>
             </div>
-            <div className="rounded-2xl border border-border bg-background px-3 py-3">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                Cheapest day
+            <div className="rounded-xl border border-border bg-background px-2 py-2">
+              <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Low</p>
+              <p className="font-mono text-lg font-semibold tabular-nums">
+                {payload?.stats ? `${payload.stats.low.toFixed(1)}c` : "—"}
               </p>
-              {cheapestDay ? (
-                <>
-                  <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                    {cheapestDay.median.toFixed(1)}c
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {formatHistoryDay(cheapestDay.date)}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-sm font-medium">Building history</p>
-              )}
             </div>
-            {payload?.stats ? (
-              <div className="col-span-2 rounded-2xl border border-border bg-background px-3 py-3">
-                <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                  <span>Lowest</span>
-                  <span>Range</span>
-                  <span>Highest</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-500 via-slate-400 to-amber-500" />
-                <div className="mt-2 flex items-center justify-between font-mono text-sm tabular-nums">
-                  <span>{payload.stats.low.toFixed(1)}c</span>
-                  <span>{(payload.stats.high - payload.stats.low).toFixed(1)}c</span>
-                  <span>{payload.stats.high.toFixed(1)}c</span>
-                </div>
-              </div>
-            ) : empty ? (
-              <div className="col-span-2 rounded-2xl border border-border px-3 py-3 text-sm text-muted-foreground">
-                Building history
-              </div>
-            ) : null}
+            <div className="rounded-xl border border-border bg-background px-2 py-2">
+              <p className="text-[9px] uppercase tracking-wide text-muted-foreground">High</p>
+              <p className="font-mono text-lg font-semibold tabular-nums">
+                {payload?.stats ? `${payload.stats.high.toFixed(1)}c` : "—"}
+              </p>
+            </div>
           </div>
         ) : null}
         {payload?.series.length ? (
@@ -521,11 +578,11 @@ export function PriceCycleSheet({
             <PriceCycleChart
               series={payload.series}
               days={days}
-              tall={pageLayout}
+              compact={pageLayout}
             />
           </div>
         ) : null}
-        {tankSummary && showFillAdvice ? (
+        {tankSummary && showFillAdvice && !pageLayout ? (
           <div
             data-testid="trends-tank-summary"
             className="mt-3 rounded-2xl border border-border bg-background px-3 py-3"
@@ -534,10 +591,18 @@ export function PriceCycleSheet({
             <p className="mt-1 text-sm text-muted-foreground">{tankSummary.detail}</p>
           </div>
         ) : null}
+        {pageLayout && tankSummary && showFillAdvice ? (
+          <p
+            data-testid="trends-tank-summary"
+            className="mt-1 truncate text-center text-[11px] text-muted-foreground"
+          >
+            {tankSummary.headline}
+          </p>
+        ) : null}
         {pageLayout && cheapestStations.length > 0 ? (
           <div
             data-testid="trends-cheapest-card"
-            className="mt-3 rounded-2xl border border-border bg-background px-3 py-3"
+            className="hidden"
           >
             <p className="text-sm font-medium">
               Cheapest in {areaLabel} right now

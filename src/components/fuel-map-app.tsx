@@ -20,7 +20,8 @@ import { StationCard } from "@/src/components/station-card";
 import { StationMapPanel } from "@/src/components/station-map-panel";
 import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
-import { FilterPanel, PriceCycleSheet, ToolChip } from "@/src/components/phase2-panels";
+import { PriceCycleSheet } from "@/src/components/phase2-panels";
+import { MapFilterRow } from "@/src/components/map-filter-row";
 import { StationLocalPriceBar } from "@/src/components/station-local-price-bar";
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
@@ -188,12 +189,13 @@ export function FuelMapApp({
   );
   const [fuelType, setFuelType] = useState(urlState.fuel);
   const [tankSize, setTankSize] = useState(urlState.tank);
-  const [radius] = useState(8);
+  const [radiusKm, setRadiusKm] = useState(
+    () => readPrefs().radiusKm || 8,
+  );
   const [sortBy, setSortBy] = useState(urlState.sort);
   const [tab, setTab] = useState<AppTab>(urlState.tab);
   const [trendsRange, setTrendsRange] = useState<30 | 90>(urlState.range);
   const [mapZoom, setMapZoom] = useState(urlState.z ?? 13);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [peekOpen, setPeekOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>("none");
   const [renderedSheet, setRenderedSheet] = useState<SheetKind>("none");
@@ -328,6 +330,7 @@ export function FuelMapApp({
       discounts: mergedPrefs.discounts,
     });
     setPrefs(mergedPrefs);
+    setRadiusKm(mergedPrefs.radiusKm || 8);
     if (!viewportFromUrl) {
       if (stored.lastLat != null) {
         setLat(stored.lastLat);
@@ -648,7 +651,6 @@ export function FuelMapApp({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSheet("none");
-        setFiltersOpen(false);
         setPeekOpen(false);
       }
     };
@@ -862,7 +864,7 @@ export function FuelMapApp({
     return filterSnapshotStations(snapshots, {
       lat: stationListOrigin.lat,
       lng: stationListOrigin.lng,
-      radiusKm: Math.max(radius, 12),
+      radiusKm: Math.max(radiusKm, 12),
       fuelType,
       sortBy,
       favouriteIds: prefs.favourites,
@@ -876,7 +878,7 @@ export function FuelMapApp({
     snapshots,
     stationListOrigin.lat,
     stationListOrigin.lng,
-    radius,
+    radiusKm,
     fuelType,
     sortBy,
     prefs.favourites,
@@ -1120,7 +1122,6 @@ export function FuelMapApp({
     const snapshot = { ...buildUrlSnapshot(), stationId: null };
     prevStationForUrlRef.current = null;
     setSheet("none");
-    setSelectedId(null);
     void commit(snapshot, { mode: "replace", includeViewport: true });
   };
 
@@ -1207,7 +1208,7 @@ export function FuelMapApp({
       window.removeEventListener("resize", applyChromeInset);
       document.documentElement.style.removeProperty("--fuel-chrome-bottom");
     };
-  }, [filtersOpen, geoHint, renderedSheet, sheet, tab]);
+  }, [geoHint, renderedSheet, sheet, tab]);
 
   useLayoutEffect(() => {
     const node = bottomChromeRef.current;
@@ -1268,7 +1269,7 @@ export function FuelMapApp({
               search={appSearch()}
               className="hidden h-11 items-center rounded-full border border-border bg-card/95 px-3 text-sm font-medium md:inline-flex"
             >
-              Fuel Pulse
+              FuelPulse
             </Link>
             <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-card/95 px-1.5">
               <SuburbSearch
@@ -1330,65 +1331,42 @@ export function FuelMapApp({
               {geoHint}
             </p>
           ) : null}
+          {outsideActiveCoverage && tab === "map" && !geoHint ? (
+            <p
+              data-testid="coverage-note"
+              role="status"
+              className="rounded-2xl border border-border bg-card/95 px-3 py-2 text-xs text-muted-foreground"
+            >
+              Live prices currently cover NSW. Search a NSW suburb to compare stations.
+            </p>
+          ) : null}
 
-          <div
-            className={cn(
-              "fuel-map-fuel-chips fuel-chip-row flex items-center gap-1.5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none]",
-              tab === "trends" && "hidden",
-            )}
-          >
-            {MAP_FUEL_PILLS.map((code) => (
-              <button
-                key={code}
-                type="button"
-                className={cn(
-                  "fuel-focus-ring relative inline-flex h-11 shrink-0 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums min-[390px]:px-3",
-                  fuelType === code
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-card/95 text-foreground",
-                )}
-                onClick={() => {
-                  setFuelType(code);
-                  setPrefs(writePrefs({ fuelType: code }));
-                }}
-              >
-                {code}
-                {fuelType === code && cheapestVerdict ? (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background",
-                      cheapestVerdict.id === "great" ||
-                      cheapestVerdict.id === "good" ||
-                      cheapestVerdict.id === "below-average" ||
-                      cheapestVerdict.id === "falling"
-                        ? "bg-emerald-500"
-                        : cheapestVerdict.id === "high" ||
-                            cheapestVerdict.id === "rising" ||
-                            cheapestVerdict.id === "elevated"
-                          ? "bg-amber-500"
-                          : "bg-slate-400",
-                    )}
-                  />
-                ) : null}
-              </button>
-            ))}
-            <ToolChip
-              testId="open-filters"
-              label="Filters"
-              icon="filter"
-              active={filtersActive(prefs.filters) || truePriceOn}
-              onClick={() => setFiltersOpen((open) => !open)}
-            />
-          </div>
-
-          {filtersOpen ? (
-            <FilterPanel
+          {tab !== "trends" ? (
+            <MapFilterRow
+              fuelType={fuelType}
+              sortBy={sortBy}
+              radiusKm={radiusKm}
               filters={prefs.filters}
               discounts={prefs.discounts}
+              onFuelTypeChange={(code) => {
+                const fuel = MAP_FUEL_PILLS.includes(code as MapFuelCode)
+                  ? (code as MapFuelCode)
+                  : fuelType;
+                setFuelType(fuel);
+                setPrefs(writePrefs({ fuelType: fuel }));
+              }}
+              onSortChange={(value) => {
+                setSortBy(value);
+                setPrefs(writePrefs({ sortBy: value }));
+              }}
+              onRadiusChange={(value) => {
+                setRadiusKm(value);
+                setPrefs(writePrefs({ radiusKm: value }));
+              }}
               onFiltersChange={(filters) => setPrefs(writePrefs({ filters }))}
-              onDiscountsChange={(discounts) => setPrefs(writePrefs({ discounts }))}
-              onClose={() => setFiltersOpen(false)}
+              onDiscountsChange={(discounts) =>
+                setPrefs(writePrefs({ discounts }))
+              }
             />
           ) : null}
         </div>
@@ -1408,35 +1386,7 @@ export function FuelMapApp({
               data-testid="station-list-panel"
               className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-2"
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-medium">Stations in view</h2>
-                <div className="flex gap-1.5">
-                  {(
-                    [
-                      ["price", "Cheapest"],
-                      ["distance", "Closest"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      data-testid={`sort-${value}`}
-                      className={cn(
-                        "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 text-xs",
-                        sortBy === value
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border",
-                      )}
-                      onClick={() => {
-                        setSortBy(value);
-                        setPrefs(writePrefs({ sortBy: value }));
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <h2 className="mb-2 text-sm font-medium">Stations in view</h2>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-3 touch-pan-y">
                 {stations.length === 0 && snapshots.length === 0 && !snapshotError ? (
                   <StationListSkeleton />
@@ -1536,6 +1486,7 @@ export function FuelMapApp({
           {tab === "trends" ? (
             <div className="flex h-full min-h-0 flex-col">
               <PriceCycleSheet
+                key={`${regionKey}-${fuelType}-${trendsRange}`}
                 lat={viewLat}
                 lng={viewLng}
                 fuelType={fuelType}
@@ -1633,7 +1584,7 @@ export function FuelMapApp({
         data-testid="bottom-chrome"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-[75]"
       >
-        {tab === "map" && renderedSheet === "none" && !filtersOpen ? (
+        {tab === "map" && renderedSheet === "none" ? (
           <div className="pointer-events-none px-3 pb-2">
             <div
               data-testid="cycle-bottom-bar"
@@ -1773,9 +1724,12 @@ export function FuelMapApp({
                   ) : null}
                 </div>
               ) : outsideActiveCoverage && snapshots.length > 0 && bounds ? (
-                <div className="max-h-[40vh] overflow-y-auto rounded-xl px-1 py-1">
-                  <EmptySearchState outsideNsw locationLabel={location} />
-                </div>
+                <p
+                  data-testid="map-coverage-hint"
+                  className="rounded-xl px-1.5 py-2 text-xs text-muted-foreground"
+                >
+                  No NSW stations in view — search a NSW suburb or use List for popular picks.
+                </p>
               ) : (
                 <p className="rounded-xl px-1.5 py-2 text-sm text-muted-foreground">
                   {snapshots.length === 0 || !bounds
@@ -1812,7 +1766,6 @@ export function FuelMapApp({
                     tab === id ? "text-foreground" : "text-muted-foreground",
                   )}
                   onClick={() => {
-                    setFiltersOpen(false);
                     setPeekOpen(false);
                     pendingStationFromUrlRef.current = undefined;
                     setSheet("none");
@@ -2053,7 +2006,7 @@ function StationSheet({
         <div className="flex shrink-0 items-center gap-1">
           <ShareLinkButton
             testId="station-share-link"
-            text={`${displayName} on Fuel Pulse`}
+            text={`${displayName} on FuelPulse`}
             className="h-9 border-0 px-2 text-xs"
             resolveShareUrl={resolveShareUrl}
           />

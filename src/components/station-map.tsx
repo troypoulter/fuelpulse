@@ -22,6 +22,7 @@ import {
   mapPaddingEquals,
   pinPriority,
   pinZIndex,
+  shouldAnimateMapPadding,
   shouldReloadMapStyle,
 } from "@/lib/map-camera";
 import {
@@ -66,11 +67,21 @@ function currentMapPadding(
 function applyMapPadding(
   map: MapLibreMap,
   stationSheetOpen?: boolean,
+  options?: { animate?: boolean },
 ) {
-  const next = currentMapPadding(map.getContainer(), stationSheetOpen);
-  if (!mapPaddingEquals(map.getPadding(), next)) {
-    map.setPadding(next);
+  const container = map.getContainer();
+  const next = currentMapPadding(container, stationSheetOpen);
+  const current = map.getPadding();
+  if (mapPaddingEquals(current, next)) return;
+  const bottomDelta = next.bottom - (current.bottom ?? 0);
+  if (
+    options?.animate &&
+    shouldAnimateMapPadding(container.clientWidth, bottomDelta)
+  ) {
+    map.easeTo({ padding: next, duration: 320 });
+    return;
   }
+  map.setPadding(next);
 }
 
 export type MapStation = StationWithPricesAndDistance & {
@@ -1321,10 +1332,14 @@ export function StationMap({
     });
   }, [selectedId, ready, panCameraOnSelect]);
 
+  const prevStationSheetOpenRef = useRef(stationSheetOpen);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    applyMapPadding(map, stationSheetOpen);
+    const wasOpen = prevStationSheetOpenRef.current;
+    prevStationSheetOpenRef.current = stationSheetOpen;
+    const closing = wasOpen && !stationSheetOpen;
+    applyMapPadding(map, stationSheetOpen, { animate: closing });
     if (
       stationSheetOpen &&
       selectedId != null &&

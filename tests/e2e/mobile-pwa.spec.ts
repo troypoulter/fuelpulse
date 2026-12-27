@@ -62,11 +62,11 @@ test.describe("mobile scroll and PWA invariants", () => {
     const trends = page.getByTestId("trends-panel");
     const cycleChart = trends.getByTestId("price-cycle-chart");
     await expect(cycleChart).toBeVisible({ timeout: 15_000 });
-    await scrollByWheelOver(
-      page,
-      cycleChart,
-      trends.locator(".overflow-y-auto"),
-    );
+    const layout = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+    }));
+    expect(layout.scrollHeight).toBeLessThanOrEqual(layout.viewportHeight + 2);
   });
 
   test.describe("PWA assets", () => {
@@ -82,7 +82,7 @@ test.describe("mobile scroll and PWA invariants", () => {
         const response = await fetch("/manifest.webmanifest");
         return response.json() as Promise<{ name: string; start_url: string }>;
       });
-      expect(manifest.name).toBe("Fuel Pulse");
+      expect(manifest.name).toBe("FuelPulse");
       expect(manifest.start_url).toBe("/");
 
       const swStatus = await page.evaluate(async () => {

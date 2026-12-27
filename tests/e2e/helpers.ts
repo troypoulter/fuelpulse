@@ -33,6 +33,36 @@ export async function assertNoHorizontalOverflow(page: Page) {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 }
 
+export async function pickFuelType(page: Page, code: string) {
+  await page.getByTestId("filter-pill-fuel").click({ force: true });
+  await page.getByTestId(`filter-fuel-${code}`).click({ force: true });
+  await expect(page.getByTestId("filter-pill-fuel")).toContainText(code);
+}
+
+export async function pickSort(page: Page, sort: "price" | "distance") {
+  await page.getByTestId("filter-pill-sort").click({ force: true });
+  await page.getByTestId(`filter-sort-${sort}`).click({ force: true });
+}
+
+export async function pickTrendsDays(page: Page, days: 30 | 90) {
+  await expect(page.getByTestId("trends-filter-row")).toBeVisible({ timeout: 15_000 });
+  const pill = page.getByTestId("trends-filter-range");
+  await pill.scrollIntoViewIfNeeded();
+  await pill.click({ force: true });
+  await page.getByTestId(`trends-days-${days}`).click({ force: true });
+  await expect(pill).toContainText(`${days}d`);
+}
+
+export async function assertRowFitsWithoutScroll(
+  target: ReturnType<Page["locator"]>,
+) {
+  const overflow = await target.evaluate((node) => ({
+    scrollWidth: node.scrollWidth,
+    clientWidth: node.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+}
+
 export async function assertSheetFlush(page: Page, testId: string) {
   const layout = await page.evaluate((id) => {
     const panel = document.querySelector(`[data-testid="${id}"]`);

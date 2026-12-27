@@ -104,3 +104,10 @@ export function shouldReloadMapStyle(
 ): boolean {
   return currentStyleUrl !== nextStyleUrl;
 }
+
+export function shouldAnimateMapPadding(
+  viewportWidth: number,
+  bottomDelta: number,
+): boolean {
+  return viewportWidth < 768 && Math.abs(bottomDelta) >= 40;
+}

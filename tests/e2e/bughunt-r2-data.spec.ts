@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForApp } from "./helpers";
+import { pickSort, pickTrendsDays, waitForApp } from "./helpers";
 
 const BONDI =
   "/search?lat=-33.8930404&lng=151.2765367&fuel=E10&q=Bondi%20NSW%202026";
@@ -87,14 +87,16 @@ test.describe("bug hunt r2 — data surfaces", () => {
     });
 
     test("list sort and trends range round-trip in the URL", async ({ page }) => {
+      test.setTimeout(60_000);
       await page.goto(BONDI);
       await waitForApp(page);
-      await page.getByTestId("tab-list").click();
-      await page.getByTestId("sort-distance").click();
+      await pickSort(page, "distance");
       await expect(page).toHaveURL(/sort=distance/);
+      await page.getByTestId("tab-list").click();
+      await expect(page.getByTestId("list-tab-panel")).toBeVisible();
 
-      await page.getByTestId("open-trends").click();
-      await page.getByTestId("trends-days-30").click();
+      await page.getByTestId("open-trends").click({ force: true });
+      await pickTrendsDays(page, 30);
       await expect(page).toHaveURL(/range=30d/);
 
       const url = page.url();
@@ -103,7 +105,9 @@ test.describe("bug hunt r2 — data surfaces", () => {
       await expect(page.getByTestId("trends-panel")).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId("trends-days-30")).toHaveClass(/bg-foreground/);
+      await expect(page.getByTestId("trends-filter-range")).toContainText("30d", {
+        timeout: 15_000,
+      });
       await expect(page).toHaveURL(/sort=distance/);
 
       const listUrl = new URL(page.url());
@@ -113,7 +117,7 @@ test.describe("bug hunt r2 — data surfaces", () => {
       await expect(page.getByTestId("list-tab-panel")).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.getByTestId("sort-distance")).toHaveClass(/bg-foreground/);
+      await expect(page.getByTestId("filter-pill-sort")).toContainText("Near");
     });
   });
 

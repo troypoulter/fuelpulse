@@ -3,6 +3,7 @@ import {
   mapCameraPadding,
   pinPriority,
   pinZIndex,
+  shouldAnimateMapPadding,
   shouldReloadMapStyle,
 } from "../lib/map-camera";
 
@@ -43,6 +44,12 @@ describe("map camera padding and pin stacking", () => {
     expect(Number(pinZIndex({ selected: true }))).toBeGreaterThan(
       Number(pinZIndex({ cheapest: true })),
     );
+  });
+
+  it("animates large mobile padding changes when the station sheet closes", () => {
+    expect(shouldAnimateMapPadding(390, -500)).toBe(true);
+    expect(shouldAnimateMapPadding(390, 12)).toBe(false);
+    expect(shouldAnimateMapPadding(1024, -500)).toBe(false);
   });
 
   it("reloads the map style only when the theme URL changes", () => {

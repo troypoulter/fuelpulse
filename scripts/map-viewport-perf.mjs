@@ -9,7 +9,11 @@ const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").re
   /\/$/,
   "",
 );
-const LABEL = process.argv[2] ?? "run";
+const REPEAT_VISIT = process.argv.includes("--repeat");
+const LABEL =
+  process.argv
+    .slice(2)
+    .find((arg) => !arg.startsWith("-") && !arg.includes("/")) ?? "run";
 
 const PAN_STEPS = [
   { dx: 120, dy: 0, label: "pan-east" },
@@ -32,13 +36,17 @@ async function measure() {
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    downloadThroughput: Math.floor((1.6 * 1024 * 1024) / 8),
-    uploadThroughput: Math.floor((750 * 1024) / 8),
-    latency: 150,
-  });
+  const THROTTLE_BOOT = process.argv.includes("--throttle-boot");
+  const applyThrottle = async () => {
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      downloadThroughput: Math.floor((1.6 * 1024 * 1024) / 8),
+      uploadThroughput: Math.floor((750 * 1024) / 8),
+      latency: 150,
+    });
+  };
+  if (THROTTLE_BOOT) await applyThrottle();
 
   const metrics = {
     label: LABEL,
@@ -129,9 +137,27 @@ async function measure() {
   };
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 120_000 });
+  if (!THROTTLE_BOOT) await applyThrottle();
   const bootMarkers = await waitForMarkerCount(5, 45_000);
-  metrics.steps.push({ step: "boot", markers: bootMarkers.count, msToMarkers: bootMarkers.ms });
+  metrics.steps.push({
+    step: "boot",
+    markers: bootMarkers.count,
+    msToMarkers: bootMarkers.ms,
+    throttled: THROTTLE_BOOT,
+  });
+
+  if (REPEAT_VISIT) {
+    const t0 = Date.now();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 60_000 });
+    const repeatBoot = await waitForMarkerCount(5, 45_000);
+    metrics.repeatVisit = {
+      markers: repeatBoot.count,
+      msToMarkers: repeatBoot.ms,
+      wallMs: Date.now() - t0,
+    };
+  }
 
   const canvas = page.locator(".maplibregl-canvas");
   const box = await canvas.boundingBox();

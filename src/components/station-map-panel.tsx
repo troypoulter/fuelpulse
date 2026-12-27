@@ -55,6 +55,7 @@ export function StationMapPanel(props: {
   onUserMoveStart?: () => void;
   className?: string;
   initialZoom?: number;
+  urlZoom?: number | null;
   dark?: boolean;
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;

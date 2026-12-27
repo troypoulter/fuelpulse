@@ -3,6 +3,7 @@ import {
   SNAPSHOT_STORAGE_PREFIX,
   readPrefs,
 } from "./prefs";
+import { idbReadSnapshot, idbWriteSnapshot } from "./snapshot-idb";
 import {
   ACTIVE_STATES,
   isAuState,
@@ -153,6 +154,22 @@ export function writeCachedState(snapshot: CachedStateSnapshot) {
     `${SNAPSHOT_STORAGE_PREFIX}${snapshot.state}`,
     JSON.stringify(snapshot),
   );
+  if (typeof window !== "undefined") {
+    void idbWriteSnapshot(snapshot).catch(() => undefined);
+  }
+}
+
+export async function readCachedStateAsync(
+  state: AuState,
+): Promise<CachedStateSnapshot | null> {
+  const fromLocal = readCachedState(state);
+  if (fromLocal) return fromLocal;
+  const fromIdb = await idbReadSnapshot(state);
+  if (fromIdb) {
+    writeCachedState(fromIdb);
+    return fromIdb;
+  }
+  return null;
 }
 
 export function readCachedManifest(): SnapshotManifest | null {
@@ -261,7 +278,7 @@ export async function loadInitialStateSnapshot(
   onRevalidated?: (snapshot: CachedStateSnapshot) => void,
 ): Promise<CachedStateSnapshot> {
   const state = resolveInitialState(geoState);
-  const cached = readCachedState(state);
+  const cached = readCachedState(state) ?? (await readCachedStateAsync(state));
   if (cached) {
     void loadStateSnapshot(state)
       .then((snapshot) => onRevalidated?.(snapshot))

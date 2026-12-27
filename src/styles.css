@@ -388,6 +388,18 @@ body[style] {
   border-color: #0a0a0a;
 }
 
+.maplibregl-map,
+.maplibregl-canvas-container,
+.maplibregl-canvas {
+  background-color: #f8f4f0;
+}
+
+.dark .maplibregl-map,
+.dark .maplibregl-canvas-container,
+.dark .maplibregl-canvas {
+  background-color: #0c0c0c;
+}
+
 .maplibregl-map {
   font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
 }

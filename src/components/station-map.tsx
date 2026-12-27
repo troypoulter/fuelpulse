@@ -24,6 +24,7 @@ import {
   pinZIndex,
   shouldReloadMapStyle,
 } from "@/lib/map-camera";
+import { scheduleNeighborZoomTileWarmup } from "@/lib/map-tile-warmup";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -32,6 +33,12 @@ const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
 const MAX_DOM_MARKERS = 80;
 const MAX_MAP_FEATURES = 900;
+const TEST_PRESERVE_DRAW =
+  typeof window !== "undefined" &&
+  Boolean(
+    (window as Window & { __FUEL_TEST_PRESERVE_DRAW?: boolean })
+      .__FUEL_TEST_PRESERVE_DRAW,
+  );
 function currentMapPadding(container?: HTMLElement | null) {
   const width =
     container?.clientWidth ||
@@ -339,6 +346,7 @@ function installStationOverlays(
   map.addSource("stations", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
+    promoteId: "id",
     cluster: true,
     clusterRadius: 56,
     clusterMaxZoom: PILL_ZOOM - 1,
@@ -535,6 +543,7 @@ export function StationMap({
   onUserMoveStart,
   className,
   initialZoom = 13,
+  urlZoom = null,
   dark = false,
   fitBounds = null,
   fitKey = 0,
@@ -556,6 +565,7 @@ export function StationMap({
   onUserMoveStart?: () => void;
   className?: string;
   initialZoom?: number;
+  urlZoom?: number | null;
   dark?: boolean;
   fitBounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
   fitKey?: number;
@@ -587,6 +597,12 @@ export function StationMap({
   const stationsDataKeyRef = useRef("");
   const syncFrameRef = useRef<number | null>(null);
   const refreshDataTimerRef = useRef<number | null>(null);
+  const bootZoomRef = useRef(initialZoom);
+  const refreshStationDataRef = useRef<
+    (map: MapLibreMap, force?: boolean) => void
+  >(() => undefined);
+  const appliedOriginKeyRef = useRef("");
+  const mapInstanceIdRef = useRef(0);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
@@ -651,10 +667,13 @@ export function StationMap({
     if (!map.getLayer("unclustered")) return;
 
     const currentStations = stationsRef.current;
-    const prices = currentStations.map((station) => station.price);
-    const thresholds = priceToneThresholds(prices);
     const zoom = map.getZoom();
     const bounds = map.getBounds();
+    const visibleStations = currentStations.filter((station) =>
+      bounds.contains([station.longitude, station.latitude]),
+    );
+    const prices = visibleStations.map((station) => station.price);
+    const thresholds = priceToneThresholds(prices);
     const existing = markersRef.current;
 
     if (zoom < PILL_ZOOM) {
@@ -749,7 +768,7 @@ export function StationMap({
   const refreshStationData = useCallback(
     (map: MapLibreMap, force = false) => {
       const inView = stationsForMapView(map, stationsRef.current);
-      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}|${selectedIdRef.current ?? ""}|${cheapestIdRef.current ?? ""}`;
+      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}`;
       const prices = inView.map((station) => station.price);
       const thresholds = priceToneThresholds(prices);
       const source = map.getSource("stations") as GeoJSONSource | undefined;
@@ -762,24 +781,32 @@ export function StationMap({
         source?.setData(nextData);
         applyClusterVisuals(map, thresholds);
       }
-      const originSource = map.getSource("origin") as GeoJSONSource | undefined;
-      originSource?.setData({
-        type: "FeatureCollection",
-        features: [
-          {
-            type: "Feature",
-            geometry: {
-              type: "Point",
-              coordinates: [originRef.current.lng, originRef.current.lat],
+      const originKey = `${originRef.current.lat.toFixed(5)}:${originRef.current.lng.toFixed(5)}:${darkRef.current ? "d" : "l"}`;
+      if (originKey !== appliedOriginKeyRef.current) {
+        appliedOriginKeyRef.current = originKey;
+        const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+        originSource?.setData({
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [originRef.current.lng, originRef.current.lat],
+              },
+              properties: {},
             },
-            properties: {},
-          },
-        ],
-      });
+          ],
+        });
+      }
       scheduleMarkerSync();
     },
     [scheduleMarkerSync],
   );
+
+  useEffect(() => {
+    refreshStationDataRef.current = refreshStationData;
+  }, [refreshStationData]);
 
   const scheduleStationRefresh = useCallback(() => {
     if (refreshDataTimerRef.current != null) {
@@ -832,15 +859,25 @@ export function StationMap({
 
     try {
       const camera = cameraRef.current;
+      mapInstanceIdRef.current += 1;
+      const mapInstanceId = mapInstanceIdRef.current;
       map = new MapLibreMap({
         container,
         style: mapStyleUrl(darkRef.current),
         center: camera?.center ?? [originRef.current.lng, originRef.current.lat],
-        zoom: camera?.zoom ?? initialZoom,
+        zoom: camera?.zoom ?? bootZoomRef.current,
         bearing: camera?.bearing ?? 0,
         pitch: camera?.pitch ?? 0,
         attributionControl: { compact: true },
+        fadeDuration: 120,
+        refreshExpiredTiles: false,
+        maxTileCacheSize: 320,
+        canvasContextAttributes: {
+          preserveDrawingBuffer: TEST_PRESERVE_DRAW,
+        },
       });
+      (map as MapLibreMap & { __fuelFlickerId?: number }).__fuelFlickerId =
+        mapInstanceId;
       styleUrlRef.current = mapStyleUrl(darkRef.current);
       if (window.matchMedia("(min-width: 768px)").matches) {
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
@@ -863,7 +900,8 @@ export function StationMap({
         setPitch(map.getPitch());
         setReady(true);
         emitViewport(map);
-        refreshStationData(map);
+        refreshStationDataRef.current(map);
+        scheduleNeighborZoomTileWarmup(map);
       });
 
       map.on("error", (event) => {
@@ -900,7 +938,7 @@ export function StationMap({
       }
       setReady(false);
     };
-  }, [failed, initialZoom, refreshStationData]);
+  }, [failed]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1011,6 +1049,13 @@ export function StationMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || !ready || urlZoom == null) return;
+    if (Math.abs(map.getZoom() - urlZoom) < 0.05) return;
+    map.jumpTo({ zoom: urlZoom });
+  }, [urlZoom, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !ready || selectedId == null) return;
     const station = stationsRef.current.find((row) => row.id === selectedId);
     if (!station) return;
@@ -1037,6 +1082,7 @@ export function StationMap({
       emitViewport(current);
       syncOrientation();
       scheduleStationRefresh();
+      scheduleNeighborZoomTileWarmup(current);
     };
     const onZoomEnd = () => {
       scheduleStationRefresh();

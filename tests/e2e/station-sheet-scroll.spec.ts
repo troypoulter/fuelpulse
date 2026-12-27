@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { BONDI_SEARCH, waitForApp } from "./helpers";
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456";
-
 const viewports = [
   { width: 360, height: 780 },
   { width: 390, height: 844 },
@@ -13,7 +11,7 @@ for (const viewport of viewports) {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
     test("footer reachable with scroll body", async ({ page }) => {
-      await page.goto(`${BASE}${BONDI_SEARCH}`);
+      await page.goto(BONDI_SEARCH);
       await waitForApp(page);
       await page.getByRole("button", { name: "List" }).click();
       await page.getByTestId("station-card").first().click();
@@ -64,7 +62,7 @@ for (const viewport of viewports) {
 test("station sheet shows fuel fallback when fuel unavailable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(
-    `${BASE}/search?lat=-33.8930404&lng=151.2765367&fuel=LPG&station=1&q=Bondi%20NSW%202026`,
+    "/search?lat=-33.8930404&lng=151.2765367&fuel=LPG&station=1&q=Bondi%20NSW%202026",
   );
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
     timeout: 30_000,

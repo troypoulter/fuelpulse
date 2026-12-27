@@ -13,6 +13,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { EmptySearchState } from "@/src/components/empty-search-state";
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { StationCard } from "@/src/components/station-card";
 import { StationMapPanel } from "@/src/components/station-map-panel";
@@ -866,6 +867,8 @@ export function FuelMapApp({
     (closest, station) => Math.min(closest, station.distance),
     Infinity,
   );
+  const outsideActiveCoverage = !ACTIVE_STATES.includes(activeState);
+
   const cheapest = pickBestNearbySearchStation(
     stations,
     fuelType,
@@ -1341,6 +1344,12 @@ export function FuelMapApp({
                   <p className="px-1 py-3 text-sm text-muted-foreground">Loading prices…</p>
                 ) : null}
                 {stations.length === 0 && (snapshots.length > 0 || snapshotError) ? (
+                  outsideActiveCoverage && !snapshotError ? (
+                    <EmptySearchState
+                      outsideNsw
+                      locationLabel={location}
+                    />
+                  ) : (
                   <div
                     data-testid="list-empty-state"
                     className="rounded-2xl border border-border px-3 py-4"
@@ -1396,6 +1405,7 @@ export function FuelMapApp({
                       )}
                     </div>
                   </div>
+                  )
                 ) : null}
                 {stations.map((station) => (
                   <StationCard
@@ -1666,6 +1676,10 @@ export function FuelMapApp({
                       </button>
                     </div>
                   ) : null}
+                </div>
+              ) : outsideActiveCoverage && snapshots.length > 0 && bounds ? (
+                <div className="max-h-[40vh] overflow-y-auto rounded-xl px-1 py-1">
+                  <EmptySearchState outsideNsw locationLabel={location} />
                 </div>
               ) : (
                 <p className="rounded-xl px-1.5 py-2 text-sm text-muted-foreground">

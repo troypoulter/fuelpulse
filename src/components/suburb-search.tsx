@@ -28,12 +28,15 @@ export function SuburbSearch({
   className?: string;
 }) {
   const listId = useId();
+  const noResultsId = `${listId}-empty`;
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [ready, setReady] = useState(postcodesReady);
   const [loading, setLoading] = useState(false);
+  const [noMatchHint, setNoMatchHint] = useState(false);
 
   const ensureLoaded = useCallback(() => {
     if (postcodesReady()) {
@@ -56,6 +59,17 @@ export function SuburbSearch({
     [query, ready, trimmed],
   );
   const options = showCities ? MAJOR_AU_CITIES : matches;
+  const showLoading =
+    open && loading && trimmed.length > 0 && matches.length === 0;
+  const showNoResults =
+    open &&
+    ready &&
+    !loading &&
+    trimmed.length > 0 &&
+    !showCities &&
+    options.length === 0;
+  const listboxOpen =
+    open && (options.length > 0 || showLoading || showNoResults);
 
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
@@ -64,6 +78,7 @@ export function SuburbSearch({
 
   useEffect(() => {
     setActiveIndex(0);
+    setNoMatchHint(false);
   }, [query, showCities]);
 
   useEffect(() => {
@@ -78,6 +93,17 @@ export function SuburbSearch({
     return () => window.clearTimeout(timer);
   }, [ensureLoaded, ready]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const root = rootRef.current;
+      if (!root || root.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
   const dismissKeyboard = () => {
     inputRef.current?.blur();
   };
@@ -85,6 +111,7 @@ export function SuburbSearch({
   const selectMatch = (match: PostcodeMatch) => {
     setQuery(match.label);
     setOpen(false);
+    setNoMatchHint(false);
     onSelect(match);
     dismissKeyboard();
   };
@@ -93,14 +120,13 @@ export function SuburbSearch({
     setQuery("");
     setOpen(true);
     setActiveIndex(0);
+    setNoMatchHint(false);
     inputRef.current?.focus();
   };
 
-  const showLoading =
-    open && loading && trimmed.length > 0 && matches.length === 0;
-
   return (
     <div
+      ref={rootRef}
       className={cn("relative w-full", className)}
       onPointerEnter={ensureLoaded}
     >
@@ -114,8 +140,8 @@ export function SuburbSearch({
         spellCheck={false}
         enterKeyHint="search"
         role="combobox"
-        aria-expanded={open && (options.length > 0 || showLoading)}
-        aria-controls={listId}
+        aria-expanded={listboxOpen}
+        aria-controls={listboxOpen ? listId : undefined}
         aria-autocomplete="list"
         aria-busy={loading && !ready}
         aria-activedescendant={
@@ -139,9 +165,6 @@ export function SuburbSearch({
           ensureLoaded();
           setOpen(true);
         }}
-        onBlur={() => {
-          window.setTimeout(() => setOpen(false), 120);
-        }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {
             event.preventDefault();
@@ -164,9 +187,14 @@ export function SuburbSearch({
               selectMatch(match);
               return;
             }
+            if (open && trimmed && !showCities && options.length === 0) {
+              setNoMatchHint(true);
+              return;
+            }
             dismissKeyboard();
           } else if (event.key === "Escape") {
             setOpen(false);
+            setNoMatchHint(false);
             dismissKeyboard();
           }
         }}
@@ -177,18 +205,42 @@ export function SuburbSearch({
           data-testid="suburb-search-clear"
           aria-label="Clear suburb search"
           className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground"
-          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => event.preventDefault()}
           onClick={clearQuery}
         >
           <X className="h-4 w-4" />
         </button>
       ) : null}
+      {noMatchHint && !showNoResults ? (
+        <p role="status" className="sr-only">
+          No matching suburbs for {trimmed}
+        </p>
+      ) : null}
       {showLoading ? (
         <p
           id={listId}
+          role="listbox"
           className="absolute z-50 mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground"
         >
           Loading suburbs…
+        </p>
+      ) : null}
+      {showNoResults ? (
+        <p
+          id={listId}
+          role="listbox"
+          data-testid="suburb-search-no-results"
+          className="absolute z-50 mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground"
+        >
+          <span id={noResultsId} role="status">
+            No suburbs or postcodes match “{trimmed}”. Try another spelling or a
+            4-digit postcode.
+          </span>
+          {noMatchHint ? (
+            <span className="mt-1 block text-xs" aria-live="polite">
+              Press Enter after fixing your search, or pick a major city below.
+            </span>
+          ) : null}
         </p>
       ) : null}
       {open && options.length > 0 ? (
@@ -214,8 +266,10 @@ export function SuburbSearch({
                   "flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-muted",
                   index === activeIndex && "bg-muted",
                 )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectMatch(match)}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  selectMatch(match);
+                }}
               >
                 <span className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-muted-foreground" />

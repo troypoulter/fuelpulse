@@ -1381,7 +1381,10 @@ export function FuelMapApp({
                         compact
                         testId="cheapest-verdict"
                       />
-                      <p className="font-mono text-lg font-semibold leading-none tabular-nums">
+                      <p
+                        data-testid="cheapest-nearby-price"
+                        className="font-mono text-lg font-semibold leading-none tabular-nums"
+                      >
                         {formatPrice(cheapestNet)}
                       </p>
                     </div>
@@ -1685,7 +1688,10 @@ function StationSheet({
       ) : null}
       <div className="mt-2 flex items-end justify-between gap-3">
         <div>
-          <div className="font-mono text-3xl font-semibold tabular-nums leading-none">
+          <div
+            data-testid="station-hero-price"
+            className="font-mono text-3xl font-semibold tabular-nums leading-none"
+          >
             {formatPrice(price)}
           </div>
           {price !== pump ? (

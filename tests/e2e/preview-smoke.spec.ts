@@ -262,10 +262,7 @@ test.describe("Preview deployment smoke", () => {
         );
       }, { timeout: 20_000 })
       .toBeTruthy();
-    const priceText = await page
-      .getByTestId("cheapest-nearby")
-      .locator("p.font-mono")
-      .innerText();
+    const priceText = await page.getByTestId("cheapest-nearby-price").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
     await expect
@@ -335,7 +332,7 @@ test.describe("Preview deployment smoke", () => {
       ),
     );
     await waitForApp(page);
-    await page.getByRole("button", { name: "Trends" }).click();
+    await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
     await expect(

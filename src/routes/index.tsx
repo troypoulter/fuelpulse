@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
+import { appUrlRouteSearchConfig } from "@/lib/app-url-router-search";
 import { homePageHead } from "@/lib/seo";
 import { fetchStationCount } from "@/src/server/fuel";
-import { parseAppUrlSearch } from "@/lib/url-state";
 
 export const Route = createFileRoute("/")({
-  validateSearch: parseAppUrlSearch,
+  ...appUrlRouteSearchConfig,
   loader: async () => ({
     stationCount: await fetchStationCount(),
   }),

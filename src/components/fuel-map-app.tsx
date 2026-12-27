@@ -276,6 +276,13 @@ export function FuelMapApp({
     trendsRange,
   ]);
 
+  const commitViewportToUrl = useCallback(
+    (mode: "replace" | "push" = "replace") => {
+      commit(buildUrlSnapshot(), { mode, includeViewport: true });
+    },
+    [buildUrlSnapshot, commit],
+  );
+
   useLayoutEffect(() => {
     const stored = readPrefs();
     const urlFilters = filtersFromUrlState(urlState);
@@ -420,8 +427,9 @@ export function FuelMapApp({
         tankSize,
       });
       setPrefs(next);
+      queueMicrotask(() => commitViewportToUrl());
     },
-    [fuelType, tankSize],
+    [commitViewportToUrl, fuelType, tankSize],
   );
 
   const mergeSnapshot = useCallback((snapshot: CachedStateSnapshot) => {
@@ -752,21 +760,21 @@ export function FuelMapApp({
 
   useEffect(() => {
     const snapshot = buildUrlSnapshot();
-    let mode: "replace" | "push" | "debounced-replace" = "replace";
+    let mode: "replace" | "push" = "replace";
+    let includeViewport = false;
     if (
       snapshot.stationId != null &&
       snapshot.stationId !== prevStationForUrlRef.current
     ) {
       mode = "push";
+      includeViewport = true;
       markSheetPushed();
     } else if (snapshot.tab !== prevTabForUrlRef.current) {
       mode = "push";
-    } else if (snapshot.tab === "map" && snapshot.stationId == null) {
-      mode = "debounced-replace";
     }
     prevStationForUrlRef.current = snapshot.stationId;
     prevTabForUrlRef.current = snapshot.tab;
-    commit(snapshot, mode);
+    commit(snapshot, { mode, includeViewport });
   }, [
     buildUrlSnapshot,
     commit,
@@ -783,9 +791,6 @@ export function FuelMapApp({
     sortBy,
     regionOverride,
     trendsRange,
-    viewLat,
-    viewLng,
-    mapZoom,
   ]);
 
   const truePriceOn = discountsActive(prefs.discounts);
@@ -1790,6 +1795,7 @@ export function FuelMapApp({
                   setTab("trends");
                 }}
                 onToggleFavourite={() => setPrefs(toggleFavourite(selectedStation.id))}
+                onBeforeShare={commitViewportToUrl}
               />
             ) : null}
           </section>
@@ -1814,6 +1820,7 @@ function StationSheet({
   onSelectFuelType,
   onOpenTrends,
   onToggleFavourite,
+  onBeforeShare,
 }: {
   station: StationWithPricesAndDistance;
   fuelType: string;
@@ -1829,6 +1836,7 @@ function StationSheet({
   onSelectFuelType: (fuelType: string) => void;
   onOpenTrends: () => void;
   onToggleFavourite: () => void;
+  onBeforeShare?: () => void;
 }) {
   const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
   if (pump === undefined) return null;
@@ -1890,6 +1898,7 @@ function StationSheet({
             testId="station-share-link"
             text={`${displayName} on Fuel Pulse`}
             className="h-9 border-0 px-2 text-xs"
+            onBeforeShare={onBeforeShare}
           />
           <button
             type="button"

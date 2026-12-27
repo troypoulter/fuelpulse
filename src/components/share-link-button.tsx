@@ -7,17 +7,20 @@ export function ShareLinkButton({
   text,
   className,
   testId = "share-link",
+  onBeforeShare,
 }: {
   title?: string;
   text?: string;
   className?: string;
   testId?: string;
+  onBeforeShare?: () => void | Promise<void>;
 }) {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const onShare = useCallback(async () => {
-    const url = window.location.href;
     setFeedback(null);
+    if (onBeforeShare) await onBeforeShare();
+    const url = window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({ title, text, url });
@@ -34,7 +37,7 @@ export function ShareLinkButton({
       setFeedback("Could not copy link");
       window.setTimeout(() => setFeedback(null), 2500);
     }
-  }, [text, title]);
+  }, [onBeforeShare, text, title]);
 
   return (
     <div className="relative inline-flex flex-col items-center">

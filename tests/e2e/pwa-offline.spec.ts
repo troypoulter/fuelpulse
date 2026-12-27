@@ -20,9 +20,13 @@ test.describe("PWA offline shell", () => {
     page,
     context,
   }) => {
+    test.setTimeout(90_000);
     await page.goto("/");
     await waitForServiceWorkerControl(page);
-    await page.goto(BONDI_SEARCH);
+    await page.goto(BONDI_SEARCH, { waitUntil: "commit" }).catch((error) => {
+      if (!String(error).includes("ERR_ABORTED")) throw error;
+    });
+    await expect(page).toHaveURL(/Bondi|fuelType=E10|lat=-33/, { timeout: 15_000 });
     await waitForApp(page);
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");

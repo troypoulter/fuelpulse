@@ -1,15 +1,5 @@
-import { DISCOUNT_PRESETS, type DiscountSettings } from "./discounts";
+import { type DiscountSettings } from "./discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "./station-filters";
-
-export const RADIUS_KM_OPTIONS = [5, 8, 12, 20] as const;
-
-export function sortFilterLabel(sortBy: string): string {
-  return sortBy === "distance" ? "Near" : "Cheap";
-}
-
-export function radiusFilterLabel(radiusKm: number): string {
-  return `${radiusKm} km`;
-}
 
 export function brandFilterLabel(filters: StationFilterState): string {
   if (filters.brands.length === 0) return "All";
@@ -29,14 +19,6 @@ export function hoursFilterLabel(filters: StationFilterState): string {
   return "Any";
 }
 
-export function truePriceFilterLabel(discounts: DiscountSettings): string {
-  if (!discounts.enabled) return "Off";
-  if (discounts.presets.length === 0) return "On";
-  if (discounts.presets.length === 1) {
-    return (
-      DISCOUNT_PRESETS.find((preset) => preset.id === discounts.presets[0])?.label ??
-      "On"
-    ).split(" ")[0]!;
-  }
-  return `${discounts.presets.length}`;
+export function rewardsFilterLabel(discounts: DiscountSettings): string {
+  return discounts.enabled ? "On" : "Off";
 }

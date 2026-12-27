@@ -1,6 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
-import { appUrlStateFromRuntime, serializeAppUrlSearch } from "@/lib/url-state";
+import {
+  appUrlStateFromRuntime,
+  parseAppUrlSearch,
+  serializeAppUrlSearch,
+} from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
 
@@ -21,21 +25,47 @@ export type RuntimeUrlSnapshot = {
   range: 30 | 90;
 };
 
-export type UrlCommitMode = "replace" | "push" | "debounced-replace";
+export type UrlCommitMode = "replace" | "push";
 
-const MAP_URL_DEBOUNCE_MS = 350;
+export type UrlCommitOptions = {
+  mode: UrlCommitMode;
+  /** When false, viewport is omitted from the URL (map pan/zoom stays local). */
+  includeViewport?: boolean;
+};
+
+function searchPayloadForNavigate(
+  snapshot: RuntimeUrlSnapshot,
+  includeViewport: boolean,
+) {
+  const runtime = appUrlStateFromRuntime(snapshot);
+  const serialized = {
+    ...serializeAppUrlSearch(runtime),
+  };
+  if (!includeViewport) {
+    delete serialized.lat;
+    delete serialized.lng;
+    delete serialized.z;
+    const stationCoords = serializeAppUrlSearch(runtime);
+    if (runtime.station != null && stationCoords.lat !== undefined) {
+      serialized.lat = stationCoords.lat;
+      serialized.lng = stationCoords.lng;
+      if (stationCoords.z !== undefined) serialized.z = stationCoords.z;
+    }
+  }
+  return parseAppUrlSearch(serialized as Record<string, unknown>);
+}
 
 export function useAppUrlNavigation(routePath: "/" | "/search") {
   const navigate = useNavigate();
-  const debounceRef = useRef<number | null>(null);
   const lastSerializedRef = useRef<string>("");
   const sheetPushedRef = useRef(false);
   const skipUrlReconcileRef = useRef(false);
 
   const commit = useCallback(
-    (snapshot: RuntimeUrlSnapshot, mode: UrlCommitMode) => {
-      const fullSearch = appUrlStateFromRuntime(snapshot);
-      const serialized = JSON.stringify(serializeAppUrlSearch(fullSearch));
+    (snapshot: RuntimeUrlSnapshot, options: UrlCommitOptions) => {
+      const includeViewport = options.includeViewport === true;
+      const search = searchPayloadForNavigate(snapshot, includeViewport);
+      const serialized = JSON.stringify(serializeAppUrlSearch(search));
 
       const run = () => {
         if (serialized === lastSerializedRef.current) return;
@@ -43,21 +73,11 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
         skipUrlReconcileRef.current = true;
         void navigate({
           to: routePath,
-          search: fullSearch,
-          replace: mode !== "push",
+          search,
+          replace: options.mode !== "push",
         });
       };
 
-      if (mode === "debounced-replace") {
-        if (debounceRef.current != null) window.clearTimeout(debounceRef.current);
-        debounceRef.current = window.setTimeout(run, MAP_URL_DEBOUNCE_MS);
-        return;
-      }
-
-      if (debounceRef.current != null) {
-        window.clearTimeout(debounceRef.current);
-        debounceRef.current = null;
-      }
       run();
     },
     [navigate, routePath],
@@ -78,7 +98,7 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
 
   const seedSerialized = useCallback((snapshot: RuntimeUrlSnapshot) => {
     lastSerializedRef.current = JSON.stringify(
-      serializeAppUrlSearch(appUrlStateFromRuntime(snapshot)),
+      serializeAppUrlSearch(searchPayloadForNavigate(snapshot, true)),
     );
   }, []);
 

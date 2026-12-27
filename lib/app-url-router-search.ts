@@ -12,11 +12,28 @@ import {
 const stripAppUrlDefaults: SearchMiddleware<AppUrlState> =
   stripSearchParams(DEFAULT_APP_URL_STATE);
 
-/** TanStack Router search options shared by `/` and `/search`. */
+/** Drops unknown keys and normalises aliases to canonical param names. */
+const normalizeAppUrlSearch: SearchMiddleware<AppUrlState> = ({ search, next }) => {
+  const parsed = parseAppUrlSearch(search);
+  const canonical = appUrlStateToNavigateSearch(parsed);
+  return next(canonical as unknown as AppUrlState);
+};
+
+/** Validated search for the router (canonical keys only; drops invalid viewport). */
+export function validateAppUrlSearch(
+  search: Record<string, unknown>,
+): AppUrlState {
+  const parsed = parseAppUrlSearch(search);
+  return parseAppUrlSearch(
+    appUrlStateToNavigateSearch(parsed) as Record<string, unknown>,
+  );
+}
+
+/** TanStack Router search options shared by `/`, `/search`, and `/stations/$slug`. */
 export const appUrlRouteSearchConfig = {
-  validateSearch: parseAppUrlSearch,
+  validateSearch: validateAppUrlSearch,
   search: {
-    middlewares: [stripAppUrlDefaults],
+    middlewares: [normalizeAppUrlSearch, stripAppUrlDefaults],
   },
 };
 
@@ -40,4 +57,19 @@ export function appUrlStateToNavigateSearch(
     if (value !== undefined) out[key] = value;
   }
   return out;
+}
+
+export function canonicalAppSearch(
+  search: Record<string, unknown>,
+): Record<string, string | number> {
+  return appUrlStateToNavigateSearch(parseAppUrlSearch(search));
+}
+
+export function shareUrlForPath(
+  pathname: string,
+  search: Record<string, unknown>,
+): string {
+  if (typeof window === "undefined") return pathname;
+  const qs = stringifyAppUrlLocationSearch(search);
+  return `${window.location.origin}${pathname}${qs}`;
 }

@@ -1,19 +1,20 @@
 import type { ReactNode } from "react";
 import {
   HeadContent,
+  Link,
   Outlet,
   Scripts,
   createRootRoute,
   useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Navbar } from "@/src/components/navbar";
-import { Footer } from "@/src/components/footer";
+import { ArrowLeft } from "lucide-react";
 import { ErrorState } from "@/src/components/error-state";
 import { InstallPrompt } from "@/src/components/install-prompt";
 import { OfflineBanner } from "@/src/components/offline-banner";
 import { fetchCommitSha } from "@/src/server/fuel";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { appSearch } from "@/lib/url-state";
 import appCss from "@/src/styles.css?url";
 
 export const Route = createRootRoute({
@@ -58,28 +59,34 @@ export const Route = createRootRoute({
 function RootError({ reset }: ErrorComponentProps) {
   return (
     <RootDocument>
-      <div className="relative flex min-h-dvh flex-col bg-background">
-        <div className="fixed inset-x-0 top-0 z-[49] w-full pt-[env(safe-area-inset-top)]">
-          <div className="h-[56px] w-full">
-            <Navbar />
-          </div>
-        </div>
-        <main className="container relative my-4 h-full flex-1 pt-[calc(56px+env(safe-area-inset-top))]">
-          <ErrorState reset={reset} />
-        </main>
-        <div className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 top-[max(4.25rem,calc(env(safe-area-inset-top)+3.75rem))]">
-          <OfflineBanner />
-          <InstallPrompt />
-        </div>
-      </div>
+      <SimplePageMain>
+        <Link
+          to="/"
+          search={appSearch()}
+          className="mb-4 inline-flex min-h-11 items-center text-sm font-medium"
+        >
+          <ArrowLeft className="mr-1 h-4 w-4" />
+          Back to map
+        </Link>
+        <ErrorState reset={reset} />
+      </SimplePageMain>
     </RootDocument>
+  );
+}
+
+function isMapShellPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/search" ||
+    pathname.startsWith("/stations/")
   );
 }
 
 function RootComponent() {
   const { commitSha } = Route.useLoaderData();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const mapFirst = pathname === "/" || pathname === "/search";
+  const mapFirst = isMapShellPath(pathname);
+  const analyticsPage = pathname === "/analytics";
 
   return (
     <RootDocument>
@@ -90,23 +97,32 @@ function RootComponent() {
             : "relative flex min-h-dvh flex-col bg-background text-foreground"
         }
       >
-        {mapFirst ? null : (
-          <div className="fixed inset-x-0 top-0 z-[49] w-full pt-[env(safe-area-inset-top)]">
-            <div className="h-[56px] w-full">
-              <Navbar />
-            </div>
-          </div>
+        {analyticsPage ? (
+          <SimplePageMain>
+            <Link
+              to="/"
+              search={appSearch()}
+              className="mb-4 inline-flex min-h-11 items-center text-sm font-medium"
+            >
+              <ArrowLeft className="mr-1 h-4 w-4" />
+              Back to map
+            </Link>
+            <Outlet />
+            <p className="mt-8 text-center text-[11px] text-muted-foreground">
+              Build {commitSha.slice(0, 7)}
+            </p>
+          </SimplePageMain>
+        ) : (
+          <main
+            className={
+              mapFirst
+                ? "relative h-dvh overflow-hidden"
+                : "container relative my-4 h-full flex-1"
+            }
+          >
+            <Outlet />
+          </main>
         )}
-        <main
-          className={
-            mapFirst
-              ? "relative h-dvh overflow-hidden"
-              : "container relative my-4 h-full flex-1 pt-[calc(56px+env(safe-area-inset-top))]"
-          }
-        >
-          <Outlet />
-        </main>
-        {mapFirst ? null : <Footer commitSha={commitSha} />}
         <div
           className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3"
           style={{
@@ -116,7 +132,7 @@ function RootComponent() {
           }}
         >
           <OfflineBanner />
-          {mapFirst ? null : <InstallPrompt />}
+          {mapFirst || analyticsPage ? null : <InstallPrompt />}
         </div>
         {mapFirst ? (
           <div
@@ -130,6 +146,14 @@ function RootComponent() {
         ) : null}
       </div>
     </RootDocument>
+  );
+}
+
+function SimplePageMain({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <main className="container relative mx-auto max-w-4xl flex-1 px-4 py-6 pt-[max(1rem,env(safe-area-inset-top))]">
+      {children}
+    </main>
   );
 }
 

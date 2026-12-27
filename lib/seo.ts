@@ -1,4 +1,6 @@
 import type { Price, Station } from "@/lib/db/schema";
+import { canonicalAppSearch } from "@/lib/app-url-router-search";
+import { parseAppUrlSearch } from "@/lib/url-state";
 import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brands";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 
@@ -57,7 +59,12 @@ export function stripTrackingSearchParams(
 }
 
 export function canonicalUrl(pathname: string, search?: Record<string, unknown>): string {
-  const params = stripTrackingSearchParams(search);
+  const normalized = search ? canonicalAppSearch(search) : {};
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(normalized)) {
+    if (TRACKING_QUERY_KEYS.has(key.toLowerCase())) continue;
+    params.set(key, String(value));
+  }
   const query = params.toString();
   const path = pathname === "/" ? "/" : pathname.startsWith("/") ? pathname : `/${pathname}`;
   const base = `${SITE_ORIGIN}${path}`;
@@ -163,33 +170,17 @@ export function homePageHead(stationCount: number): HeadDescriptor {
 }
 
 export function searchPageHead(search: Record<string, unknown>): HeadDescriptor {
-  const place =
-    (typeof search.q === "string" && search.q.length > 0
-      ? search.q
-      : undefined) ??
-    (typeof search.location === "string" && search.location.length > 0
-      ? search.location
-      : undefined) ??
-    (typeof search.area === "string" && search.area.length > 0
-      ? search.area
-      : undefined) ??
-    "your area";
-  const fuelRaw =
-    (typeof search.fuel === "string" && search.fuel.length > 0
-      ? search.fuel
-      : undefined) ??
-    (typeof search.fuelType === "string" && search.fuelType.length > 0
-      ? search.fuelType
-      : undefined) ??
-    "U91";
-  const fuelType = fuelRaw.toUpperCase();
+  const parsed = parseAppUrlSearch(search);
+  const canonicalSearch = canonicalAppSearch(search);
+  const place = parsed.q ?? parsed.area ?? "your area";
+  const fuelType = parsed.fuel.toUpperCase();
   const title = `Cheapest ${fuelType} fuel near ${place} | FuelPulse`;
   const description = `Live ${fuelType} petrol prices near ${place}. Filter by radius, fuel type and sort by cheapest pump price updated from official Australian fuel reporting sources.`;
   return pageHead({
     title,
     description,
     pathname: "/search",
-    search,
+    search: canonicalSearch,
   });
 }
 
@@ -260,12 +251,14 @@ export function stationPageHead(input: {
 }
 
 export function analyticsPageHead(): HeadDescriptor {
-  return pageHead({
+  const head = pageHead({
     title: "FuelPulse analytics — public traffic dashboard",
     description:
       "Public Plausible analytics for FuelPulse: transparent visitor metrics for the Australian live fuel price finder.",
     pathname: "/analytics",
   });
+  head.meta.push({ name: "robots", content: "noindex, follow" });
+  return head;
 }
 
 export function escapeXml(value: string): string {

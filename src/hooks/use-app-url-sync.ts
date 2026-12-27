@@ -35,6 +35,11 @@ export type UrlCommitOptions = {
   includeViewport?: boolean;
 };
 
+export type AppRouteTarget =
+  | { to: "/" }
+  | { to: "/search" }
+  | { to: "/stations/$slug"; slug: string };
+
 function searchPayloadForNavigate(
   snapshot: RuntimeUrlSnapshot,
   includeViewport: boolean,
@@ -57,34 +62,31 @@ function searchPayloadForNavigate(
   return parseAppUrlSearch(serialized as Record<string, unknown>);
 }
 
-export function useAppUrlNavigation(routePath: "/" | "/search") {
+export function useAppUrlNavigation(route: AppRouteTarget) {
   const navigate = useNavigate();
   const lastSerializedRef = useRef<string>("");
   const sheetPushedRef = useRef(false);
   const skipUrlReconcileRef = useRef(false);
 
   const commit = useCallback(
-    (snapshot: RuntimeUrlSnapshot, options: UrlCommitOptions) => {
+    async (snapshot: RuntimeUrlSnapshot, options: UrlCommitOptions) => {
       const includeViewport = options.includeViewport === true;
       const search = searchPayloadForNavigate(snapshot, includeViewport);
       const serialized = JSON.stringify(serializeAppUrlSearch(search));
 
-      const run = () => {
-        if (serialized === lastSerializedRef.current) return;
-        lastSerializedRef.current = serialized;
-        skipUrlReconcileRef.current = true;
-        void navigate({
-          to: routePath,
-          search: appUrlStateToNavigateSearch(
-            search,
-          ) as unknown as AppUrlState,
-          replace: options.mode !== "push",
-        });
-      };
-
-      run();
+      if (serialized === lastSerializedRef.current) return;
+      lastSerializedRef.current = serialized;
+      skipUrlReconcileRef.current = true;
+      await navigate({
+        to: route.to,
+        ...(route.to === "/stations/$slug" ? { params: { slug: route.slug } } : {}),
+        search: appUrlStateToNavigateSearch(
+          search,
+        ) as unknown as AppUrlState,
+        replace: options.mode !== "push",
+      });
     },
-    [navigate, routePath],
+    [navigate, route],
   );
 
   const markSheetPushed = useCallback(() => {

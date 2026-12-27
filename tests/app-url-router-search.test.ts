@@ -3,7 +3,25 @@ import {
   appUrlStateToNavigateSearch,
   stringifyAppUrlLocationSearch,
 } from "../lib/app-url-router-search";
+import { validateAppUrlSearch } from "../lib/app-url-router-search";
 import { parseAppUrlSearch } from "../lib/url-state";
+
+describe("validateAppUrlSearch", () => {
+  it("strips garbage keys and invalid coordinates", () => {
+    const validated = validateAppUrlSearch({
+      fuel: "GARBAGE",
+      tab: "evil",
+      lat: 51.5,
+      lng: -0.1,
+      q: "Bondi",
+    });
+    expect(validated.q).toBe("Bondi");
+    expect(validated.fuel).toBe("E10");
+    expect(validated.tab).toBe("map");
+    expect(validated.lat).toBeUndefined();
+    expect(validated.lng).toBeUndefined();
+  });
+});
 
 describe("stringifyAppUrlLocationSearch", () => {
   it("returns an empty string for default-only state", () => {

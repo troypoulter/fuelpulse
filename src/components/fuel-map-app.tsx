@@ -113,8 +113,10 @@ import {
 } from "@/lib/url-state";
 import {
   useAppUrlNavigation,
+  type AppRouteTarget,
   type RuntimeUrlSnapshot,
 } from "@/src/hooks/use-app-url-sync";
+import { shareUrlForPath } from "@/lib/app-url-router-search";
 const MAP_FUEL_PILLS = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 const REVALIDATE_MS = 150_000;
 const VIEWPORT_DEBOUNCE_MS = 120;
@@ -157,12 +159,17 @@ function boundsEqual(left: Bounds | null, right: Bounds) {
   );
 }
 
+function pathnameForRoute(route: AppRouteTarget): string {
+  if (route.to === "/stations/$slug") return `/stations/${route.slug}`;
+  return route.to;
+}
+
 export function FuelMapApp({
   urlState = DEFAULT_APP_URL_STATE,
-  routePath = "/",
+  routeTarget = { to: "/" },
 }: {
   urlState?: AppUrlState;
-  routePath?: "/" | "/search";
+  routeTarget?: AppRouteTarget;
 }) {
   const {
     commit,
@@ -170,7 +177,7 @@ export function FuelMapApp({
     closeSheetWithHistory,
     seedSerialized,
     skipUrlReconcileRef,
-  } = useAppUrlNavigation(routePath);
+  } = useAppUrlNavigation(routeTarget);
   const viewportFromUrl = urlStateHasViewport(urlState);
   const [prefs, setPrefs] = useState<FuelPrefs>(DEFAULT_PREFS);
   const [lat, setLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
@@ -280,13 +287,6 @@ export function FuelMapApp({
     regionOverride,
     trendsRange,
   ]);
-
-  const commitViewportToUrl = useCallback(
-    (mode: "replace" | "push" = "replace") => {
-      commit(buildUrlSnapshot(), { mode, includeViewport: true });
-    },
-    [buildUrlSnapshot, commit],
-  );
 
   useLayoutEffect(() => {
     const stored = readPrefs();
@@ -432,9 +432,8 @@ export function FuelMapApp({
         tankSize,
       });
       setPrefs(next);
-      queueMicrotask(() => commitViewportToUrl());
     },
-    [commitViewportToUrl, fuelType, tankSize],
+    [fuelType, tankSize],
   );
 
   const mergeSnapshot = useCallback((snapshot: CachedStateSnapshot) => {
@@ -716,11 +715,11 @@ export function FuelMapApp({
     setSortBy(urlState.sort);
     setTrendsRange(urlState.range);
     setRegionOverride(urlState.area ?? null);
-    if (urlState.lat != null && urlState.lng != null) {
-      setLat(urlState.lat);
-      setLng(urlState.lng);
-      setViewLat(urlState.lat);
-      setViewLng(urlState.lng);
+    if (urlStateHasViewport(urlState)) {
+      setLat(urlState.lat!);
+      setLng(urlState.lng!);
+      setViewLat(urlState.lat!);
+      setViewLng(urlState.lng!);
     }
     if (urlState.q) setLocation(urlState.q);
     if (urlState.z != null) {
@@ -765,6 +764,7 @@ export function FuelMapApp({
 
   const prevTabForUrlRef = useRef<AppTab>(tab);
   const prevStationForUrlRef = useRef<number | null>(null);
+  const prevLocationForUrlRef = useRef(location);
 
   useEffect(() => {
     const snapshot = buildUrlSnapshot();
@@ -779,10 +779,13 @@ export function FuelMapApp({
       markSheetPushed();
     } else if (snapshot.tab !== prevTabForUrlRef.current) {
       mode = "push";
+    } else if (snapshot.location !== prevLocationForUrlRef.current) {
+      includeViewport = true;
     }
     prevStationForUrlRef.current = snapshot.stationId;
     prevTabForUrlRef.current = snapshot.tab;
-    commit(snapshot, { mode, includeViewport });
+    prevLocationForUrlRef.current = snapshot.location;
+    void commit(snapshot, { mode, includeViewport });
   }, [
     buildUrlSnapshot,
     commit,
@@ -1048,9 +1051,18 @@ export function FuelMapApp({
   };
 
   const closeSheet = () => {
-    closeSheetWithHistory();
+    if (closeSheetWithHistory()) return;
     setSheet("none");
   };
+
+  const resolveShareUrl = useCallback(async () => {
+    const snapshot = buildUrlSnapshot();
+    await commit(snapshot, { mode: "replace", includeViewport: true });
+    return shareUrlForPath(
+      pathnameForRoute(routeTarget),
+      serializeAppUrlSearch(appUrlStateFromRuntime(snapshot)),
+    );
+  }, [buildUrlSnapshot, commit, routeTarget]);
 
   const cheapestNet = cheapest
     ? stationNetPrice(cheapest, fuelType, prefs.discounts) ?? 0
@@ -1544,7 +1556,7 @@ export function FuelMapApp({
       <div
         ref={bottomChromeRef}
         data-testid="bottom-chrome"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-50"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[75]"
       >
         {tab === "map" && renderedSheet === "none" && !filtersOpen ? (
           <div className="pointer-events-none px-3 pb-2">
@@ -1748,9 +1760,10 @@ export function FuelMapApp({
             tabIndex={-1}
             data-testid="station-sheet-backdrop"
             className={cn(
-              "fuel-sheet-backdrop fixed inset-0 z-[68] min-h-[100dvh] bg-black/30",
+              "fuel-sheet-backdrop fixed inset-x-0 top-0 z-[68] bg-black/30",
               sheetEntered && "is-open",
             )}
+            style={{ bottom: "var(--fuel-bottom-chrome, 4.5rem)" }}
             onClick={closeSheet}
           />
           <section
@@ -1815,7 +1828,7 @@ export function FuelMapApp({
                   setTab("trends");
                 }}
                 onToggleFavourite={() => setPrefs(toggleFavourite(selectedStation.id))}
-                onBeforeShare={commitViewportToUrl}
+                resolveShareUrl={resolveShareUrl}
               />
             ) : null}
           </section>
@@ -1840,7 +1853,7 @@ function StationSheet({
   onSelectFuelType,
   onOpenTrends,
   onToggleFavourite,
-  onBeforeShare,
+  resolveShareUrl,
 }: {
   station: StationWithPricesAndDistance;
   fuelType: string;
@@ -1856,7 +1869,7 @@ function StationSheet({
   onSelectFuelType: (fuelType: string) => void;
   onOpenTrends: () => void;
   onToggleFavourite: () => void;
-  onBeforeShare?: () => void;
+  resolveShareUrl?: () => string | Promise<string>;
 }) {
   const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
   if (pump === undefined) return null;
@@ -1918,7 +1931,7 @@ function StationSheet({
             testId="station-share-link"
             text={`${displayName} on Fuel Pulse`}
             className="h-9 border-0 px-2 text-xs"
-            onBeforeShare={onBeforeShare}
+            resolveShareUrl={resolveShareUrl}
           />
           <button
             type="button"
@@ -2052,6 +2065,11 @@ function StationSheet({
           <Link
             to="/stations/$slug"
             params={{ slug: String(station.id) }}
+            search={appSearch({
+              station: station.id,
+              lat: station.latitude,
+              lng: station.longitude,
+            })}
             className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background"
           >
             Station details

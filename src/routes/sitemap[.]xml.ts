@@ -19,10 +19,7 @@ async function buildSitemapBody(): Promise<string> {
 
   const stationRows = await listActiveStationsForSitemap();
   const isoDay = new Date().toISOString().slice(0, 10);
-  const entries: SitemapEntry[] = [
-    { loc: absoluteUrl("/"), lastmod: isoDay },
-    { loc: absoluteUrl("/search"), lastmod: isoDay },
-  ];
+  const entries: SitemapEntry[] = [{ loc: absoluteUrl("/"), lastmod: isoDay }];
 
   for (const row of stationRows) {
     entries.push({

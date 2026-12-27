@@ -10,7 +10,7 @@ import {
 } from "../lib/seo";
 
 describe("canonicalUrl", () => {
-  it("strips tracking params but keeps search state", () => {
+  it("strips tracking params and normalises search state", () => {
     expect(
       canonicalUrl("/search", {
         lat: -33.86,
@@ -19,9 +19,13 @@ describe("canonicalUrl", () => {
         utm_source: "twitter",
         gclid: "abc",
       }),
-    ).toBe(
-      "https://fuelpulse.troypoulter.com/search?lat=-33.86&long=151.2&fuelType=E10",
-    );
+    ).toBe("https://fuelpulse.troypoulter.com/search");
+  });
+
+  it("drops out-of-bounds viewport from canonical search URLs", () => {
+    expect(
+      canonicalUrl("/search", { lat: 51.5, lng: -0.1, q: "London" }),
+    ).toBe("https://fuelpulse.troypoulter.com/search?q=London");
   });
 
   it("normalises the home canonical", () => {

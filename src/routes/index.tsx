@@ -20,7 +20,7 @@ function Home() {
       <h1 className="sr-only">
         Live Australian fuel prices — find the cheapest petrol, diesel and LPG near you
       </h1>
-      <FuelMapApp urlState={urlState} routePath="/" />
+      <FuelMapApp urlState={urlState} routeTarget={{ to: "/" }} />
     </>
   );
 }

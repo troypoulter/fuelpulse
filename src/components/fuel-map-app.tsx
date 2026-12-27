@@ -400,6 +400,13 @@ export function FuelMapApp({
   }, [historyRegionKeys, regionOverride, viewLat, viewLng, viewportRegion.key]);
   const regionKey = historyRegion;
 
+  useEffect(() => {
+    if (!historyRegionKeys?.length || !regionOverride) return;
+    if (!historyRegionKeys.includes(regionOverride)) {
+      setRegionOverride(null);
+    }
+  }, [historyRegionKeys, regionOverride]);
+
   const persistLocation = useCallback(
     (
       nextLat: number,

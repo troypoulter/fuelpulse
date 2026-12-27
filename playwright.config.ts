@@ -2,16 +2,18 @@ import { defineConfig, devices } from "@playwright/test";
 
 const previewBaseURL = process.env.PLAYWRIGHT_BASE_URL;
 const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
-  workers: 1,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
-  timeout: 60_000,
+  workers: isCI ? 2 : 1,
+  forbidOnly: isCI,
+  retries: 0,
+  timeout: 30_000,
   use: {
     baseURL: previewBaseURL ?? "http://127.0.0.1:3000",
+    actionTimeout: 10_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
@@ -28,15 +30,18 @@ export default defineConfig({
   webServer: previewBaseURL
     ? undefined
     : {
-        command:
-          "node scripts/refresh-example-db.mjs && npx vite dev --host 127.0.0.1 --port 3000",
+        command: isCI
+          ? "node .output/server/index.mjs"
+          : "node scripts/refresh-example-db.mjs && npx vite dev --host 127.0.0.1 --port 3000",
         url: "http://127.0.0.1:3000",
-        reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
+        reuseExistingServer: !isCI,
+        timeout: isCI ? 60_000 : 120_000,
         env: {
           SKIP_ENV_VALIDATION: "true",
           DATABASE_URL: "file:./fuelpulse_e2e.db",
           DATABASE_AUTH_TOKEN: "notarealtoken",
+          HOST: "127.0.0.1",
+          PORT: "3000",
         },
       },
   projects: [

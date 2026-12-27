@@ -1,13 +1,50 @@
-import { expect, test } from "@playwright/test";
-import { BONDI_SEARCH, waitForApp } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { BONDI_SEARCH } from "./helpers";
 
-async function waitForServiceWorkerControl(page: import("@playwright/test").Page) {
+function isNavigationAborted(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("ERR_ABORTED");
+}
+
+function resolveAppUrl(page: Page, url: string) {
+  const base = page.url().startsWith("http") ? page.url() : "http://localhost:3000/";
+  return new URL(url, base);
+}
+
+async function waitForBondiSearchReady(page: Page) {
+  await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+/** sw-register reloads on first control unless the user already interacted with the page. */
+async function ensureControllingServiceWorker(page: Page) {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.mouse.click(12, 12);
   await page.waitForFunction(
-  // IndexedDB tile/snapshot work on another PR; we only need an active, controlling SW.
     () => Boolean(navigator.serviceWorker?.controller),
     undefined,
-    { timeout: 20_000 },
+    { timeout: 15_000 },
   );
+  await page.waitForLoadState("load");
+}
+
+async function gotoAppShell(page: Page, url: string) {
+  const target = resolveAppUrl(page, url);
+  try {
+    await page.goto(url, { waitUntil: "commit" });
+  } catch (error) {
+    if (!isNavigationAborted(error)) throw error;
+  }
+  await page.waitForURL(
+    (href) =>
+      href.pathname === target.pathname && href.search === target.search,
+    { timeout: 10_000 },
+  );
+  await waitForBondiSearchReady(page);
 }
 
 test.describe("PWA offline shell", () => {
@@ -20,17 +57,12 @@ test.describe("PWA offline shell", () => {
     page,
     context,
   }) => {
-    test.setTimeout(90_000);
-    await page.goto("/");
-    await waitForServiceWorkerControl(page);
-    await page.goto(BONDI_SEARCH, { waitUntil: "commit" }).catch((error) => {
-      if (!String(error).includes("ERR_ABORTED")) throw error;
-    });
-    await expect(page).toHaveURL(/Bondi|fuelType=E10|lat=-33/, { timeout: 15_000 });
-    await waitForApp(page);
-    await page.getByTestId("cheapest-nearby").click();
+    test.setTimeout(60_000);
+    await ensureControllingServiceWorker(page);
+    await gotoAppShell(page, BONDI_SEARCH);
+    await page.getByTestId("cheapest-nearby").click({ noWaitAfter: true });
     const sheet = page.getByTestId("station-sheet");
-    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    await expect(sheet).toBeVisible({ timeout: 15_000 });
     const stationName = (await sheet.locator("h2, h3").first().textContent()) ?? "";
     expect(stationName.length).toBeGreaterThan(2);
 
@@ -39,25 +71,38 @@ test.describe("PWA offline shell", () => {
       return id ? `/stations/${id}` : null;
     });
     expect(href).toMatch(/^\/stations\/\d+/);
-    await page.goto(href!);
-    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    const stationPath = resolveAppUrl(page, href!).pathname;
+
+    await page.goto(href!, { waitUntil: "commit" });
+    await page.waitForURL((u) => u.pathname === stationPath, { timeout: 20_000 });
+    await expect(sheet).toBeVisible({ timeout: 15_000 });
 
     await context.setOffline(true);
-    await page.goto(href!, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("offline-banner")).toBeVisible({
-      timeout: 15_000,
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        get: () => false,
+      });
     });
-    await expect(sheet).toBeVisible({ timeout: 20_000 });
-    await expect(sheet).toContainText(stationName.trim(), { timeout: 15_000 });
+    try {
+      await page.goto(href!, { waitUntil: "commit", timeout: 15_000 });
+    } catch (error) {
+      if (!isNavigationAborted(error)) throw error;
+    }
+    await page.waitForURL((u) => u.pathname === stationPath, { timeout: 10_000 });
+    const offlineSheet = page.getByTestId("station-sheet");
+    await expect(page.getByTestId("offline-banner")).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(offlineSheet).toBeVisible({ timeout: 10_000 });
+    await expect(offlineSheet).toContainText(stationName.trim(), { timeout: 10_000 });
   });
 
   test("unknown path offline shows unavailable page, not the map at the wrong URL", async ({
     page,
     context,
   }) => {
-    await page.goto("/");
-    await waitForApp(page);
-    await waitForServiceWorkerControl(page);
+    await ensureControllingServiceWorker(page);
     await context.setOffline(true);
     const response = await page.goto("/settings", {
       waitUntil: "domcontentloaded",

@@ -23,8 +23,13 @@ import appCss from "@/src/styles.css?url";
 
 export const Route = createRootRoute({
   loader: async () => {
-    const commitSha = await fetchCommitSha();
-    return { commitSha };
+    try {
+      const commitSha = await fetchCommitSha();
+      return { commitSha: commitSha || "local" };
+    } catch {
+      // Offline navigations replay the shell without a live server-fn round trip.
+      return { commitSha: "local" };
+    }
   },
   head: ({ matches }) => {
     const base = {

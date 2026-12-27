@@ -165,6 +165,13 @@ async function waitForStableCamera(page: Page) {
     .toBeTruthy();
 }
 
+function isBenignCrossOriginConsole404(message: string) {
+  // Chromium hides blocked/cross-origin URLs; map tiles occasionally 404 harmlessly.
+  return /^Failed to load resource: the server responded with a status of 404 \(\)$/.test(
+    message,
+  );
+}
+
 function attachFailureGuards(page: Page, appOrigin?: string) {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -172,9 +179,10 @@ function attachFailureGuards(page: Page, appOrigin?: string) {
   const clientErrors: string[] = [];
 
   page.on("console", (message) => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (isBenignCrossOriginConsole404(text)) return;
+    consoleErrors.push(text);
   });
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);

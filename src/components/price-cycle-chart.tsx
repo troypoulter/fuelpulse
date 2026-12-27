@@ -16,6 +16,19 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+function markerLabelY(options: {
+  dotY: number;
+  padT: number;
+  baseline: number;
+  prefer: "above" | "below";
+}) {
+  const gap = 13;
+  if (options.prefer === "above") {
+    return Math.max(options.padT + 11, options.dotY - gap);
+  }
+  return Math.min(options.baseline - 6, options.dotY + gap);
+}
+
 function formatDay(iso: string) {
   const date = new Date(`${iso}T00:00:00Z`);
   return date.toLocaleDateString("en-AU", {
@@ -99,13 +112,11 @@ function bandPath(upper: ChartPoint[], lower: ChartPoint[]) {
 export function PriceCycleChart({
   series,
   days,
-  stationPrice,
   compact = false,
   tall = false,
 }: {
   series: DailyHistoryPoint[];
   days: number;
-  stationPrice?: number | null;
   compact?: boolean;
   tall?: boolean;
 }) {
@@ -118,7 +129,7 @@ export function PriceCycleChart({
   const animatePillRef = useRef<() => void>(() => undefined);
   const [size, setSize] = useState({
     width: 360,
-    height: compact ? 196 : tall ? 320 : 268,
+    height: compact ? 196 : tall ? 368 : 268,
   });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
@@ -181,14 +192,13 @@ export function PriceCycleChart({
     const height = size.height;
     const padL = 38;
     const padR = 16;
-    const padT = compact ? 24 : tall ? 32 : 28;
-    const padB = compact ? 28 : tall ? 36 : 32;
+    const padT = compact ? 24 : tall ? 44 : 28;
+    const padB = compact ? 28 : tall ? 48 : 32;
     const lows = series.map((point) => point.p10);
     const highs = series.map((point) => point.p90);
     const medians = series.map((point) => point.median);
-    const extras = stationPrice != null ? [stationPrice] : [];
-    const rawMin = Math.min(...lows, ...medians, ...extras);
-    const rawMax = Math.max(...highs, ...medians, ...extras);
+    const rawMin = Math.min(...lows, ...medians);
+    const rawMax = Math.max(...highs, ...medians);
     const pad = Math.max(1.6, (rawMax - rawMin) * 0.18);
     const min = rawMin - pad;
     const max = rawMax + pad;
@@ -253,7 +263,7 @@ export function PriceCycleChart({
       avgIndex,
       baseline: height - padB,
     };
-  }, [compact, series, size.height, size.width, stationPrice, tall]);
+  }, [compact, series, size.height, size.width, tall]);
 
   const medianLine = monotonePath(layout.medianPts);
   const fillPath = areaPath(medianLine, layout.medianPts, layout.baseline);
@@ -504,33 +514,6 @@ export function PriceCycleChart({
           </>
         ) : null}
 
-        {stationPrice != null ? (
-          <>
-            <line
-              x1={layout.padL}
-              x2={layout.width - layout.padR}
-              y1={layout.yAt(stationPrice)}
-              y2={layout.yAt(stationPrice)}
-              className="price-cycle-station-glow"
-            />
-            <line
-              x1={layout.padL}
-              x2={layout.width - layout.padR}
-              y1={layout.yAt(stationPrice)}
-              y2={layout.yAt(stationPrice)}
-              className="price-cycle-station"
-            />
-            <text
-              x={layout.width - layout.padR}
-              y={layout.yAt(stationPrice) - 6}
-              textAnchor="end"
-              className="price-cycle-station-label"
-            >
-              Station {stationPrice.toFixed(1)}
-            </text>
-          </>
-        ) : null}
-
         {lowPoint ? (
           <g>
             <circle
@@ -541,7 +524,13 @@ export function PriceCycleChart({
             />
             <text
               x={layout.xAt(layout.lowIndex)}
-              y={Math.min(layout.baseline - 4, layout.yAt(lowPoint.p10) + 14)}
+              y={markerLabelY({
+                dotY: layout.yAt(lowPoint.p10),
+                padT: layout.padT,
+                baseline: layout.baseline,
+                prefer:
+                  layout.yAt(lowPoint.p10) > layout.baseline - 22 ? "above" : "below",
+              })}
               textAnchor="middle"
               className="price-cycle-marker-label"
             >
@@ -562,7 +551,15 @@ export function PriceCycleChart({
             />
             <text
               x={layout.xAt(layout.avgIndex)}
-              y={layout.yAt(avgPoint.median) - 8}
+              y={markerLabelY({
+                dotY: layout.yAt(avgPoint.median),
+                padT: layout.padT,
+                baseline: layout.baseline,
+                prefer:
+                  layout.yAt(avgPoint.median) < (layout.padT + layout.baseline) / 2
+                    ? "above"
+                    : "below",
+              })}
               textAnchor="middle"
               className="price-cycle-marker-label"
             >
@@ -581,10 +578,15 @@ export function PriceCycleChart({
             <text
               x={
                 layout.highIndex > series.length - 4
-                  ? layout.xAt(layout.highIndex) - 8
+                  ? layout.xAt(layout.highIndex) - 10
                   : layout.xAt(layout.highIndex)
               }
-              y={Math.max(layout.padT + 10, layout.yAt(highPoint.p90) - 8)}
+              y={markerLabelY({
+                dotY: layout.yAt(highPoint.p90),
+                padT: layout.padT,
+                baseline: layout.baseline,
+                prefer: "above",
+              })}
               textAnchor={layout.highIndex > series.length - 4 ? "end" : "middle"}
               className="price-cycle-marker-label"
             >

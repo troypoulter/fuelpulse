@@ -49,7 +49,6 @@ export const Route = createFileRoute("/api/trends")({
             region: url.searchParams.get("region"),
             lat: asNumber(url.searchParams.get("lat")),
             lng: asNumber(url.searchParams.get("lng")),
-            price: asNumber(url.searchParams.get("price")),
           });
           return snapshotResponse(
             payload,

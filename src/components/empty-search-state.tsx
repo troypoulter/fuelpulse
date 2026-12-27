@@ -10,6 +10,7 @@ import {
   resolvePopularSearch,
 } from "@/lib/postcodes";
 import { DEFAULT_SEARCH_FILTERS, SYDNEY_SEARCH } from "@/lib/search-defaults";
+import { analytics } from "@/src/lib/analytics";
 
 export function EmptySearchState({
   outsideNsw,
@@ -50,6 +51,9 @@ export function EmptySearchState({
         to="/search"
         search={SYDNEY_SEARCH}
         className={cn(buttonVariants(), "w-full sm:w-auto")}
+        onClick={() =>
+          analytics.suburbSearched({ source: "quick_pick", state: "NSW" })
+        }
       >
         <Navigation className="mr-1 h-4 w-4" />
         Explore Sydney
@@ -69,6 +73,12 @@ export function EmptySearchState({
                 ...DEFAULT_SEARCH_FILTERS,
               }}
               className="rounded-full border bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-[#007DFC] hover:text-[#007DFC]"
+              onClick={() =>
+                analytics.suburbSearched({
+                  source: "quick_pick",
+                  state: match.state,
+                })
+              }
             >
               {item.label}
             </Link>

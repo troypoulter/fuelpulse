@@ -129,7 +129,6 @@ body[style] {
 
 .price-cycle-axis,
 .price-cycle-today-label,
-.price-cycle-station-label,
 .price-cycle-marker-label {
   fill: hsl(var(--muted-foreground));
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -157,28 +156,11 @@ body[style] {
   fill: var(--chart-today);
 }
 
-.price-cycle-today-label,
-.price-cycle-station-label {
+.price-cycle-today-label {
   fill: var(--chart-today);
   font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.price-cycle-station-glow {
-  stroke: var(--chart-station);
-  stroke-width: 6;
-  stroke-opacity: 0.2;
-}
-
-.price-cycle-station {
-  stroke: var(--chart-station);
-  stroke-width: 1.7;
-  stroke-dasharray: 5 4;
-}
-
-.price-cycle-station-label {
-  fill: var(--chart-station);
 }
 
 .price-cycle-low {
@@ -230,16 +212,12 @@ body[style] {
 
 .fuel-sheet-panel {
   transform: translate3d(0, 18px, 0);
-  opacity: 0;
-  transition:
-    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .fuel-sheet-panel.is-open {
   transform: translate3d(0, 0, 0);
-  opacity: 1;
 }
 
 @media (min-width: 768px) {
@@ -382,26 +360,9 @@ body[style] {
 
 .fuel-map-compass-needle {
   display: block;
-  width: 0;
-  height: 0;
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  border-bottom: 16px solid #dc2626;
-  filter: drop-shadow(0 1px 0 rgba(10, 10, 10, 0.25));
-  transform-origin: 50% 70%;
-}
-
-.fuel-map-compass-needle::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 18px;
-  width: 0;
-  height: 0;
-  margin-left: -6px;
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  border-top: 12px solid #94a3b8;
+  flex-shrink: 0;
+  transform-origin: center center;
+  filter: drop-shadow(0 1px 0 rgba(10, 10, 10, 0.2));
 }
 
 .fuel-price-pill-selected {
@@ -541,6 +502,7 @@ body[style] {
   .fuel-sheet-panel,
   .fuel-sheet-panel.is-open {
     transform: none;
+    transition: none;
   }
 
   .price-cycle-swap {

@@ -49,18 +49,7 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
       },
     ],
-    scripts: [
-      { children: THEME_BOOT_SCRIPT },
-      ...(process.env.NODE_ENV === "production"
-        ? [
-            {
-              defer: true,
-              "data-domain": "fuelpulse.troypoulter.com",
-              src: "https://plausible.io/js/script.outbound-links.js",
-            },
-          ]
-        : []),
-    ],
+    scripts: [{ children: THEME_BOOT_SCRIPT }],
   }),
   component: RootComponent,
   errorComponent: RootError,

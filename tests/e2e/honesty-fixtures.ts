@@ -183,7 +183,6 @@ export function honestySnapshot(now = new Date()) {
 function trendsPayload(options: {
   fuelType: string;
   days: number;
-  price: number | null;
   now?: Date;
 }) {
   const now = options.now ?? new Date();
@@ -198,7 +197,7 @@ function trendsPayload(options: {
         high: Math.round(statsRaw.high * 10) / 10,
       }
     : null;
-  const comparePrice = options.price ?? defaultPrice(options.fuelType);
+  const comparePrice = defaultPrice(options.fuelType);
   const verdict =
     statsRaw && comparePrice != null
       ? priceVerdict({
@@ -302,12 +301,9 @@ export async function installHonestyFixtures(page: Page) {
       return;
     }
     const days = url.searchParams.get("days") === "30" ? 30 : 90;
-    const priceRaw = url.searchParams.get("price");
-    const price = priceRaw ? Number.parseFloat(priceRaw) : null;
     const payload = trendsPayload({
       fuelType,
       days,
-      price: Number.isFinite(price) ? price : null,
     });
     await route.fulfill({
       status: 200,

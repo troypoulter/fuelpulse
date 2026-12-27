@@ -110,7 +110,7 @@ async function waitForApp(page: Page) {
     timeout: 30_000,
   });
   await expect(
-    page.getByText(/Cheapest in view|Loading prices|No stations/i).first(),
+    page.getByText(/Cheapest nearby|Loading prices|No stations/i).first(),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".maplibregl-canvas")).toBeVisible({
     timeout: 20_000,
@@ -262,10 +262,7 @@ test.describe("Preview deployment smoke", () => {
         );
       }, { timeout: 20_000 })
       .toBeTruthy();
-    const priceText = await page
-      .getByTestId("cheapest-nearby")
-      .locator("p.font-mono")
-      .innerText();
+    const priceText = await page.getByTestId("cheapest-nearby-price").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
     await expect
@@ -335,7 +332,7 @@ test.describe("Preview deployment smoke", () => {
       ),
     );
     await waitForApp(page);
-    await page.getByRole("button", { name: "Trends" }).click();
+    await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
     await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
     await expect(
@@ -360,17 +357,15 @@ test.describe("Preview deployment smoke", () => {
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
-    const priceText = await sheet.locator(".font-mono.text-3xl").innerText();
+    const priceText = await sheet.getByTestId("station-hero-price").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
-    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(sheet.getByTestId("station-local-price-bar")).toBeVisible();
     await assertNoHorizontalOverflow(page);
     guards.assertClean();
   });
 
-  test("clicking a station card opens the sheet with a price history chart", async ({
+  test("clicking a station card opens the sheet with instant local price context", async ({
     page,
   }) => {
     const guards = attachFailureGuards(page);
@@ -387,13 +382,9 @@ test.describe("Preview deployment smoke", () => {
     await page.getByTestId("station-card").first().click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId("station-price-history")).toBeVisible();
-    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(sheet.getByTestId("station-history-stats")).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(sheet.getByTestId("station-local-comparison")).toBeVisible();
+    await expect(sheet.getByTestId("station-local-price-bar")).toBeVisible();
+    await expect(sheet.getByTestId("station-price-history")).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
     guards.assertClean();
   });

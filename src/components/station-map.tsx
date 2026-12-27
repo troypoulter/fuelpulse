@@ -47,18 +47,27 @@ const TEST_PRESERVE_DRAW =
     (window as Window & { __FUEL_TEST_PRESERVE_DRAW?: boolean })
       .__FUEL_TEST_PRESERVE_DRAW,
   );
-function currentMapPadding(container?: HTMLElement | null) {
+function currentMapPadding(
+  container?: HTMLElement | null,
+  stationSheetOpen?: boolean,
+) {
   const width =
     container?.clientWidth ||
     (typeof window !== "undefined" ? window.innerWidth : 1024);
   const height =
     container?.clientHeight ||
     (typeof window !== "undefined" ? window.innerHeight : 800);
-  return mapCameraPadding({ width, height });
+  return mapCameraPadding(
+    { width, height },
+    { stationSheetOpen },
+  );
 }
 
-function applyMapPadding(map: MapLibreMap) {
-  const next = currentMapPadding(map.getContainer());
+function applyMapPadding(
+  map: MapLibreMap,
+  stationSheetOpen?: boolean,
+) {
+  const next = currentMapPadding(map.getContainer(), stationSheetOpen);
   if (!mapPaddingEquals(map.getPadding(), next)) {
     map.setPadding(next);
   }
@@ -570,12 +579,13 @@ function restoreMapAfterStyleLoad(
   map: MapLibreMap,
   dark: boolean,
   origin: { lat: number; lng: number },
+  stationSheetOpen = false,
 ) {
   try {
     installStationOverlays(map, dark, origin);
     if (dark) applyDarkMapAccents(map);
     map.resize();
-    applyMapPadding(map);
+    applyMapPadding(map, stationSheetOpen);
   } catch {
     // Style reloads can race the first paint of a cached style; the idle/load
     // handlers retry overlay install once the style is ready.
@@ -639,6 +649,7 @@ export function StationMap({
   const onMoveEndRef = useRef(onMoveEnd);
   const onUserMoveStartRef = useRef(onUserMoveStart);
   const panCameraOnSelectRef = useRef(panCameraOnSelect);
+  const stationSheetOpenRef = useRef(stationSheetOpen);
   const lastCameraStationIdRef = useRef<number | null>(null);
   const originRef = useRef(origin);
   const [documentDark, setDocumentDark] = useState(
@@ -692,6 +703,7 @@ export function StationMap({
     onMoveEndRef.current = onMoveEnd;
     onUserMoveStartRef.current = onUserMoveStart;
     panCameraOnSelectRef.current = panCameraOnSelect;
+    stationSheetOpenRef.current = stationSheetOpen;
     originRef.current = origin;
     darkRef.current = resolvedDark;
   }, [
@@ -706,6 +718,7 @@ export function StationMap({
     origin,
     selectedId,
     stations,
+    stationSheetOpen,
   ]);
 
   const emitViewport = (map: MapLibreMap) => {
@@ -1117,7 +1130,7 @@ export function StationMap({
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
       }
       map.resize();
-      applyMapPadding(map);
+      applyMapPadding(map, stationSheetOpenRef.current);
       mapRef.current = map;
       (container as HTMLDivElement & { __fuelMap?: MapLibreMap }).__fuelMap = map;
       if (host) {
@@ -1191,7 +1204,12 @@ export function StationMap({
       const current = mapRef.current;
       if (!current) return;
       settled = true;
-      restoreMapAfterStyleLoad(current, resolvedDark, originRef.current);
+      restoreMapAfterStyleLoad(
+        current,
+        resolvedDark,
+        originRef.current,
+        stationSheetOpenRef.current,
+      );
       stationsDataKeyRef.current = "";
       markerPresentationRef.current = null;
       restoreCamera(current, cameraRef.current);
@@ -1218,7 +1236,7 @@ export function StationMap({
     if (fitBounds) {
       if (appliedFitKeyRef.current === fitKey) return;
       appliedFitKeyRef.current = fitKey;
-      applyMapPadding(map);
+      applyMapPadding(map, stationSheetOpenRef.current);
       const bounds: [[number, number], [number, number]] = [
         [fitBounds.minLng, fitBounds.minLat],
         [fitBounds.maxLng, fitBounds.maxLat],
@@ -1247,7 +1265,7 @@ export function StationMap({
     }
     appliedOriginRef.current = { lat: origin.lat, lng: origin.lng };
     appliedFitKeyRef.current = fitKey;
-    applyMapPadding(map);
+    applyMapPadding(map, stationSheetOpenRef.current);
     map.easeTo({
       center: [origin.lng, origin.lat],
       duration: 400,
@@ -1271,7 +1289,7 @@ export function StationMap({
     if (!map || !ready || !container) return;
     const resize = () => {
       map.resize();
-      applyMapPadding(map);
+      applyMapPadding(map, stationSheetOpenRef.current);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(container);
@@ -1296,12 +1314,31 @@ export function StationMap({
     const station = stationsRef.current.find((row) => row.id === selectedId);
     if (!station) return;
     lastCameraStationIdRef.current = selectedId;
-    applyMapPadding(map);
+    applyMapPadding(map, stationSheetOpenRef.current);
     map.easeTo({
       center: [station.longitude, station.latitude],
       duration: 400,
     });
   }, [selectedId, ready, panCameraOnSelect]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    applyMapPadding(map, stationSheetOpen);
+    if (
+      stationSheetOpen &&
+      selectedId != null &&
+      panCameraOnSelectRef.current
+    ) {
+      const station = stationsRef.current.find((row) => row.id === selectedId);
+      if (station) {
+        map.easeTo({
+          center: [station.longitude, station.latitude],
+          duration: 280,
+        });
+      }
+    }
+  }, [stationSheetOpen, ready, selectedId]);
 
   useEffect(() => {
     if (selectedId == null) {
@@ -1339,11 +1376,20 @@ export function StationMap({
     const onMarkerPresentationThreshold = () => {
       const current = mapRef.current;
       if (!current?.getLayer("unclustered")) return;
-      const mode = mapMarkerPresentation(current.getZoom());
-      if (markerPresentationRef.current === mode) return;
-      markerPresentationRef.current = mode;
-      syncMarkers(current);
-      syncClusterMarkers(current);
+      const zoom = current.getZoom();
+      const mode = mapMarkerPresentation(zoom);
+      const presentationChanged = markerPresentationRef.current !== mode;
+      if (presentationChanged) {
+        markerPresentationRef.current = mode;
+        syncMarkers(current);
+      }
+      if (showVectorStationMarkers(zoom)) {
+        syncClusterMarkers(current);
+      }
+      if (!showDomPricePills(zoom) && markersRef.current.size > 0) {
+        syncMarkers(current);
+        flushLeavingPills(current);
+      }
     };
 
     map.on("moveend", onMoveEndInternal);

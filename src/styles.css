@@ -576,6 +576,7 @@ body[style] {
 @media (prefers-reduced-motion: reduce) {
   .fuel-sheet-backdrop,
   .fuel-sheet-panel,
+  .fuel-price-pill,
   .price-cycle-readout,
   .price-cycle-swap {
     transition: none !important;

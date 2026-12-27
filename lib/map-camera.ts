@@ -37,25 +37,36 @@ function clampMapPadding(
   return { top, bottom, left, right };
 }
 
-export function mapCameraPadding(viewport?: {
-  width?: number;
-  height?: number;
-}): MapPadding {
+export function mapCameraPadding(
+  viewport?: {
+    width?: number;
+    height?: number;
+  },
+  options?: { stationSheetOpen?: boolean },
+): MapPadding {
   const width =
     viewport?.width ??
     (typeof window !== "undefined" ? window.innerWidth : 1024);
   const height =
     viewport?.height ??
     (typeof window !== "undefined" ? window.innerHeight : 800);
+  const sheetOpen = options?.stationSheetOpen === true && width < 768;
   const padding =
     width >= 768
       ? MAP_CAMERA_PADDING_DESKTOP
-      : {
-          top: 132,
-          bottom: Math.max(148, Math.round(height * 0.18)),
-          left: 12,
-          right: 12,
-        };
+      : sheetOpen
+        ? {
+            top: 100,
+            bottom: Math.max(148, Math.round(height * 0.82)),
+            left: 12,
+            right: 12,
+          }
+        : {
+            top: 132,
+            bottom: Math.max(148, Math.round(height * 0.18)),
+            left: 12,
+            right: 12,
+          };
   return clampMapPadding(padding, width, height);
 }
 

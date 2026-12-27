@@ -255,11 +255,22 @@ export function FuelMapApp({
     snapshotsRef.current = snapshots;
   }, [snapshots]);
 
+  const stationIdForUrl = useCallback((): number | null => {
+    if (sheet !== "none" && selectedId != null) return selectedId;
+    if (pendingStationFromUrlRef.current != null) {
+      return pendingStationFromUrlRef.current;
+    }
+    if (urlState.station != null && routeTarget.to === "/stations/$slug") {
+      return urlState.station;
+    }
+    return null;
+  }, [routeTarget.to, selectedId, sheet, urlState.station]);
+
   const buildUrlSnapshot = useCallback((): RuntimeUrlSnapshot => {
     return {
       tab,
       fuelType,
-      stationId: sheet !== "none" && selectedId != null ? selectedId : null,
+      stationId: stationIdForUrl(),
       lat: viewLat,
       lng: viewLng,
       zoom: mapZoom,
@@ -273,10 +284,9 @@ export function FuelMapApp({
       range: trendsRange,
     };
   }, [
+    stationIdForUrl,
     tab,
     fuelType,
-    sheet,
-    selectedId,
     viewLat,
     viewLng,
     mapZoom,
@@ -776,7 +786,7 @@ export function FuelMapApp({
   }, [snapshotById, tab]);
 
   const prevTabForUrlRef = useRef<AppTab>(tab);
-  const prevStationForUrlRef = useRef<number | null>(null);
+  const prevStationForUrlRef = useRef<number | null>(urlState.station ?? null);
   const prevLocationForUrlRef = useRef(location);
 
   useEffect(() => {
@@ -1233,7 +1243,7 @@ export function FuelMapApp({
           setSheet("station");
         }}
         panCameraOnSelect={tab === "map"}
-        stationSheetOpen={renderedSheet !== "none"}
+        stationSheetOpen={sheet !== "none" || renderedSheet !== "none"}
         onMoveEnd={handleMoveEnd}
         onUserMoveStart={() => {
           searchBoundsLockRef.current = false;

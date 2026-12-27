@@ -1,4 +1,10 @@
-const CACHE = "fuelpulse-shell-v5";
+const CACHE = "fuelpulse-shell-__FUELPULSE_SW_CACHE_VERSION__";
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
 const SHELL = [
   "/",
   "/manifest.webmanifest",

@@ -16,12 +16,15 @@ export function SuburbSearch({
   placeholder = "Suburb or postcode",
   defaultValue = "",
   autoFocus = false,
+  variant = "default",
   className,
 }: {
   onSelect: (match: PostcodeMatch) => void;
   placeholder?: string;
   defaultValue?: string;
   autoFocus?: boolean;
+  /** Borderless input for use inside an outer rounded pill (e.g. map top bar). */
+  variant?: "default" | "embedded";
   className?: string;
 }) {
   const listId = useId();
@@ -120,8 +123,12 @@ export function SuburbSearch({
         }
         placeholder={placeholder}
         className={cn(
-          "h-11 rounded-full border-border bg-transparent pl-9 text-base shadow-none",
-          query ? "pr-12" : "pr-3",
+          "h-11 bg-transparent pl-9 text-base shadow-none",
+          variant === "embedded"
+            ? "rounded-none border-0 pr-3 focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+            : "rounded-full border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          variant !== "embedded" && (query ? "pr-12" : "pr-3"),
+          variant === "embedded" && query && "pr-10",
         )}
         onChange={(event) => {
           ensureLoaded();

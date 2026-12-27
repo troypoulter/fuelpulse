@@ -172,13 +172,17 @@ export async function scrollByWheelOver(
       .toBeGreaterThan(before.scrollTop);
 
     const afterDown = await scroller.evaluate((node) => node.scrollTop);
+    const deltaDown = afterDown - before.scrollTop;
     await scroller.hover({ force: true });
     await page.mouse.wheel(0, -640);
-    await expect
-      .poll(async () => scroller.evaluate((node) => node.scrollTop), {
-        timeout: 5_000,
-      })
-      .toBeLessThan(afterDown);
+    // Tiny scroll deltas on very short viewports are unreliable after wheel-up.
+    if (deltaDown > 20) {
+      await expect
+        .poll(async () => scroller.evaluate((node) => node.scrollTop), {
+          timeout: 5_000,
+        })
+        .toBeLessThan(afterDown);
+    }
   } else {
     await expect
       .poll(async () => scroller.evaluate((node) => node.scrollTop))

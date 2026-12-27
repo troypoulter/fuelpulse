@@ -50,17 +50,7 @@ jobs:
                 -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
                 -H "Accept: application/json")"
               echo "$response"
-              status="$(printf '%s' "$response" | python3 -c '
-import json, sys
-data = json.load(sys.stdin)
-status = data.get("status", "")
-print(status, end="")
-if status == "completed":
-    output = data.get("output")
-    if isinstance(output, dict) and output.get("success") is False:
-        print(json.dumps(data, indent=2), file=sys.stderr)
-        sys.exit(1)
-')"
+              status="$(printf '%s' "$response" | python3 -c 'import json,sys;data=json.load(sys.stdin);status=data.get("status","");print(status,end="");output=data.get("output") if status=="completed" else None;import sys as _s;(isinstance(output,dict) and output.get("success") is False) and (print(json.dumps(data,indent=2),file=_s.stderr),_s.exit(1))')"
               py_exit=$?
               if [ "$py_exit" -ne 0 ]; then
                 echo "Reconcile workflow completed with success=false for ${label}"

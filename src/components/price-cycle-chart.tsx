@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { DailyHistoryPoint } from "@/lib/history";
+import { formatHistoryChartDay } from "@/lib/trends-display";
 import { cn } from "@/lib/utils";
 
 type ChartPoint = { x: number; y: number };
@@ -30,12 +31,7 @@ function markerLabelY(options: {
 }
 
 function formatDay(iso: string) {
-  const date = new Date(`${iso}T00:00:00Z`);
-  return date.toLocaleDateString("en-AU", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  return formatHistoryChartDay(iso);
 }
 
 function monotonePath(points: ChartPoint[]): string {

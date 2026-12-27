@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { snapshotResponse } from "@/lib/snapshot";
-import { parseSnapshotState } from "@/lib/snapshot";
-import { listHistoryRegionKeys } from "@/lib/history";
+import { parseSnapshotState, snapshotBadRequestResponse } from "@/lib/snapshot";
+import { listHistoryRegionKeys, TrendsBadRequestError } from "@/lib/history";
 import { historyRegionOptions } from "@/lib/regions";
-import { getPriceTrends, trendsUnavailableResponse } from "@/lib/trends";
+import {
+  getPriceTrends,
+  trendsBadRequestResponse,
+  trendsUnavailableResponse,
+} from "@/lib/trends";
 import { captureException } from "@/lib/sentry";
 import { getServerSentryDsn } from "@/lib/sentry/config";
 
@@ -29,7 +33,11 @@ export const Route = createFileRoute("/api/trends")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          const state = parseSnapshotState(url.searchParams.get("state"));
+          const stateParam = url.searchParams.get("state");
+          const state = parseSnapshotState(stateParam);
+          if (stateParam && !state) {
+            return snapshotBadRequestResponse(`Unknown state: ${stateParam}`);
+          }
           const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
           const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
           if (url.searchParams.get("regions") === "1") {
@@ -56,6 +64,9 @@ export const Route = createFileRoute("/api/trends")({
             request.headers.get("if-none-match"),
           );
         } catch (error) {
+          if (error instanceof TrendsBadRequestError) {
+            return trendsBadRequestResponse(error.message);
+          }
           await reportTrendsFailure(error);
           return trendsUnavailableResponse();
         }

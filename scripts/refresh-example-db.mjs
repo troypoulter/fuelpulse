@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { copyFile, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -183,6 +184,10 @@ async function refreshTomorrowPrices(client, now) {
   });
 }
 
+function snapshotEtag(payloadJson) {
+  return `"${createHash("sha1").update(payloadJson).digest("hex")}"`;
+}
+
 async function refreshSnapshotCache(client, now) {
   if (!(await tableExists(client, "snapshot_cache"))) return;
   if (!(await tableExists(client, "current_prices"))) return;
@@ -227,9 +232,11 @@ async function refreshSnapshotCache(client, now) {
       payload.stationCount = payload.stations.length;
     }
 
+    const payloadJson = JSON.stringify(payload);
+    const etag = snapshotEtag(payloadJson);
     await executeWithBusyRetry(client, {
-      sql: "UPDATE snapshot_cache SET payloadJson = ?, updatedAt = ? WHERE key = ?",
-      args: [JSON.stringify(payload), now.toISOString(), key],
+      sql: "UPDATE snapshot_cache SET payloadJson = ?, etag = ?, updatedAt = ? WHERE key = ?",
+      args: [payloadJson, etag, now.toISOString(), key],
     });
   }
 }

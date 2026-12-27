@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Filter, TrendingUp } from "lucide-react";
 import { DISCOUNT_PRESETS, type DiscountPresetId, type DiscountSettings } from "@/lib/discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filters";
@@ -6,11 +6,12 @@ import type { BrandId } from "@/lib/brands";
 import type { DailyHistoryPoint } from "@/lib/history";
 import type { PriceVerdict } from "@/lib/verdict";
 import {
-  closestHistoryRegion,
+  classifyRegion,
   historyRegionOptions,
   regionByKey,
   type PriceRegion,
 } from "@/lib/regions";
+import { MIN_REPRESENTATIVE_HISTORY_DAYS } from "@/lib/history-quality";
 import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
 import {
   cheapestHistoryDay,
@@ -187,6 +188,7 @@ type TrendsResponse = {
   stats: { low: number; average: number; high: number } | null;
   verdict: PriceVerdict | null;
   cycle: { label: string; detail: string };
+  state: string;
   region: string;
   regionLabel: string;
 };
@@ -207,6 +209,7 @@ export function PriceCycleSheet({
   onFuelTypeChange,
   onDaysChange,
   initialDays = DEFAULT_HISTORY_DAYS,
+  areaPinned = false,
   onClose,
   layout = "sheet",
 }: {
@@ -221,6 +224,7 @@ export function PriceCycleSheet({
   onFuelTypeChange?: (fuelType: string) => void;
   onDaysChange?: (days: 30 | 90) => void;
   initialDays?: 30 | 90;
+  areaPinned?: boolean;
   onClose: () => void;
   layout?: "sheet" | "page";
 }) {
@@ -233,11 +237,23 @@ export function PriceCycleSheet({
     null,
   );
   const selectedRegion = regionByKey(regionKey);
-  const regionOptions = historyRegionOptions(
-    availableRegions?.map((region) => region.key),
-  );
+  const viewportRegion = classifyRegion(lat, lng);
+  const regionOptions = useMemo(() => {
+    const listed = historyRegionOptions(
+      availableRegions?.map((region) => region.key),
+    );
+    if (!selectedRegion) return listed;
+    if (listed.some((region) => region.key === selectedRegion.key)) return listed;
+    return [selectedRegion, ...listed];
+  }, [availableRegions, selectedRegion]);
   const loading = !payload && !error;
   const empty = Boolean(payload && payload.series.length === 0);
+  const sparseHistory =
+    Boolean(payload?.series.length) &&
+    payload!.series.length < MIN_REPRESENTATIVE_HISTORY_DAYS;
+  const showFillAdvice =
+    Boolean(payload?.series.length) &&
+    (areaPinned || payload?.state === viewportRegion.state);
   const cheapestDay = payload?.series ? cheapestHistoryDay(payload.series) : null;
   const weekDelta = payload?.series ? weeklyAverageDelta(payload.series) : null;
   const todayAvg = payload?.series.at(-1)?.median ?? payload?.stats?.average ?? null;
@@ -259,31 +275,27 @@ export function PriceCycleSheet({
   }, [initialDays]);
 
   useEffect(() => {
+    setChartKey((current) => current + 1);
+  }, [regionKey, days]);
+
+  useEffect(() => {
     let cancelled = false;
     void fetch(`/api/trends?fuelType=${encodeURIComponent(fuelType)}&regions=1`)
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { regions?: Array<{ key: string }> } | null) => {
         if (cancelled || !body?.regions) return;
-        const next = historyRegionOptions(body.regions.map((region) => region.key));
-        setAvailableRegions(next);
-        if (next.length === 0) return;
-        if (next.some((region) => region.key === regionKey)) return;
-        const fallback = closestHistoryRegion(
-          lat,
-          lng,
-          next.map((region) => region.key),
+        setAvailableRegions(
+          historyRegionOptions(body.regions.map((region) => region.key)),
         );
-        if (fallback) onRegionChange(fallback.key);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [fuelType, lat, lng, onRegionChange, regionKey]);
+  }, [fuelType]);
 
   useEffect(() => {
     let cancelled = false;
-    setPayload(null);
     setError(null);
     const params = new URLSearchParams({
       fuelType,
@@ -298,10 +310,7 @@ export function PriceCycleSheet({
         return response.json() as Promise<TrendsResponse>;
       })
       .then((next) => {
-        if (!cancelled) {
-          setPayload(next);
-          setChartKey((current) => current + 1);
-        }
+        if (!cancelled) setPayload(next);
       })
       .catch(() => {
         if (!cancelled) setError("Could not load price history.");
@@ -416,7 +425,16 @@ export function PriceCycleSheet({
               `No price history yet for ${selectedRegion?.label ?? "this area"}`}
           </p>
         ) : null}
-        {payload?.verdict ? (
+        {sparseHistory ? (
+          <p
+            data-testid="cycle-building-banner"
+            className="mb-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+          >
+            {payload?.cycle.detail ||
+              `Only ${payload?.series.length ?? 0} days recorded so far — the ${days}d view will fill in over time.`}
+          </p>
+        ) : null}
+        {showFillAdvice && payload?.verdict ? (
           <div className="mb-2 flex min-w-0 items-center gap-2">
             <PriceVerdictBadge verdict={payload.verdict} />
             <p
@@ -426,6 +444,12 @@ export function PriceCycleSheet({
               {payload.verdict.fillHint || payload.cycle.label}
             </p>
           </div>
+        ) : payload?.series.length ? (
+          <p data-testid="cycle-verdict" className="mb-2 text-xs text-muted-foreground">
+            {sparseHistory
+              ? payload.cycle.label
+              : `Building history for ${selectedRegion?.label ?? "this area"}`}
+          </p>
         ) : payload?.cycle.label ? (
           <p data-testid="cycle-verdict" className="mb-2 text-xs text-muted-foreground">
             {payload.cycle.label}
@@ -494,7 +518,7 @@ export function PriceCycleSheet({
             />
           </div>
         ) : null}
-        {tankSummary ? (
+        {tankSummary && showFillAdvice ? (
           <div
             data-testid="trends-tank-summary"
             className="mt-3 rounded-2xl border border-border bg-background px-3 py-3"
@@ -566,9 +590,14 @@ export function PriceCycleSheet({
             </div>
           </div>
         ) : null}
-        {payload?.verdict?.detail || payload?.cycle.detail ? (
+        {showFillAdvice && (payload?.verdict?.detail || payload?.cycle.detail) ? (
           <p className="mt-3 text-sm text-muted-foreground">
             {payload.verdict?.detail || payload.cycle.detail}
+          </p>
+        ) : null}
+        {!showFillAdvice && payload?.series.length && !areaPinned ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Pick an area with price history, or search this market once data is available.
           </p>
         ) : null}
         {error ? (

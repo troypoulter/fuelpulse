@@ -8,7 +8,8 @@ import {
 import {
   filterRepresentativeHistory,
   readDailyHistory,
-  resolveRequestRegion,
+  resolveTrendsRegion,
+  TrendsBadRequestError,
   type DailyHistoryPoint,
 } from "./history";
 import type { PriceRegion } from "./regions";
@@ -52,6 +53,18 @@ export function trendsUnavailableResponse(): Response {
   });
 }
 
+export function trendsBadRequestResponse(message: string): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status: 400,
+    headers: {
+      "Cache-Control": TRENDS_NO_STORE,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
+}
+
+export { TrendsBadRequestError };
+
 export async function getPriceTrends(options: {
   state?: AuState | null;
   fuelType: string;
@@ -61,7 +74,7 @@ export async function getPriceTrends(options: {
   lng?: number | null;
 }): Promise<{ payload: TrendsPayload; etag: string }> {
   const days = options.days === 30 ? 30 : 90;
-  const region = resolveRequestRegion({
+  const region = resolveTrendsRegion({
     region: options.region,
     lat: options.lat,
     lng: options.lng,

@@ -143,7 +143,7 @@ describe("history region hygiene", () => {
     ).toBe(false);
   });
 
-  it("defaults Melbourne to the closest area that actually has history", () => {
+  it("does not pick a history region outside the viewport state", () => {
     const closest = closestHistoryRegion(-37.8136, 144.9631, [
       "sydney",
       "regional-nsw",
@@ -151,7 +151,7 @@ describe("history region hygiene", () => {
       "perth",
       "wa",
     ]);
-    expect(closest?.key).toBe("sydney");
+    expect(closest).toBeNull();
   });
 
   it("keeps Greater Sydney when that area already has history", () => {

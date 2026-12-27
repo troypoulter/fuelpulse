@@ -651,7 +651,7 @@ export function FuelMapApp({
     const run = () => {
       const params = new URLSearchParams({
         fuelType,
-        days: String(DEFAULT_HISTORY_DAYS),
+        days: String(trendsRange),
         region: regionKey,
         lat: String(viewLat),
         lng: String(viewLng),
@@ -680,7 +680,7 @@ export function FuelMapApp({
       cancelled = true;
       if (trendsTimer.current != null) window.clearTimeout(trendsTimer.current);
     };
-  }, [fuelType, historyRegionKeys, regionKey, viewLat, viewLng]);
+  }, [fuelType, historyRegionKeys, regionKey, trendsRange, viewLat, viewLng]);
 
   const snapshotById = useMemo(() => {
     const map = new Map<number, CachedStateSnapshot["stations"][number]>();
@@ -1446,6 +1446,7 @@ export function FuelMapApp({
                 cheapestStations={trendsCheapestStations}
                 layout="page"
                 initialDays={trendsRange}
+                areaPinned={regionOverride != null}
                 onDaysChange={setTrendsRange}
                 onFuelTypeChange={(next) => {
                   const fuel = MAP_FUEL_PILLS.includes(next as MapFuelCode)
@@ -1654,13 +1655,12 @@ export function FuelMapApp({
                         data-testid="open-cycle-bar"
                         className="mt-1 w-full rounded-xl text-left"
                         onClick={() => {
-                          setRegionOverride(null);
                           setTab("trends");
                         }}
                       >
                         <div className="mb-1 flex items-center justify-between gap-2">
                           <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                            90d cycle · {historyLabel}
+                            {trendsRange}d cycle · {historyLabel}
                           </p>
                           <p className="text-[11px] text-muted-foreground">
                             {cheapestVerdict?.fillHint ?? "Tap for history"}
@@ -1721,7 +1721,6 @@ export function FuelMapApp({
                   pendingStationFromUrlRef.current = undefined;
                   setSheet("none");
                   setSelectedId(null);
-                  if (id === "trends") setRegionOverride(null);
                   setTab(id);
                 }}
               >
@@ -1804,7 +1803,6 @@ export function FuelMapApp({
                   setPrefs(writePrefs({ fuelType: fuel }));
                 }}
                 onOpenTrends={() => {
-                  setRegionOverride(null);
                   closeSheet();
                   setTab("trends");
                 }}

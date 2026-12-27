@@ -6,8 +6,19 @@ import {
   renderSitemapXml,
   searchPageHead,
   stripTrackingSearchParams,
+  pageNotFoundHead,
   stationPageHead,
 } from "../lib/seo";
+
+describe("pageNotFoundHead", () => {
+  it("sets title, description, and noindex", () => {
+    const head = pageNotFoundHead();
+    expect(head.meta.find((m) => "title" in m)?.title).toBe(
+      "Page not found | FuelPulse",
+    );
+    expect(head.meta.some((m) => "name" in m && m.name === "robots")).toBe(true);
+  });
+});
 
 describe("canonicalUrl", () => {
   it("strips tracking params and normalises search state", () => {
@@ -99,6 +110,56 @@ describe("stationPageHead", () => {
     expect(payload["@type"]).toBe("GasStation");
     expect(payload.makesOffer).toHaveLength(1);
     expect(head.links[0]?.href).toBe("https://fuelpulse.troypoulter.com/stations/42");
+  });
+
+  it("lists every live fuel in the meta description", () => {
+    const head = stationPageHead({
+      slug: "42",
+      station: {
+        id: 42,
+        name: "BP Bondi",
+        brand: "BP",
+        address: "1 Example St, Bondi NSW 2026",
+        code: "BP1",
+        latitude: -33.89,
+        longitude: 151.26,
+        state: "NSW",
+        source: "test",
+        isActive: true,
+        priceDelayHours: 0,
+        openingHours: null,
+        is24Hours: null,
+        createdAt: "2026-01-01",
+        externalId: null,
+        prices: [
+          {
+            id: 1,
+            stationCode: "BP1",
+            fuelType: "U91",
+            price: 189.9,
+            state: "NSW",
+            lastUpdatedRaw: "",
+            lastUpdatedUTC: "2026-12-20T00:00:00.000Z",
+            createdAt: null,
+          },
+          {
+            id: 2,
+            stationCode: "BP1",
+            fuelType: "E10",
+            price: 185.9,
+            state: "NSW",
+            lastUpdatedRaw: "",
+            lastUpdatedUTC: "2026-12-20T00:00:00.000Z",
+            createdAt: null,
+          },
+        ],
+      },
+    });
+    const description = head.meta.find(
+      (m) => "name" in m && m.name === "description",
+    )?.content as string;
+    expect(description).toContain("E10");
+    expect(description).toContain("U91");
   });
 });
 

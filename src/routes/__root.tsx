@@ -5,11 +5,14 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  rootRouteId,
   useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { AppNotFoundPage } from "@/src/components/app-not-found";
 import { ErrorState } from "@/src/components/error-state";
+import { pageNotFoundHead } from "@/lib/seo";
 import { InstallPrompt } from "@/src/components/install-prompt";
 import { OfflineBanner } from "@/src/components/offline-banner";
 import { fetchCommitSha } from "@/src/server/fuel";
@@ -22,38 +25,56 @@ export const Route = createRootRoute({
     const commitSha = await fetchCommitSha();
     return { commitSha };
   },
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover",
-      },
-      { name: "theme-color", content: "#fafafa" },
-      { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "FuelPulse" },
-      { name: "application-name", content: "FuelPulse" },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      {
-        rel: "apple-touch-icon",
-        sizes: "180x180",
-        href: "/apple-touch-icon.png",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
-      },
-    ],
-    scripts: [{ children: THEME_BOOT_SCRIPT }],
-  }),
+  head: ({ matches }) => {
+    const base = {
+      meta: [
+        { charSet: "utf-8" },
+        {
+          name: "viewport",
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
+        },
+        { name: "theme-color", content: "#fafafa" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        {
+          name: "apple-mobile-web-app-status-bar-style",
+          content: "black-translucent",
+        },
+        { name: "apple-mobile-web-app-title", content: "FuelPulse" },
+        { name: "application-name", content: "FuelPulse" },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", href: "/favicon.ico" },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+        {
+          rel: "apple-touch-icon",
+          sizes: "180x180",
+          href: "/apple-touch-icon.png",
+        },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+        },
+      ],
+      scripts: [{ children: THEME_BOOT_SCRIPT }],
+    };
+    const unmatchedUrl = matches.some(
+      (match) => match._notFound && match.routeId === rootRouteId,
+    );
+    if (unmatchedUrl) {
+      const notFound = pageNotFoundHead();
+      return {
+        meta: [...base.meta, ...notFound.meta],
+        links: [...base.links, ...notFound.links],
+        scripts: [...base.scripts, ...notFound.scripts],
+      };
+    }
+    return base;
+  },
   component: RootComponent,
   errorComponent: RootError,
+  notFoundComponent: AppNotFoundPage,
 });
 
 function RootError({ reset }: ErrorComponentProps) {

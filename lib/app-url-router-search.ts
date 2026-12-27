@@ -51,10 +51,20 @@ export function stringifyAppUrlLocationSearch(
 
 export function appUrlStateToNavigateSearch(
   state: AppUrlState,
+  options?: { preserveViewport?: boolean },
 ): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   for (const [key, value] of Object.entries(serializeAppUrlSearch(state))) {
     if (value !== undefined) out[key] = value;
+  }
+  if (
+    options?.preserveViewport &&
+    state.lat !== undefined &&
+    state.lng !== undefined
+  ) {
+    out.lat = state.lat;
+    out.lng = state.lng;
+    if (state.z !== undefined) out.z = state.z;
   }
   return out;
 }

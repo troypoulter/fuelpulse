@@ -173,8 +173,6 @@ export function FuelMapApp({
 }) {
   const {
     commit,
-    markSheetPushed,
-    closeSheetWithHistory,
     seedSerialized,
     skipUrlReconcileRef,
   } = useAppUrlNavigation(routeTarget);
@@ -213,6 +211,7 @@ export function FuelMapApp({
   const [fitKey, setFitKey] = useState(0);
   const [freshness, setFreshness] = useState("Checking prices");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [themeToggleHydrated, setThemeToggleHydrated] = useState(false);
   const [geoHint, setGeoHint] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
   const [snapshotRetryKey, setSnapshotRetryKey] = useState(0);
@@ -373,6 +372,10 @@ export function FuelMapApp({
     applyTheme(prefs.theme ?? "system");
     setTheme(resolveTheme(prefs.theme ?? "system"));
   }, [prefs.theme]);
+
+  useEffect(() => {
+    setThemeToggleHydrated(true);
+  }, []);
 
   const viewportRegion = useMemo(
     () => classifyRegion(viewLat, viewLng, stateFromLatLng(viewLat, viewLng)),
@@ -776,7 +779,12 @@ export function FuelMapApp({
     ) {
       mode = "push";
       includeViewport = true;
-      markSheetPushed();
+    } else if (
+      snapshot.stationId === null &&
+      prevStationForUrlRef.current != null
+    ) {
+      mode = "replace";
+      includeViewport = true;
     } else if (snapshot.tab !== prevTabForUrlRef.current) {
       mode = "push";
     } else if (snapshot.location !== prevLocationForUrlRef.current) {
@@ -789,7 +797,6 @@ export function FuelMapApp({
   }, [
     buildUrlSnapshot,
     commit,
-    markSheetPushed,
     tab,
     fuelType,
     sheet,
@@ -1051,8 +1058,11 @@ export function FuelMapApp({
   };
 
   const closeSheet = () => {
-    if (closeSheetWithHistory()) return;
+    const snapshot = { ...buildUrlSnapshot(), stationId: null };
+    prevStationForUrlRef.current = null;
     setSheet("none");
+    setSelectedId(null);
+    void commit(snapshot, { mode: "replace", includeViewport: true });
   };
 
   const resolveShareUrl = useCallback(async () => {
@@ -1238,8 +1248,15 @@ export function FuelMapApp({
                 setTheme(resolveTheme(next));
               }}
               aria-label="Toggle colour theme"
+              suppressHydrationWarning
             >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {!themeToggleHydrated ? (
+                <span className="block h-4 w-4" aria-hidden="true" />
+              ) : theme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
             </button>
           </div>
 

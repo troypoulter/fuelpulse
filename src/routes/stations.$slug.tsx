@@ -1,45 +1,70 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useLayoutEffect } from "react";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { RouteErrorState } from "@/src/components/error-state";
 import { fetchStationDetails } from "@/src/server/fuel";
-import { appUrlRouteSearchConfig } from "@/lib/app-url-router-search";
+import {
+  appUrlRouteSearchConfig,
+  stringifyAppUrlLocationSearch,
+  validateAppUrlSearch,
+} from "@/lib/app-url-router-search";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 import { formatStationAddress, formatStationName } from "@/lib/brands";
-import { parseAppUrlSearch, type AppUrlState } from "@/lib/url-state";
-import { stationPageHead } from "@/lib/seo";
+import {
+  parseStationSlugParam,
+  seedStationPageHistory,
+} from "@/lib/station-slug";
+import {
+  serializeAppUrlSearch,
+  parseAppUrlSearch,
+  appSearch,
+  type AppUrlState,
+} from "@/lib/url-state";
+import { stationPageHead, stationNotFoundHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/stations/$slug")({
   ...appUrlRouteSearchConfig,
-  loader: async ({ params }) => {
-    const id = Number.parseFloat(params.slug ?? "0");
-    const station = Number.isFinite(id)
-      ? await fetchStationDetails({ data: { id } })
-      : undefined;
+  loader: async ({ params, location }) => {
+    const id = parseStationSlugParam(params.slug ?? "");
+    if (id === null) {
+      throw notFound();
+    }
+    const canonicalSlug = String(id);
+    if (params.slug !== canonicalSlug) {
+      throw redirect({
+        to: "/stations/$slug",
+        params: { slug: canonicalSlug },
+        search: validateAppUrlSearch(
+          location.search as Record<string, unknown>,
+        ),
+        statusCode: 301,
+      });
+    }
+    const station = await fetchStationDetails({ data: { id } });
+    if (!station) {
+      throw notFound();
+    }
     return {
-      station: station
-        ? { ...station, prices: filterLiveFuelPrices(station.prices) }
-        : undefined,
-      slug: params.slug,
+      station: {
+        ...station,
+        prices: filterLiveFuelPrices(station.prices),
+      },
+      slug: canonicalSlug,
     };
   },
   head: ({ loaderData }) => {
     const station = loaderData?.station;
     if (!station) {
-      return {
-        meta: [
-          { title: "Station not found | FuelPulse" },
-          {
-            name: "description",
-            content: "This fuel station is not listed on FuelPulse.",
-          },
-          { name: "robots", content: "noindex, follow" },
-        ],
-      };
+      return stationNotFoundHead();
     }
-    return stationPageHead({ station, slug: loaderData?.slug ?? String(station.id) });
+    return stationPageHead({
+      station,
+      slug: loaderData?.slug ?? String(station.id),
+    });
   },
   component: StationPage,
   errorComponent: RouteErrorState,
+  notFoundComponent: StationNotFound,
 });
 
 function stationUrlState(
@@ -57,30 +82,56 @@ function stationUrlState(
   });
 }
 
+function parentSearchHref(
+  search: AppUrlState,
+  station: { latitude: number; longitude: number; address: string },
+): string {
+  const withoutStation = parseAppUrlSearch({
+    ...search,
+    station: undefined,
+    lat: search.lat ?? station.latitude,
+    lng: search.lng ?? station.longitude,
+    q: search.q ?? formatStationAddress(station.address),
+  });
+  return `/search${stringifyAppUrlLocationSearch(serializeAppUrlSearch(withoutStation))}`;
+}
+
 function StationPage() {
   const { station, slug } = Route.useLoaderData();
   const search = Route.useSearch();
   const routeTarget = { to: "/stations/$slug" as const, slug };
+  const urlState = stationUrlState(search, station);
 
-  if (!station) {
-    return (
-      <>
-        <h1 className="sr-only">Station {slug} not found</h1>
-        <FuelMapApp
-          urlState={search}
-          routeTarget={{ to: "/" }}
-        />
-      </>
-    );
-  }
+  useLayoutEffect(() => {
+    seedStationPageHistory(parentSearchHref(search, station));
+  }, [search, station]);
 
   const displayName = formatStationName(station.name);
-  const urlState = stationUrlState(search, station);
 
   return (
     <>
       <h1 className="sr-only">{displayName} — live fuel prices</h1>
       <FuelMapApp urlState={urlState} routeTarget={routeTarget} />
     </>
+  );
+}
+
+function StationNotFound() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold">Station not found</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          That station is not listed on FuelPulse.
+        </p>
+        <Link
+          to="/search"
+          search={appSearch()}
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-medium"
+        >
+          Back to search
+        </Link>
+      </div>
+    </div>
   );
 }

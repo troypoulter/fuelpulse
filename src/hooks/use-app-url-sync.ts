@@ -9,6 +9,7 @@ import {
 } from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
+import { SYDNEY_SEARCH } from "@/lib/search-defaults";
 
 export type RuntimeUrlSnapshot = {
   tab: AppTab;
@@ -40,7 +41,7 @@ export type AppRouteTarget =
   | { to: "/search" }
   | { to: "/stations/$slug"; slug: string };
 
-function searchPayloadForNavigate(
+export function searchPayloadForNavigate(
   snapshot: RuntimeUrlSnapshot,
   includeViewport: boolean,
 ): AppUrlState {
@@ -48,7 +49,11 @@ function searchPayloadForNavigate(
   const serialized = {
     ...serializeAppUrlSearch(runtime),
   };
-  if (!includeViewport) {
+  if (includeViewport) {
+    serialized.lat = runtime.lat;
+    serialized.lng = runtime.lng;
+    if (runtime.z !== undefined) serialized.z = runtime.z;
+  } else {
     delete serialized.lat;
     delete serialized.lng;
     delete serialized.z;
@@ -57,6 +62,15 @@ function searchPayloadForNavigate(
       serialized.lat = stationCoords.lat;
       serialized.lng = stationCoords.lng;
       if (stationCoords.z !== undefined) serialized.z = stationCoords.z;
+    } else if (
+      runtime.station == null &&
+      runtime.q &&
+      runtime.q !== SYDNEY_SEARCH.location &&
+      runtime.q !== "Near you"
+    ) {
+      serialized.lat = runtime.lat;
+      serialized.lng = runtime.lng;
+      if (runtime.z !== undefined) serialized.z = runtime.z;
     }
   }
   return parseAppUrlSearch(serialized as Record<string, unknown>);
@@ -65,7 +79,6 @@ function searchPayloadForNavigate(
 export function useAppUrlNavigation(route: AppRouteTarget) {
   const navigate = useNavigate();
   const lastSerializedRef = useRef<string>("");
-  const sheetPushedRef = useRef(false);
   const skipUrlReconcileRef = useRef(false);
 
   const commit = useCallback(
@@ -80,27 +93,14 @@ export function useAppUrlNavigation(route: AppRouteTarget) {
       await navigate({
         to: route.to,
         ...(route.to === "/stations/$slug" ? { params: { slug: route.slug } } : {}),
-        search: appUrlStateToNavigateSearch(
-          search,
-        ) as unknown as AppUrlState,
+        search: appUrlStateToNavigateSearch(search, {
+          preserveViewport: includeViewport,
+        }) as unknown as AppUrlState,
         replace: options.mode !== "push",
       });
     },
     [navigate, route],
   );
-
-  const markSheetPushed = useCallback(() => {
-    sheetPushedRef.current = true;
-  }, []);
-
-  const closeSheetWithHistory = useCallback(() => {
-    if (sheetPushedRef.current) {
-      sheetPushedRef.current = false;
-      window.history.back();
-      return true;
-    }
-    return false;
-  }, []);
 
   const seedSerialized = useCallback((snapshot: RuntimeUrlSnapshot) => {
     lastSerializedRef.current = JSON.stringify(
@@ -110,8 +110,6 @@ export function useAppUrlNavigation(route: AppRouteTarget) {
 
   return {
     commit,
-    markSheetPushed,
-    closeSheetWithHistory,
     seedSerialized,
     skipUrlReconcileRef,
   };

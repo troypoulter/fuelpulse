@@ -5,6 +5,7 @@ import {
 } from "../lib/app-url-router-search";
 import { validateAppUrlSearch } from "../lib/app-url-router-search";
 import { parseAppUrlSearch } from "../lib/url-state";
+import { SYDNEY_SEARCH } from "../lib/search-defaults";
 
 describe("validateAppUrlSearch", () => {
   it("strips garbage keys and invalid coordinates", () => {
@@ -67,5 +68,19 @@ describe("stringifyAppUrlLocationSearch", () => {
       brands: "bp,ampol",
     });
     expect(stringifyAppUrlLocationSearch(parseAppUrlSearch({}))).not.toContain("%5B");
+  });
+
+  it("keeps viewport coords when preserveViewport is set", () => {
+    const state = parseAppUrlSearch({
+      fuel: "P95",
+      lat: SYDNEY_SEARCH.lat,
+      lng: SYDNEY_SEARCH.long,
+    });
+    expect(appUrlStateToNavigateSearch(state)).toEqual({ fuel: "P95" });
+    expect(appUrlStateToNavigateSearch(state, { preserveViewport: true })).toEqual({
+      fuel: "P95",
+      lat: SYDNEY_SEARCH.lat,
+      lng: SYDNEY_SEARCH.long,
+    });
   });
 });

@@ -32,6 +32,24 @@ test.describe("Shareable URL state", () => {
     );
   });
 
+  test("closing the station sheet keeps lat, lng, and fuel in the URL", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/search?lat=-33.8915&lng=151.2767&fuel=P95&q=Bondi",
+    );
+    await waitForMap(page);
+    await page.getByTestId("cheapest-nearby").click();
+    await expect(page).toHaveURL(/station=\d+/, { timeout: 5_000 });
+    await expect(page).toHaveURL(/lat=-33\.8915/);
+    await page.getByLabel("Close").click();
+    await expect(page.getByTestId("station-sheet")).toBeHidden({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/station=/);
+    await expect(page).toHaveURL(/[?&]lat=-/);
+    await expect(page).toHaveURL(/[?&]lng=151\./);
+    await expect(page).toHaveURL(/fuel=P95/);
+  });
+
   test("shared station param opens the station sheet after load", async ({
     page,
   }) => {

@@ -184,6 +184,26 @@ export function searchPageHead(search: Record<string, unknown>): HeadDescriptor 
   });
 }
 
+export function stationNotFoundHead(): HeadDescriptor {
+  const head = pageHead({
+    title: "Station not found | FuelPulse",
+    description: "This fuel station is not listed on FuelPulse.",
+    pathname: "/",
+  });
+  head.meta.push({ name: "robots", content: "noindex, follow" });
+  return head;
+}
+
+export function pageNotFoundHead(): HeadDescriptor {
+  const head = pageHead({
+    title: "Page not found | FuelPulse",
+    description: "The page you requested is not available on FuelPulse.",
+    pathname: "/",
+  });
+  head.meta.push({ name: "robots", content: "noindex, follow" });
+  return head;
+}
+
 export function stationPageHead(input: {
   station: Station & { prices: Price[] };
   slug: string;
@@ -195,8 +215,15 @@ export function stationPageHead(input: {
   const suburb = address.split(",").map((part) => part.trim()).at(-2) ?? address;
   const state = station.state ?? "AU";
   const livePrices = filterLiveFuelPrices(station.prices);
-  const priceSnippet = livePrices
-    .slice(0, 4)
+  const fuelOrder = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"];
+  const sortedLivePrices = [...livePrices].sort((left, right) => {
+    const leftIndex = fuelOrder.indexOf(left.fuelType);
+    const rightIndex = fuelOrder.indexOf(right.fuelType);
+    return (
+      (leftIndex === -1 ? 99 : leftIndex) - (rightIndex === -1 ? 99 : rightIndex)
+    );
+  });
+  const priceSnippet = sortedLivePrices
     .map((price) => `${price.fuelType} ${price.price.toFixed(1)}c`)
     .join(", ");
   const brandSuffix =

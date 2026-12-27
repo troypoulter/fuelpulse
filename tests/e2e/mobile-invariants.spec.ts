@@ -79,6 +79,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await expect(stationSheet).toBeVisible();
       const stationChart = stationSheet.getByTestId("price-cycle-chart");
       await expect(stationChart).toBeVisible({ timeout: 15_000 });
+      await expect(stationChart).toBeInViewport({ timeout: 15_000 });
       await assertSheetFlush(page, "app-sheet");
       await scrollByWheelOver(page, stationChart, stationSheet);
       await assertSheetFlush(page, "app-sheet");

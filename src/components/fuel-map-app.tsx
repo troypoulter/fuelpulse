@@ -1855,63 +1855,45 @@ function StationSheet({
           className="mt-1 shrink-0 max-md:mt-0.5"
         />
       ) : null}
-      <div className="mt-2 max-md:hidden">
-        <p className="text-xs text-muted-foreground">
-          {formatTankCost(price, tankSize)} for {tankSize}L
-        </p>
-        {savingsLabel ? (
-          <p
-            data-testid="tank-savings"
-            className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-          >
-            {savingsLabel}
+      <div className="mt-2 shrink-0 max-md:mt-1.5">
+        <div className="max-md:hidden">
+          <p className="text-xs text-muted-foreground">
+            {formatTankCost(price, tankSize)} for {tankSize}L
           </p>
-        ) : null}
-        <div className="mt-4 grid grid-cols-2 gap-2">
+          {savingsLabel ? (
+            <p
+              data-testid="tank-savings"
+              className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              {savingsLabel}
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2 max-md:mt-0 md:mt-4">
           <a
             href={directionsUrl(station.latitude, station.longitude, displayName)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-border text-sm font-medium"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-border text-xs font-medium md:h-11 md:text-sm"
           >
-            <MapPinned className="mr-1 h-4 w-4" />
+            <MapPinned className="mr-1 h-3.5 w-3.5 md:h-4 md:w-4" />
             Directions
           </a>
           <Link
             to="/stations/$slug"
             params={{ slug: String(station.id) }}
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background"
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground text-xs font-medium text-background md:h-11 md:text-sm"
           >
             Station details
           </Link>
         </div>
         <button
           type="button"
-          className="mt-3 inline-flex h-11 w-full items-center justify-center text-xs text-muted-foreground"
+          className="mt-2 hidden h-11 w-full items-center justify-center text-xs text-muted-foreground md:inline-flex md:mt-3"
           onClick={onClose}
         >
           Close
         </button>
-      </div>
-      <div className="mt-1.5 shrink-0 max-md:block md:hidden">
-        <div className="grid grid-cols-2 gap-2">
-          <a
-            href={directionsUrl(station.latitude, station.longitude, displayName)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-border text-xs font-medium"
-          >
-            <MapPinned className="mr-1 h-3.5 w-3.5" />
-            Directions
-          </a>
-          <Link
-            to="/stations/$slug"
-            params={{ slug: String(station.id) }}
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground text-xs font-medium text-background"
-          >
-            Station details
-          </Link>
-        </div>
       </div>
     </div>
   );

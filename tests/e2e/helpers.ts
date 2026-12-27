@@ -153,6 +153,7 @@ export async function scrollByWheelOver(
   target: ReturnType<Page["locator"]>,
   scroller: ReturnType<Page["locator"]>,
 ) {
+  await target.scrollIntoViewIfNeeded();
   await expect(target).toBeVisible();
   const before = await scroller.evaluate((node) => ({
     scrollTop: node.scrollTop,

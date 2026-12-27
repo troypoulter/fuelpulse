@@ -45,7 +45,7 @@ export function stationMatchesFilters(
     if (!filters.brands.includes(id)) return false;
   }
 
-  const alwaysOpen = station.is24Hours === true || station.is24Hours === 1;
+  const alwaysOpen = Boolean(station.is24Hours);
   if (filters.only24h && !alwaysOpen) return false;
 
   if (filters.openNow) {
@@ -55,7 +55,7 @@ export function stationMatchesFilters(
       state: station.state,
       now,
     });
-    if (status && !status.open) return false;
+    if (!status?.open) return false;
   }
 
   return true;

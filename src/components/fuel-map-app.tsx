@@ -33,6 +33,7 @@ import {
 } from "@/lib/home-display";
 import {
   formatLocalPriceComparison,
+  freshAwareNearbyNetPrices,
   summariseLocalFuelPrices,
 } from "@/lib/local-price-context";
 import { getFuelFreshness } from "@/lib/fuel-freshness";
@@ -77,6 +78,7 @@ import {
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import {
+  DEFAULT_DISCOUNTS,
   discountsActive,
   formatDiscountBreakdown,
   netPriceForStation,
@@ -829,11 +831,19 @@ export function FuelMapApp({
     [fuelType, historySeries, historyStats, historyLabel],
   );
 
+  const stationListOrigin = useMemo(
+    () => ({
+      lat: bounds ? viewLat : lat,
+      lng: bounds ? viewLng : lng,
+    }),
+    [bounds, viewLat, viewLng, lat, lng],
+  );
+
   const stations = useMemo(() => {
     if (!bounds) return [];
     return filterSnapshotStations(snapshots, {
-      lat,
-      lng,
+      lat: stationListOrigin.lat,
+      lng: stationListOrigin.lng,
       radiusKm: Math.max(radius, 12),
       fuelType,
       sortBy,
@@ -846,8 +856,8 @@ export function FuelMapApp({
     });
   }, [
     snapshots,
-    lat,
-    lng,
+    stationListOrigin.lat,
+    stationListOrigin.lng,
     radius,
     fuelType,
     sortBy,
@@ -859,9 +869,10 @@ export function FuelMapApp({
     bounds,
   ]);
 
-  const prices = stations
-    .map((station) => stationNetPrice(station, fuelType, prefs.discounts))
-    .filter((price): price is number => price !== undefined);
+  const prices = useMemo(
+    () => freshAwareNearbyNetPrices(stations, fuelType, prefs.discounts),
+    [stations, fuelType, prefs.discounts],
+  );
   const nearbyAverage = prices.length
     ? prices.reduce((sum, price) => sum + price, 0) / prices.length
     : Infinity;
@@ -913,10 +924,10 @@ export function FuelMapApp({
     if (selectedId == null) return null;
     const snapshot = snapshotById.get(selectedId);
     if (snapshot) {
-      return snapshotStationToSearchResult(snapshot, { lat, lng });
+      return snapshotStationToSearchResult(snapshot, stationListOrigin);
     }
     return stations.find((station) => station.id === selectedId) ?? null;
-  }, [selectedId, snapshotById, lat, lng, stations]);
+  }, [selectedId, snapshotById, stationListOrigin, stations]);
 
   const favouriteStations = useMemo(() => {
     const origin = { lat, lng };
@@ -936,6 +947,31 @@ export function FuelMapApp({
       });
   }, [snapshots, lat, lng, fuelType, prefs.favourites, prefs.discounts]);
 
+  const savedListContext = useMemo(() => {
+    const savedPrices = freshAwareNearbyNetPrices(
+      favouriteStations,
+      fuelType,
+      prefs.discounts,
+    );
+    const closestDistanceKm = favouriteStations.reduce(
+      (closest, station) => Math.min(closest, station.distance),
+      Infinity,
+    );
+    const nearbyAverage = savedPrices.length
+      ? savedPrices.reduce((sum, price) => sum + price, 0) / savedPrices.length
+      : Infinity;
+    const savedCheapest = pickBestNearbySearchStation(
+      favouriteStations,
+      fuelType,
+      prefs.discounts,
+    );
+    return {
+      closestDistanceKm,
+      nearbyAverage,
+      savedCheapest,
+    };
+  }, [favouriteStations, fuelType, prefs.discounts]);
+
   const mapStations = useMemo(() => {
     const origin = { lat, lng };
     return snapshots
@@ -946,7 +982,7 @@ export function FuelMapApp({
             brand: station.brand,
             name: station.name,
             openingHours: station.hours,
-            is24Hours: station.h24 === 1,
+            is24Hours: Boolean(station.h24),
             state: station.state,
           },
           prefs.filters,
@@ -1045,7 +1081,12 @@ export function FuelMapApp({
   };
 
   const clearStationFilters = () => {
-    setPrefs(writePrefs({ filters: DEFAULT_STATION_FILTERS }));
+    setPrefs(
+      writePrefs({
+        filters: DEFAULT_STATION_FILTERS,
+        discounts: { ...DEFAULT_DISCOUNTS },
+      }),
+    );
   };
 
   const switchFuel = () => {
@@ -1316,7 +1357,7 @@ export function FuelMapApp({
               testId="open-filters"
               label="Filters"
               icon="filter"
-              active={filtersActive(prefs.filters) || truePriceOn || filtersOpen}
+              active={filtersActive(prefs.filters) || truePriceOn}
               onClick={() => setFiltersOpen((open) => !open)}
             />
           </div>
@@ -1420,7 +1461,7 @@ export function FuelMapApp({
                           >
                             Zoom out to find nearby stations
                           </button>
-                          {filtersActive(prefs.filters) ? (
+                          {filtersActive(prefs.filters) || truePriceOn ? (
                             <button
                               type="button"
                               data-testid="list-clear-filters"
@@ -1449,7 +1490,7 @@ export function FuelMapApp({
                     key={station.id}
                     station={station}
                     primaryFuelType={fuelType}
-                    lowestPrice={lowestPrice}
+                    cheapestNearbyId={cheapest?.id ?? null}
                     nearbyAverage={nearbyAverage}
                     closestDistanceKm={closestDistanceKm}
                     litresPer100Km={prefs.consumption}
@@ -1532,12 +1573,9 @@ export function FuelMapApp({
                       key={station.id}
                       station={station}
                       primaryFuelType={fuelType}
-                      lowestPrice={
-                        stationNetPrice(favouriteStations[0]!, fuelType, prefs.discounts) ??
-                        Infinity
-                      }
-                      nearbyAverage={nearbyAverage}
-                      closestDistanceKm={closestDistanceKm}
+                      cheapestNearbyId={savedListContext.savedCheapest?.id ?? null}
+                      nearbyAverage={savedListContext.nearbyAverage}
+                      closestDistanceKm={savedListContext.closestDistanceKm}
                       litresPer100Km={prefs.consumption}
                       tankSize={tankSize}
                       displayPrice={stationNetPrice(station, fuelType, prefs.discounts)}
@@ -1790,14 +1828,14 @@ export function FuelMapApp({
             aria-modal="true"
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
-              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-[70] mx-auto flex min-h-0 max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >
             <div className="sticky top-0 z-20 shrink-0 bg-background px-3 pb-1 pt-2">
               <div className="flex justify-center md:hidden">
                 <span
-                  className="h-1 w-10 rounded-full bg-border"
+                  className="h-0.5 w-8 rounded-full bg-border/80"
                   aria-hidden="true"
                 />
               </div>
@@ -1888,41 +1926,88 @@ function StationSheet({
   onToggleFavourite: () => void;
   resolveShareUrl?: () => string | Promise<string>;
 }) {
-  const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
-  if (pump === undefined) return null;
-  const priced = netPriceForStation(pump, discounts, station.brand, station.name);
-  const price = discountsActive(discounts) ? priced.net : pump;
-  const displayName = formatStationName(station.name);
-  const displayBrand = brandLabel(station.brand, station.name);
-  const freshness = stationFuelFreshness(station, fuelType);
-  const savingsLabel = formatNearbyTankSavings({
-    stationPriceCents: price,
-    areaAverageCents: nearbyAverage,
-    extraDistanceKm: extraDetourKm(station.distance, closestDistanceKm),
-    tankLitres: tankSize,
-    litresPer100Km,
-  });
-  const upgrade = octaneUpgradeHint(fuelType, station.prices);
-  const breakdown = formatDiscountBreakdown(priced.discount);
-  const localComparison =
-    localStats &&
-    formatLocalPriceComparison({
-      stationPriceCents: price,
-      stats: localStats,
-      tankLitres: tankSize,
-    });
   const fuelOrder = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"];
   const listedFuels = [...station.prices].sort((left, right) => {
     const leftIndex = fuelOrder.indexOf(left.fuelType);
     const rightIndex = fuelOrder.indexOf(right.fuelType);
     return (leftIndex === -1 ? 99 : leftIndex) - (rightIndex === -1 ? 99 : rightIndex);
   });
+  const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
+  const fuelUnavailable = pump === undefined;
+  const priced =
+    pump !== undefined
+      ? netPriceForStation(pump, discounts, station.brand, station.name)
+      : null;
+  const price =
+    pump !== undefined && priced
+      ? discountsActive(discounts)
+        ? priced.net
+        : pump
+      : null;
+  const displayName = formatStationName(station.name);
+  const displayBrand = brandLabel(station.brand, station.name);
+  const freshness = stationFuelFreshness(station, fuelType);
+  const savingsLabel =
+    price != null
+      ? formatNearbyTankSavings({
+          stationPriceCents: price,
+          areaAverageCents: nearbyAverage,
+          extraDistanceKm: extraDetourKm(station.distance, closestDistanceKm),
+          tankLitres: tankSize,
+          litresPer100Km,
+        })
+      : null;
+  const upgrade = fuelUnavailable ? null : octaneUpgradeHint(fuelType, station.prices);
+  const breakdown = priced ? formatDiscountBreakdown(priced.discount) : null;
+  const localComparison =
+    price != null &&
+    localStats &&
+    formatLocalPriceComparison({
+      stationPriceCents: price,
+      stats: localStats,
+      tankLitres: tankSize,
+    });
+
+  const fuelTileGrid = (
+    <div
+      data-testid="station-fuel-prices"
+      className="mt-2 grid grid-cols-2 gap-1.5"
+    >
+      {listedFuels.map((entry) => {
+        const fuelFreshness = stationFuelFreshness(station, entry.fuelType);
+        const selected = entry.fuelType === fuelType;
+        return (
+          <button
+            key={entry.fuelType}
+            type="button"
+            data-testid={`station-fuel-tile-${entry.fuelType}`}
+            className={cn(
+              "flex min-h-11 flex-col items-start rounded-lg border px-2 py-1.5 text-left",
+              selected
+                ? "border-foreground bg-muted/40"
+                : "border-border hover:border-muted-foreground/40",
+            )}
+            onClick={() => onSelectFuelType(entry.fuelType)}
+          >
+            <span className="text-xs font-medium">{entry.fuelType}</span>
+            <span className="font-mono text-sm font-semibold tabular-nums">
+              {formatPrice(entry.price)}
+            </span>
+            <div className="mt-0.5">
+              <FuelFreshnessBadge freshness={fuelFreshness} />
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div
       data-testid="station-sheet"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background px-4 pt-0"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background pt-0"
     >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 touch-pan-y">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <BrandLogo brand={station.brand} name={station.name} size={32} />
@@ -1965,6 +2050,16 @@ function StationSheet({
           {upgrade} is the same price or cheaper
         </p>
       ) : null}
+      {fuelUnavailable ? (
+        <p
+          data-testid="station-fuel-unavailable"
+          className="mt-3 text-sm text-muted-foreground"
+        >
+          No live <span className="font-mono">{fuelType}</span> price here. Pick another
+          fuel:
+        </p>
+      ) : null}
+      {!fuelUnavailable && price != null ? (
       <div className="mt-2 flex items-end justify-between gap-3">
         <div>
           <div
@@ -1975,13 +2070,14 @@ function StationSheet({
           </div>
           {price !== pump ? (
             <div data-testid="true-price-breakdown" className="text-[11px] text-muted-foreground">
-              Pump {formatPrice(pump)}
+              Pump {formatPrice(pump!)}
               {breakdown ? ` − ${breakdown}` : ""}
             </div>
           ) : null}
         </div>
         <PriceVerdictBadge verdict={verdict} />
       </div>
+      ) : null}
       {localComparison ? (
         <p
           data-testid="station-local-comparison"
@@ -1990,13 +2086,14 @@ function StationSheet({
           {localComparison}
         </p>
       ) : null}
-      {localStats ? (
+      {!fuelUnavailable && price != null && localStats ? (
         <StationLocalPriceBar
           className="mt-2"
           stationPriceCents={price}
           stats={localStats}
         />
       ) : null}
+      {!fuelUnavailable ? (
       <button
         type="button"
         data-testid="station-open-trends"
@@ -2005,13 +2102,16 @@ function StationSheet({
       >
         See 90d market trends →
       </button>
+      ) : null}
+      {!fuelUnavailable && price != null ? (
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <FuelFreshnessBadge freshness={freshness} />
         <span className="text-[11px] text-muted-foreground">
           {formatTankCost(price, tankSize)} for {tankSize}L
         </span>
       </div>
-      {freshness.isStale && freshness.warning ? (
+      ) : null}
+      {!fuelUnavailable && freshness.isStale && freshness.warning ? (
         <p
           data-testid="stale-price-hint"
           className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300"
@@ -2019,44 +2119,14 @@ function StationSheet({
           {freshness.warning}
         </p>
       ) : null}
-      {tomorrowPrice !== undefined ? (
+      {!fuelUnavailable && pump !== undefined && tomorrowPrice !== undefined ? (
         <TomorrowPricePill
           today={pump}
           tomorrow={tomorrowPrice}
           includeEffectiveCopy
         />
       ) : null}
-      <div
-        data-testid="station-fuel-prices"
-        className="mt-2 grid grid-cols-2 gap-1.5"
-      >
-        {listedFuels.map((entry) => {
-          const fuelFreshness = stationFuelFreshness(station, entry.fuelType);
-          const selected = entry.fuelType === fuelType;
-          return (
-            <button
-              key={entry.fuelType}
-              type="button"
-              data-testid={`station-fuel-tile-${entry.fuelType}`}
-              className={cn(
-                "flex min-h-11 flex-col items-start rounded-lg border px-2 py-1.5 text-left",
-                selected
-                  ? "border-foreground bg-muted/40"
-                  : "border-border hover:border-muted-foreground/40",
-              )}
-              onClick={() => onSelectFuelType(entry.fuelType)}
-            >
-              <span className="text-xs font-medium">{entry.fuelType}</span>
-              <span className="font-mono text-sm font-semibold tabular-nums">
-                {formatPrice(entry.price)}
-              </span>
-              <div className="mt-0.5">
-                <FuelFreshnessBadge freshness={fuelFreshness} />
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {fuelTileGrid}
       {savingsLabel ? (
         <p
           data-testid="tank-savings"
@@ -2065,9 +2135,10 @@ function StationSheet({
           {savingsLabel}
         </p>
       ) : null}
+      </div>
       <div
         data-testid="station-sheet-footer"
-        className="-mx-4 mt-auto shrink-0 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2"
+        className="shrink-0 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2"
       >
         <div className="grid grid-cols-2 gap-2">
           <a

@@ -102,7 +102,7 @@ export function readPrefs(): FuelPrefs {
       favourites: Array.isArray(parsed.favourites) ? parsed.favourites : [],
       discounts: asDiscountSettings(parsed.discounts),
       filters: asFilters(parsed.filters),
-      sortBy: parsed.sortBy === "distance" || parsed.sortBy === "best" ? parsed.sortBy : "price",
+      sortBy: parsed.sortBy === "distance" ? "distance" : "price",
     };
   } catch {
     return {

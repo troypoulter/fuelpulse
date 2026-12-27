@@ -11,7 +11,11 @@ import {
   nearbyLocationPhrase,
 } from "@/lib/search-defaults";
 import { formatStationAddress, formatStationName } from "@/lib/brands";
-import { stationFuelFreshness } from "@/lib/home-display";
+import {
+  pickBestNearbySearchStation,
+  stationFuelFreshness,
+} from "@/lib/home-display";
+import { stationPumpPrice } from "@/lib/search-local";
 import { appSearch } from "@/lib/url-state";
 
 type ReadySearch = {
@@ -29,12 +33,9 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [mapExpanded, setMapExpanded] = useState(false);
 
-  const lowestPrice = data.stations.reduce((lowest, station) => {
-    const stationPrice =
-      station.prices.find((price) => price.fuelType === data.fuelType)?.price ??
-      Infinity;
-    return stationPrice < lowest ? stationPrice : lowest;
-  }, Infinity);
+  const cheapestNearby = pickBestNearbySearchStation(data.stations, data.fuelType);
+  const lowestPrice =
+    stationPumpPrice(cheapestNearby ?? data.stations[0]!, data.fuelType) ?? Infinity;
 
   const mapStations = useMemo(
     () =>
@@ -117,7 +118,7 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
               key={station.id}
               station={station}
               primaryFuelType={data.fuelType}
-              lowestPrice={lowestPrice}
+              cheapestNearbyId={cheapestNearby?.id ?? null}
               tankSize={data.tankSize}
               nearbyAverage={
                 data.stations.length

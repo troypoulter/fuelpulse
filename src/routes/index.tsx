@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { homePageHead } from "@/lib/seo";
-import { getCachedStationCount } from "@/lib/snapshot";
+import { fetchStationCount } from "@/src/server/fuel";
 
 export const Route = createFileRoute("/")({
   loader: async () => ({
-    stationCount: await getCachedStationCount(),
+    stationCount: await fetchStationCount(),
   }),
   head: ({ loaderData }) => homePageHead(loaderData?.stationCount ?? 0),
   component: Home,

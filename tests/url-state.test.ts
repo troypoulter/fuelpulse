@@ -73,6 +73,13 @@ describe("parseAppUrlSearch", () => {
     expect(parsed.open).toBe(true);
   });
 
+  it("clears lat/lng when coordinates are outside Australia", () => {
+    const parsed = parseAppUrlSearch({ lat: 51.5, lng: -0.1, q: "London" });
+    expect(parsed.lat).toBeUndefined();
+    expect(parsed.lng).toBeUndefined();
+    expect(parsed.q).toBe("London");
+  });
+
   it("fails safely on malformed values", () => {
     const parsed = parseAppUrlSearch({
       fuel: "NOSUCH",
@@ -89,6 +96,7 @@ describe("parseAppUrlSearch", () => {
     expect(parsed.fuel).toBe("E10");
     expect(parsed.tab).toBe("map");
     expect(parsed.lat).toBeUndefined();
+    expect(parsed.lng).toBeUndefined();
     expect(parsed.station).toBeUndefined();
     expect(parsed.z).toBeUndefined();
     expect(parsed.tank).toBe(50);

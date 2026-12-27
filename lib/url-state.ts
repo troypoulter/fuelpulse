@@ -158,6 +158,10 @@ function parseStation(value: unknown): number | undefined {
   return raw;
 }
 
+function isAustraliaViewport(lat: number, lng: number): boolean {
+  return lat >= -44 && lat <= -9 && lng >= 112 && lng <= 154;
+}
+
 /** Parse raw router search into validated app URL state (unknown keys ignored). */
 export function parseAppUrlSearch(
   search: Record<string, unknown>,
@@ -180,11 +184,16 @@ export function parseAppUrlSearch(
     asNumber(search.lng) ??
     asNumber(search.long) ??
     asNumber(search.longitude);
-  if (lat !== undefined && lng !== undefined) {
-    if (lat >= -44 && lat <= -9 && lng >= 112 && lng <= 154) {
-      next.lat = roundCoord(lat);
-      next.lng = roundCoord(lng);
-    }
+  if (
+    lat !== undefined &&
+    lng !== undefined &&
+    isAustraliaViewport(lat, lng)
+  ) {
+    next.lat = roundCoord(lat);
+    next.lng = roundCoord(lng);
+  } else {
+    next.lat = undefined;
+    next.lng = undefined;
   }
 
   const z = asNumber(search.z) ?? asNumber(search.zoom);

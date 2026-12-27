@@ -12,6 +12,7 @@ import {
 } from "@/lib/search-defaults";
 import { formatStationAddress, formatStationName } from "@/lib/brands";
 import { stationFuelFreshness } from "@/lib/home-display";
+import { appSearch } from "@/lib/url-state";
 
 type ReadySearch = {
   lat: number;
@@ -219,6 +220,11 @@ export function SearchResultsView({ data }: { data: ReadySearch }) {
                   <Link
                     to="/stations/$slug"
                     params={{ slug: String(selectedStation.id) }}
+                    search={appSearch({
+                      station: selectedStation.id,
+                      lat: selectedStation.latitude,
+                      lng: selectedStation.longitude,
+                    })}
                   >
                     <Info className="mr-1 h-4 w-4" />
                     Details

@@ -9,6 +9,7 @@ import {
 } from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
+import { SYDNEY_SEARCH } from "@/lib/search-defaults";
 
 export type RuntimeUrlSnapshot = {
   tab: AppTab;
@@ -35,7 +36,12 @@ export type UrlCommitOptions = {
   includeViewport?: boolean;
 };
 
-function searchPayloadForNavigate(
+export type AppRouteTarget =
+  | { to: "/" }
+  | { to: "/search" }
+  | { to: "/stations/$slug"; slug: string };
+
+export function searchPayloadForNavigate(
   snapshot: RuntimeUrlSnapshot,
   includeViewport: boolean,
 ): AppUrlState {
@@ -43,7 +49,11 @@ function searchPayloadForNavigate(
   const serialized = {
     ...serializeAppUrlSearch(runtime),
   };
-  if (!includeViewport) {
+  if (includeViewport) {
+    serialized.lat = runtime.lat;
+    serialized.lng = runtime.lng;
+    if (runtime.z !== undefined) serialized.z = runtime.z;
+  } else {
     delete serialized.lat;
     delete serialized.lng;
     delete serialized.z;
@@ -52,53 +62,45 @@ function searchPayloadForNavigate(
       serialized.lat = stationCoords.lat;
       serialized.lng = stationCoords.lng;
       if (stationCoords.z !== undefined) serialized.z = stationCoords.z;
+    } else if (
+      runtime.station == null &&
+      runtime.q &&
+      runtime.q !== SYDNEY_SEARCH.location &&
+      runtime.q !== "Near you"
+    ) {
+      serialized.lat = runtime.lat;
+      serialized.lng = runtime.lng;
+      if (runtime.z !== undefined) serialized.z = runtime.z;
     }
   }
   return parseAppUrlSearch(serialized as Record<string, unknown>);
 }
 
-export function useAppUrlNavigation(routePath: "/" | "/search") {
+export function useAppUrlNavigation(route: AppRouteTarget) {
   const navigate = useNavigate();
   const lastSerializedRef = useRef<string>("");
-  const sheetPushedRef = useRef(false);
   const skipUrlReconcileRef = useRef(false);
 
   const commit = useCallback(
-    (snapshot: RuntimeUrlSnapshot, options: UrlCommitOptions) => {
+    async (snapshot: RuntimeUrlSnapshot, options: UrlCommitOptions) => {
       const includeViewport = options.includeViewport === true;
       const search = searchPayloadForNavigate(snapshot, includeViewport);
       const serialized = JSON.stringify(serializeAppUrlSearch(search));
 
-      const run = () => {
-        if (serialized === lastSerializedRef.current) return;
-        lastSerializedRef.current = serialized;
-        skipUrlReconcileRef.current = true;
-        void navigate({
-          to: routePath,
-          search: appUrlStateToNavigateSearch(
-            search,
-          ) as unknown as AppUrlState,
-          replace: options.mode !== "push",
-        });
-      };
-
-      run();
+      if (serialized === lastSerializedRef.current) return;
+      lastSerializedRef.current = serialized;
+      skipUrlReconcileRef.current = true;
+      await navigate({
+        to: route.to,
+        ...(route.to === "/stations/$slug" ? { params: { slug: route.slug } } : {}),
+        search: appUrlStateToNavigateSearch(search, {
+          preserveViewport: includeViewport,
+        }) as unknown as AppUrlState,
+        replace: options.mode !== "push",
+      });
     },
-    [navigate, routePath],
+    [navigate, route],
   );
-
-  const markSheetPushed = useCallback(() => {
-    sheetPushedRef.current = true;
-  }, []);
-
-  const closeSheetWithHistory = useCallback(() => {
-    if (sheetPushedRef.current) {
-      sheetPushedRef.current = false;
-      window.history.back();
-      return true;
-    }
-    return false;
-  }, []);
 
   const seedSerialized = useCallback((snapshot: RuntimeUrlSnapshot) => {
     lastSerializedRef.current = JSON.stringify(
@@ -108,8 +110,6 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
 
   return {
     commit,
-    markSheetPushed,
-    closeSheetWithHistory,
     seedSerialized,
     skipUrlReconcileRef,
   };

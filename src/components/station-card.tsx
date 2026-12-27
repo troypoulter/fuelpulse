@@ -17,6 +17,7 @@ import {
   stationFuelFreshness,
 } from "@/lib/home-display";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
+import { appSearch } from "@/lib/url-state";
 
 export const StationCard = ({
   station,
@@ -206,6 +207,11 @@ export const StationCard = ({
         <Link
           to="/stations/$slug"
           params={{ slug: String(station.id) }}
+          search={appSearch({
+            station: station.id,
+            lat: station.latitude,
+            lng: station.longitude,
+          })}
           onClick={(event) => event.stopPropagation()}
           className="inline-flex h-10 items-center justify-center rounded-lg border border-border text-sm font-medium"
         >

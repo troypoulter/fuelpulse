@@ -3,7 +3,26 @@ import {
   appUrlStateToNavigateSearch,
   stringifyAppUrlLocationSearch,
 } from "../lib/app-url-router-search";
+import { validateAppUrlSearch } from "../lib/app-url-router-search";
 import { parseAppUrlSearch } from "../lib/url-state";
+import { SYDNEY_SEARCH } from "../lib/search-defaults";
+
+describe("validateAppUrlSearch", () => {
+  it("strips garbage keys and invalid coordinates", () => {
+    const validated = validateAppUrlSearch({
+      fuel: "GARBAGE",
+      tab: "evil",
+      lat: 51.5,
+      lng: -0.1,
+      q: "Bondi",
+    });
+    expect(validated.q).toBe("Bondi");
+    expect(validated.fuel).toBe("E10");
+    expect(validated.tab).toBe("map");
+    expect(validated.lat).toBeUndefined();
+    expect(validated.lng).toBeUndefined();
+  });
+});
 
 describe("stringifyAppUrlLocationSearch", () => {
   it("returns an empty string for default-only state", () => {
@@ -49,5 +68,19 @@ describe("stringifyAppUrlLocationSearch", () => {
       brands: "bp,ampol",
     });
     expect(stringifyAppUrlLocationSearch(parseAppUrlSearch({}))).not.toContain("%5B");
+  });
+
+  it("keeps viewport coords when preserveViewport is set", () => {
+    const state = parseAppUrlSearch({
+      fuel: "P95",
+      lat: SYDNEY_SEARCH.lat,
+      lng: SYDNEY_SEARCH.long,
+    });
+    expect(appUrlStateToNavigateSearch(state)).toEqual({ fuel: "P95" });
+    expect(appUrlStateToNavigateSearch(state, { preserveViewport: true })).toEqual({
+      fuel: "P95",
+      lat: SYDNEY_SEARCH.lat,
+      lng: SYDNEY_SEARCH.long,
+    });
   });
 });

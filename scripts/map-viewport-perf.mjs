@@ -9,7 +9,11 @@ const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").re
   /\/$/,
   "",
 );
-const LABEL = process.argv[2] ?? "run";
+const REPEAT_VISIT = process.argv.includes("--repeat");
+const LABEL =
+  process.argv
+    .slice(2)
+    .find((arg) => !arg.startsWith("-") && !arg.includes("/")) ?? "run";
 
 const PAN_STEPS = [
   { dx: 120, dy: 0, label: "pan-east" },
@@ -29,6 +33,7 @@ async function measure() {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     locale: "en-AU",
+    serviceWorkers: "block",
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -129,9 +134,25 @@ async function measure() {
   };
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 180_000 });
   const bootMarkers = await waitForMarkerCount(5, 45_000);
-  metrics.steps.push({ step: "boot", markers: bootMarkers.count, msToMarkers: bootMarkers.ms });
+  metrics.steps.push({
+    step: "boot",
+    markers: bootMarkers.count,
+    msToMarkers: bootMarkers.ms,
+  });
+
+  if (REPEAT_VISIT) {
+    const t0 = Date.now();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 60_000 });
+    const repeatBoot = await waitForMarkerCount(5, 45_000);
+    metrics.repeatVisit = {
+      markers: repeatBoot.count,
+      msToMarkers: repeatBoot.ms,
+      wallMs: Date.now() - t0,
+    };
+  }
 
   const canvas = page.locator(".maplibregl-canvas");
   const box = await canvas.boundingBox();

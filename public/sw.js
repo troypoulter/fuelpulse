@@ -1,4 +1,6 @@
 const CACHE = "fuelpulse-shell-__FUELPULSE_SW_CACHE_VERSION__";
+const MAP_CACHE = "fuelpulse-map-__FUELPULSE_SW_CACHE_VERSION__";
+const MAP_TILE_MAX = 420;
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") {
@@ -51,12 +53,36 @@ self.addEventListener("install", (event) => {
   );
 });
 
+async function trimMapCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAP_TILE_MAX) return;
+  const extra = keys.length - MAP_TILE_MAX;
+  for (let index = 0; index < extra; index += 1) {
+    await cache.delete(keys[index]);
+  }
+}
+
+async function mapCacheFirst(request) {
+  const cache = await caches.open(MAP_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) {
+    void cache.put(request, response.clone()).then(() => trimMapCache(cache));
+  }
+  return response;
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE && key !== MAP_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -78,6 +104,11 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.hostname === "tiles.openfreemap.org") {
+    event.respondWith(mapCacheFirst(request));
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Keep snapshot freshness on the existing ETag/304 path.

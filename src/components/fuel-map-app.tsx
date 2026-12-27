@@ -193,6 +193,10 @@ export function FuelMapApp({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
+  const [mapBootZoom] = useState(() => urlState.z ?? 13);
+  const [urlDrivenZoom, setUrlDrivenZoom] = useState<number | null>(
+    urlState.z ?? null,
+  );
   const [bounds, setBounds] = useState<Bounds | null>(() => {
     const startLat = urlState.lat ?? SYDNEY_SEARCH.lat;
     const startLng = urlState.lng ?? SYDNEY_SEARCH.long;
@@ -719,7 +723,10 @@ export function FuelMapApp({
       setViewLng(urlState.lng);
     }
     if (urlState.q) setLocation(urlState.q);
-    if (urlState.z != null) setMapZoom(urlState.z);
+    if (urlState.z != null) {
+      setMapZoom(urlState.z);
+      setUrlDrivenZoom(urlState.z);
+    }
     const nextFilters = filtersFromUrlState(urlState);
     setPrefs((current) =>
       writePrefs({
@@ -1159,7 +1166,8 @@ export function FuelMapApp({
           searchBoundsLockRef.current = false;
         }}
         className="absolute inset-0 h-full rounded-none"
-        initialZoom={mapZoom}
+        initialZoom={mapBootZoom}
+        urlZoom={urlDrivenZoom}
         dark={theme === "dark"}
         fitBounds={fitBounds}
         fitKey={fitKey}

@@ -31,7 +31,8 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await assertSheetFlush(page, "app-sheet");
 
       await page.getByRole("button", { name: "Close" }).first().click();
-      await page.getByRole("button", { name: "Trends" }).click();
+      await expect(stationSheet).not.toBeVisible();
+      await page.getByTestId("open-trends").click();
       await expect(page.getByTestId("trends-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 

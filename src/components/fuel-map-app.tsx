@@ -750,12 +750,15 @@ export function FuelMapApp({
           : current.discounts,
       }),
     );
-    if (urlState.station != null) {
+    if (urlState.station != null && tab === "map") {
       pendingStationFromUrlRef.current = urlState.station;
-    } else if (sheet === "station") {
-      setSheet("none");
+    } else {
+      pendingStationFromUrlRef.current = undefined;
+      if (urlState.station == null && sheet === "station") {
+        setSheet("none");
+      }
     }
-  }, [urlState, buildUrlSnapshot, sheet]);
+  }, [urlState, buildUrlSnapshot, sheet, tab]);
 
   useEffect(() => {
     const pending = pendingStationFromUrlRef.current;
@@ -1729,6 +1732,7 @@ export function FuelMapApp({
                 onClick={() => {
                   setFiltersOpen(false);
                   setPeekOpen(false);
+                  pendingStationFromUrlRef.current = undefined;
                   setSheet("none");
                   setSelectedId(null);
                   if (id === "trends") setRegionOverride(null);

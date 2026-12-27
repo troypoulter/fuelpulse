@@ -32,12 +32,13 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await assertNoHorizontalOverflow(page);
       await assertSheetFlush(page, "app-sheet");
 
-      await page.getByRole("button", { name: "Close" }).first().click();
-      await page.getByRole("button", { name: "Trends" }).click();
+      await page.keyboard.press("Escape");
+      await expect(stationSheet).toBeHidden({ timeout: 10_000 });
+      await page.getByTestId("open-trends").click();
       await expect(page.getByTestId("trends-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
-      await page.getByRole("button", { name: "Saved" }).click();
+      await page.getByTestId("tab-saved").click();
       await expect(page.getByTestId("saved-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
     });

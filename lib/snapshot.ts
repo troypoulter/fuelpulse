@@ -105,37 +105,6 @@ export function compactSnapshotStationHours(
   });
 }
 
-async function overlayActiveTomorrowPrices(
-  state: AuState,
-  stationsPayload: SnapshotStation[],
-): Promise<SnapshotStation[]> {
-  if (state !== "WA") return stationsPayload;
-
-  const tomorrowRows = await db
-    .select()
-    .from(tomorrowPrices)
-    .where(eq(tomorrowPrices.state, state));
-
-  const byCode = new Map(
-    stationsPayload.map((station) => [
-      station.code,
-      { ...station, tomorrow: undefined as Record<string, number> | undefined },
-    ]),
-  );
-  for (const price of tomorrowRows) {
-    if (!isActiveWaTomorrowDate(price.effectiveDate)) continue;
-    const station = byCode.get(price.stationCode);
-    if (!station) continue;
-    station.tomorrow = station.tomorrow ?? {};
-    station.tomorrow[price.fuelType] = price.price;
-  }
-  return [...byCode.values()].map((station) => {
-    if (station.tomorrow && Object.keys(station.tomorrow).length > 0) return station;
-    const { tomorrow: _tomorrow, ...rest } = station;
-    return rest;
-  });
-}
-
 export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot> {
   const stationRows = await db
     .select()
@@ -180,24 +149,28 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
   const payloadJson = JSON.stringify(body);
   const etag = hashPayload(payloadJson);
 
-  await db
-    .insert(snapshotCache)
-    .values({
-      key: state,
-      etag,
-      stationCount: stationsPayload.length,
-      payloadJson,
-      updatedAt,
-    })
-    .onConflictDoUpdate({
-      target: snapshotCache.key,
-      set: {
+  try {
+    await db
+      .insert(snapshotCache)
+      .values({
+        key: state,
         etag,
         stationCount: stationsPayload.length,
         payloadJson,
         updatedAt,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: snapshotCache.key,
+        set: {
+          etag,
+          stationCount: stationsPayload.length,
+          payloadJson,
+          updatedAt,
+        },
+      });
+  } catch (error) {
+    console.error(`Snapshot cache write failed for ${state}`, error);
+  }
 
   return { ...body, etag };
 }
@@ -211,17 +184,7 @@ export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
 
   if (cached) {
     const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
-    const sanitized = compactSnapshotStationHours(
-      sanitizeSnapshotStations(payload.stations ?? []),
-    );
-    const stations = await overlayActiveTomorrowPrices(state, sanitized);
-    const filtered = {
-      ...payload,
-      stations,
-      stationCount: stations.length,
-    };
-    const etag = hashPayload(JSON.stringify({ ...filtered, etag: undefined }));
-    return { ...filtered, etag };
+    return { ...payload, etag: cached.etag };
   }
 
   return buildStateSnapshot(state);
@@ -315,22 +278,55 @@ export async function rebuildAllSnapshots() {
   return writeManifest(states);
 }
 
-export async function getSnapshotManifest(): Promise<SnapshotManifest> {
-  const [cached] = await db
-    .select()
-    .from(snapshotCache)
-    .where(eq(snapshotCache.key, "manifest"))
-    .limit(1);
+export type CachedSnapshotManifest = {
+  manifest: SnapshotManifest;
+  etag: string;
+};
 
-  if (cached) {
-    return JSON.parse(cached.payloadJson) as SnapshotManifest;
-  }
+export async function getSnapshotManifest(): Promise<SnapshotManifest> {
+  const cached = await getCachedSnapshotManifest();
+  if (cached) return cached.manifest;
 
   const missing = [];
   for (const state of AU_STATES) {
     missing.push(await getStateSnapshot(state));
   }
   return rebuildAllSnapshots();
+}
+
+export async function getCachedSnapshotManifest(): Promise<CachedSnapshotManifest | null> {
+  const [cached] = await db
+    .select()
+    .from(snapshotCache)
+    .where(eq(snapshotCache.key, "manifest"))
+    .limit(1);
+
+  if (!cached) return null;
+
+  return {
+    manifest: JSON.parse(cached.payloadJson) as SnapshotManifest,
+    etag: cached.etag,
+  };
+}
+
+export function snapshotBadRequestResponse(message: string): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status: 400,
+    headers: {
+      "Cache-Control": SNAPSHOT_NO_STORE,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
+}
+
+export function snapshotErrorResponse(error: unknown): Response {
+  return new Response(JSON.stringify({ error: "Snapshot unavailable" }), {
+    status: 503,
+    headers: {
+      "Cache-Control": SNAPSHOT_NO_STORE,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
 }
 
 export async function getCachedStationCount(): Promise<number> {

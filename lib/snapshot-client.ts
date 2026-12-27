@@ -11,7 +11,6 @@ import {
   type AuState,
 } from "./states";
 import type { SnapshotManifest, SnapshotStation, StateSnapshot } from "./snapshot";
-import { sanitizeSnapshotStations } from "./price-freshness";
 import { expandHoursFromSnapshot } from "./hours";
 
 export type CachedStateSnapshot = StateSnapshot & {
@@ -124,10 +123,8 @@ export function expandSnapshotStationHours(
   return hours && hours !== station.hours ? { ...station, hours } : station;
 }
 
-function sanitizeCachedSnapshot(snapshot: CachedStateSnapshot): CachedStateSnapshot {
-  const stations = sanitizeSnapshotStations(snapshot.stations ?? []).map(
-    expandSnapshotStationHours,
-  );
+function hydrateCachedSnapshot(snapshot: CachedStateSnapshot): CachedStateSnapshot {
+  const stations = (snapshot.stations ?? []).map(expandSnapshotStationHours);
   return {
     ...snapshot,
     stations,
@@ -140,7 +137,7 @@ export function readCachedState(state: AuState): CachedStateSnapshot | null {
   if (!store) return null;
   try {
     const raw = store.getItem(`${SNAPSHOT_STORAGE_PREFIX}${state}`);
-    return raw ? sanitizeCachedSnapshot(JSON.parse(raw) as CachedStateSnapshot) : null;
+    return raw ? hydrateCachedSnapshot(JSON.parse(raw) as CachedStateSnapshot) : null;
   } catch {
     return null;
   }
@@ -210,13 +207,13 @@ export async function loadStateSnapshot(
     );
 
     if (result.status === 304 && cached) {
-      const next = sanitizeCachedSnapshot({ ...cached, lastCheckedAt: now });
+      const next = hydrateCachedSnapshot({ ...cached, lastCheckedAt: now });
       writeCachedState(next);
       return next;
     }
 
     if (result.data) {
-      const next = sanitizeCachedSnapshot({
+      const next = hydrateCachedSnapshot({
         ...result.data,
         etag: result.etag ?? result.data.etag,
         lastCheckedAt: now,

@@ -230,8 +230,8 @@ export function closestHistoryRegion(
   if (exact) return exact;
 
   const sameState = available.filter((region) => region.state === classified.state);
-  const pool = sameState.length > 0 ? sameState : available;
-  return pool
+  if (sameState.length === 0) return null;
+  return sameState
     .slice()
     .sort((left, right) => {
       const leftAnchor = regionAnchor(left);

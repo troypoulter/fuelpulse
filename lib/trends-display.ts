@@ -25,6 +25,8 @@ export function weeklyAverageDelta(series: DailyHistoryPoint[]): number | null {
   return Math.round((latest.median - weekAgo.median) * 10) / 10;
 }
 
+const AU_HISTORY_TIME_ZONE = "Australia/Sydney";
+
 export function formatHistoryDay(iso: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return iso;
@@ -32,7 +34,17 @@ export function formatHistoryDay(iso: string): string {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: "UTC",
+    timeZone: AU_HISTORY_TIME_ZONE,
+  });
+}
+
+export function formatHistoryChartDay(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: AU_HISTORY_TIME_ZONE,
   });
 }
 

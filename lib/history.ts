@@ -351,12 +351,35 @@ export async function ensurePriceHistory(): Promise<void> {
   await rebuildPriceHistory();
 }
 
+export class TrendsBadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TrendsBadRequestError";
+  }
+}
+
+export function resolveTrendsRegion(options: {
+  region?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  state?: AuState | null;
+}): PriceRegion {
+  const explicit = options.region?.trim();
+  if (explicit) {
+    const named = regionByKey(explicit);
+    if (!named) {
+      throw new TrendsBadRequestError(`Unknown region: ${explicit}`);
+    }
+    return named;
+  }
+  return resolveRequestRegion(options);
+}
+
 export async function readDailyHistory(options: {
   region: PriceRegion;
   fuelType: string;
   days: number;
 }): Promise<{ region: PriceRegion; series: DailyHistoryPoint[]; fallback: boolean }> {
-  await ensurePriceHistory();
   const days = options.days === 30 ? 30 : 90;
   const startDay = addDays(todayKey(), -(days - 1));
 
@@ -420,7 +443,6 @@ export function resolveRequestRegion(options: {
 }
 
 export async function listHistoryRegionKeys(fuelType: string): Promise<string[]> {
-  await ensurePriceHistory();
   const startDay = addDays(todayKey(), -(HISTORY_DAYS - 1));
   const rows = await db
     .select({
@@ -447,8 +469,5 @@ export async function listHistoryRegionKeys(fuelType: string): Promise<string[]>
     }
   }
 
-  return [...latestByRegion.entries()]
-    .filter(([, latest]) => latest.stationCount >= MIN_REGION_STATIONS)
-    .map(([regionKey]) => regionKey)
-    .sort();
+  return [...latestByRegion.keys()].sort();
 }

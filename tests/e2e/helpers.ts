@@ -148,12 +148,34 @@ export async function clickThemeUntil(
   }
 }
 
+/** History finished loading and the chart node is mounted (not mid swap remount). */
+export async function waitForSettledPriceChart(
+  container: ReturnType<Page["locator"]>,
+  statsTestId: "station-history-stats" | "history-stats" = "station-history-stats",
+) {
+  await expect(container.getByTestId(statsTestId)).toBeVisible({
+    timeout: 15_000,
+  });
+  const chart = container.getByTestId("price-cycle-chart");
+  await expect
+    .poll(
+      async () => {
+        if ((await chart.count()) !== 1) return false;
+        if (!(await chart.isVisible())) return false;
+        const box = await chart.boundingBox();
+        return box !== null && box.height > 8;
+      },
+      { timeout: 15_000, intervals: [50, 100, 200, 300] },
+    )
+    .toBe(true);
+}
+
 export async function scrollByWheelOver(
   page: Page,
   target: ReturnType<Page["locator"]>,
   scroller: ReturnType<Page["locator"]>,
 ) {
-  await expect(target).toBeVisible();
+  await expect(target).toBeVisible({ timeout: 15_000 });
   const before = await scroller.evaluate((node) => ({
     scrollTop: node.scrollTop,
     scrollHeight: node.scrollHeight,

@@ -9,6 +9,7 @@ import {
   readMapCamera,
   scrollByWheelOver,
   waitForApp,
+  waitForSettledPriceChart,
   waitForStableCamera,
 } from "./helpers";
 
@@ -77,26 +78,26 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await page.getByTestId("cheapest-nearby").click();
       const stationSheet = page.getByTestId("station-sheet");
       await expect(stationSheet).toBeVisible();
-      await expect(stationSheet.getByTestId("station-history-stats")).toBeVisible({
-        timeout: 15_000,
-      });
-      const stationChart = stationSheet.getByTestId("price-cycle-chart");
-      await expect(stationChart).toBeVisible();
+      await waitForSettledPriceChart(stationSheet);
       await assertSheetFlush(page, "app-sheet");
-      await scrollByWheelOver(page, stationChart, stationSheet);
+      await scrollByWheelOver(
+        page,
+        stationSheet.getByTestId("price-cycle-chart"),
+        stationSheet,
+      );
       await assertSheetFlush(page, "app-sheet");
 
       await page.getByRole("button", { name: "Close" }).first().click();
       await page.getByTestId("open-trends").click();
       const trends = page.getByTestId("trends-panel");
       await expect(trends).toBeVisible();
-      const cycleChart = trends.getByTestId("price-cycle-chart");
-      await expect(cycleChart).toBeVisible({ timeout: 15_000 });
-      await expect(trends.getByTestId("history-stats")).toBeVisible({
-        timeout: 15_000,
-      });
+      await waitForSettledPriceChart(trends, "history-stats");
       const cycleScroller = trends.locator(".overflow-y-auto");
-      await scrollByWheelOver(page, cycleChart, cycleScroller);
+      await scrollByWheelOver(
+        page,
+        trends.getByTestId("price-cycle-chart"),
+        cycleScroller,
+      );
       await assertNoHorizontalOverflow(page);
     });
 

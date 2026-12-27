@@ -207,7 +207,6 @@ export function PriceCycleSheet({
   const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chartKey, setChartKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(
     null,
@@ -264,10 +263,7 @@ export function PriceCycleSheet({
         return response.json() as Promise<TrendsResponse>;
       })
       .then((next) => {
-        if (!cancelled) {
-          setPayload(next);
-          setChartKey((current) => current + 1);
-        }
+        if (!cancelled) setPayload(next);
       })
       .catch(() => {
         if (!cancelled) setError("Could not load price history.");
@@ -495,7 +491,7 @@ export function PriceCycleSheet({
         ) : null}
         {payload?.series.length ? (
           <div
-            key={chartKey}
+            key={`${days}-${reloadKey}`}
             className={cn(
               "price-cycle-swap",
               pageLayout && "flex min-h-0 flex-1 flex-col",
@@ -571,7 +567,6 @@ export function StationPriceHistory({
   const [days, setDays] = useState<30 | 90>(DEFAULT_HISTORY_DAYS);
   const [payload, setPayload] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chartKey, setChartKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const loading = !payload && !error;
 
@@ -593,10 +588,7 @@ export function StationPriceHistory({
         return response.json() as Promise<TrendsResponse>;
       })
       .then((next) => {
-        if (!cancelled) {
-          setPayload(next);
-          setChartKey((current) => current + 1);
-        }
+        if (!cancelled) setPayload(next);
       })
       .catch(() => {
         if (!cancelled) setError("Could not load price history.");
@@ -645,7 +637,7 @@ export function StationPriceHistory({
       ) : null}
       {payload?.series.length ? (
         <div
-          key={chartKey}
+          key={`${days}-${reloadKey}`}
           className={cn(
             "price-cycle-swap overscroll-contain",
             chartFill &&

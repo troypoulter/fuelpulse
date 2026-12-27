@@ -82,7 +82,7 @@ test.describe("mobile scroll and PWA invariants", () => {
         const response = await fetch("/manifest.webmanifest");
         return response.json() as Promise<{ name: string; start_url: string }>;
       });
-      expect(manifest.name).toBe("Fuel Pulse");
+      expect(manifest.name).toBe("FuelPulse");
       expect(manifest.start_url).toBe("/");
 
       const swStatus = await page.evaluate(async () => {

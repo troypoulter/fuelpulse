@@ -81,7 +81,7 @@ export function InstallPrompt() {
       {mode === "chromium" ? (
         <>
           <p className="min-w-0 flex-1 truncate text-xs font-medium">
-            Install Fuel Pulse
+            Install FuelPulse
           </p>
           <Button
             type="button"

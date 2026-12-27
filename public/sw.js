@@ -1,5 +1,5 @@
-const CACHE = "fuelpulse-shell-__FUELPULSE_SW_CACHE_VERSION__";
-const MAP_CACHE = "fuelpulse-map-__FUELPULSE_SW_CACHE_VERSION__";
+const CACHE = "fuelpulse-shell-2026-12-27T19-30-36-522Z";
+const MAP_CACHE = "fuelpulse-map-2026-12-27T19-30-36-522Z";
 const MAP_TILE_MAX = 420;
 
 self.addEventListener("message", (event) => {
@@ -44,10 +44,10 @@ const SHELL = [
 ];
 
 const OFFLINE_HTML =
-  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Fuel Pulse — offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:20rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0}</style></head><body><main><p class="brand">Fuel Pulse</p><p>You are offline. Open the app again when you are back online — your last saved prices will be there.</p></main></body></html>';
+  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>FuelPulse — offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:20rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0}</style></head><body><main><p class="brand">FuelPulse</p><p>You are offline. Open the app again when you are back online — your last saved prices will be there.</p></main></body></html>';
 
 const OFFLINE_UNAVAILABLE_HTML =
-  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Not available offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:22rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0 0 1rem}a{color:#0a0a0a;font-weight:500}</style></head><body><main><p class="brand">Fuel Pulse</p><p>This page is not available offline. Reconnect or open the map from your home screen.</p><p><a href="/">Back to map</a></p></main></body></html>';
+  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Not available offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:22rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0 0 1rem}a{color:#0a0a0a;font-weight:500}</style></head><body><main><p class="brand">FuelPulse</p><p>This page is not available offline. Reconnect or open the map from your home screen.</p><p><a href="/">Back to map</a></p></main></body></html>';
 
 function isAppShellPath(pathname) {
   return (

@@ -1,4 +1,4 @@
-# Fuel Pulse
+# FuelPulse
 
 Effortlessly locate the most economical fuel prices near you. Streamlined. User-Friendly. Constantly Updated.
 

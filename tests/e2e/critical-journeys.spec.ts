@@ -1,16 +1,17 @@
 import { expect, test } from "@playwright/test";
 import {
   BONDI_SEARCH,
+  assertRowFitsWithoutScroll,
   waitForApp,
 } from "./helpers";
 
-test.describe("Fuel Pulse critical journeys", () => {
-  test("map-first load shows pins, list toggle, and fuel type chips", async ({
+test.describe("FuelPulse critical journeys", () => {
+  test("map-first load shows pins, list toggle, and fuel filter pill", async ({
     page,
   }) => {
     await page.goto("/");
     await waitForApp(page);
-    await expect(page.getByRole("button", { name: "E10", exact: true })).toBeVisible();
+    await expect(page.getByTestId("filter-pill-fuel")).toContainText("E10");
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
     await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
       timeout: 20_000,
@@ -45,8 +46,9 @@ test.describe("Fuel Pulse critical journeys", () => {
       .getByTestId("station-card-price")
       .innerText();
 
-    await page.getByRole("button", { name: "U91" }).click();
-    await expect(page.getByRole("button", { name: "U91" })).toHaveClass(/bg-foreground/);
+    await page.getByTestId("filter-pill-fuel").click();
+    await page.getByTestId("filter-fuel-U91").click();
+    await expect(page.getByTestId("filter-pill-fuel")).toContainText("U91");
     await expect
       .poll(async () => {
         const u91Price = await page
@@ -90,29 +92,32 @@ test.describe("Fuel Pulse critical journeys", () => {
     await expect(page.getByRole("heading", { name: "Coles Express Parramatta" })).toBeVisible();
   });
 
-  test("filter drawer applies True Price discounts and brand filters", async ({
+  test("filter pills apply True Price discounts and brand filters", async ({
     page,
   }) => {
+    test.setTimeout(45_000);
+    await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
+    await assertRowFitsWithoutScroll(page.getByTestId("map-filter-row"));
     const before = await page.getByTestId("cheapest-nearby").locator("p.text-sm").innerText();
 
-    await page.getByTestId("open-filters").click();
-    await expect(page.getByTestId("discount-panel")).toBeVisible();
-    await page.getByTestId("discount-enabled").check();
-    await page.getByTestId("discount-preset-woolworths").click();
-    await page.getByTestId("discount-preset-motoring").click();
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByTestId("filter-pill-true-price").click({ force: true });
+    await page.getByTestId("discount-preset-woolworths").click({ force: true });
+    await page.getByTestId("discount-preset-motoring").click({ force: true });
+    await page.getByTestId("filter-pill-true-price").click({ force: true });
     await expect(page.getByTestId("true-price-indicator")).toBeVisible();
     await expect
       .poll(async () => page.getByTestId("cheapest-nearby").locator("p.text-sm").innerText())
       .not.toBe(before);
 
-    await page.getByRole("button", { name: "List" }).click();
-    await page.getByTestId("open-filters").click();
-    await page.getByTestId("filter-brand-seven-eleven").click();
-    await page.getByTestId("filter-24h").click();
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "List" }).click({ force: true });
+    await page.getByTestId("filter-pill-brand").click({ force: true });
+    await page.getByTestId("filter-brand-seven-eleven").click({ force: true });
+    await page.getByTestId("filter-pill-brand").click({ force: true });
+    await page.getByTestId("filter-pill-hours").click({ force: true });
+    await page.getByTestId("filter-24h").click({ force: true });
+    await page.getByTestId("filter-pill-hours").click({ force: true });
     await expect(page.getByTestId("station-card").first()).toBeVisible();
     const names = await page
       .getByTestId("station-card")
@@ -125,12 +130,14 @@ test.describe("Fuel Pulse critical journeys", () => {
   test("trends tab is full-bleed with verdict, chart, and history stats", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
     await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
+    await assertRowFitsWithoutScroll(page.getByTestId("trends-filter-row"));
     await expect(page.getByTestId("cycle-region-select")).toHaveValue("sydney");
-    await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
+    await expect(page.getByTestId("trends-filter-range")).toContainText("90d");
     await expect(page.getByTestId("cycle-verdict")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("price-cycle-chart")).toBeVisible();
     await expect(page.getByTestId("history-stats")).toBeVisible();

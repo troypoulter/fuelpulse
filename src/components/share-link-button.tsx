@@ -3,7 +3,7 @@ import { Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function ShareLinkButton({
-  title = "Fuel Pulse",
+  title = "FuelPulse",
   text,
   className,
   testId = "share-link",

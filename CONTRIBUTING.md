@@ -1,6 +1,6 @@
 # Contributing
 
-First off, thank you for considering to contribute to Fuel Pulse! I welcome any and all contributions!
+First off, thank you for considering to contribute to FuelPulse! I welcome any and all contributions!
 
 Please feel free to raise an issue, start a discussion or reach out to me at [@troypoulterr](https://twitter.com/troypoulterr).
 

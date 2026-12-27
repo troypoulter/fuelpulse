@@ -14,6 +14,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export type FuelPrefs = {
   fuelType: string;
   tankSize: number;
+  radiusKm: number;
   consumption: number;
   lastSuburb?: string;
   lastLat?: number;
@@ -30,6 +31,7 @@ export type FuelPrefs = {
 export const DEFAULT_PREFS: FuelPrefs = {
   fuelType: "E10",
   tankSize: 50,
+  radiusKm: 8,
   consumption: DEFAULT_CONSUMPTION,
   theme: "system",
   recentSuburbs: [],
@@ -92,6 +94,10 @@ export function readPrefs(): FuelPrefs {
       ...DEFAULT_PREFS,
       ...parsed,
       tankSize: parsed.tankSize && parsed.tankSize > 0 ? parsed.tankSize : 50,
+      radiusKm:
+        parsed.radiusKm && parsed.radiusKm > 0
+          ? Math.round(parsed.radiusKm)
+          : 8,
       consumption:
         parsed.consumption && parsed.consumption > 0
           ? parsed.consumption

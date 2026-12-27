@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPinned, Navigation } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { MapPinned } from "lucide-react";
 import {
   loadPostcodes,
   POPULAR_NSW_SEARCHES,
@@ -10,7 +8,7 @@ import {
   resolvePopularSearch,
 } from "@/lib/postcodes";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/search-defaults";
-import { appSearch, sydneyAppSearch } from "@/lib/url-state";
+import { appSearch } from "@/lib/url-state";
 import { analytics } from "@/src/lib/analytics";
 import { StatusPanel } from "@/src/components/status-panel";
 
@@ -33,32 +31,21 @@ export function EmptySearchState({
       icon={MapPinned}
       title={
         outsideNsw
-          ? "NSW is currently supported"
+          ? "NSW prices only for now"
           : "No fuel stations found nearby"
       }
       description={
         outsideNsw
           ? `${
               !locationLabel || locationLabel === "Near you"
-                ? "Your current location is outside"
+                ? "Your location is outside"
                 : `${locationLabel} is outside`
-            } New South Wales, which is the area Fuel Pulse currently covers. You can explore Sydney prices now, or pick another NSW suburb.`
-          : "Try a larger radius, search another NSW suburb, or jump straight to Sydney prices."
+            } NSW, where FuelPulse has live prices. Search a NSW suburb below, or zoom the map to a covered area.`
+          : "Try a wider range, another NSW suburb, or adjust filters."
       }
-      className="max-w-xl px-5 py-8"
+      className="max-w-xl px-5 py-6"
       testId="empty-search-state"
     >
-      <Link
-        to="/search"
-        search={sydneyAppSearch()}
-        className={cn(buttonVariants(), "w-full sm:w-auto")}
-        onClick={() =>
-          analytics.suburbSearched({ source: "quick_pick", state: "NSW" })
-        }
-      >
-        <Navigation className="mr-1 h-4 w-4" />
-        Explore Sydney
-      </Link>
       <div className="flex w-full flex-wrap justify-center gap-2">
         {POPULAR_NSW_SEARCHES.map((item) => {
           const match = ready ? resolvePopularSearch(item.query) : undefined;

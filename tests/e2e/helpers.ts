@@ -33,6 +33,16 @@ export async function assertNoHorizontalOverflow(page: Page) {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 }
 
+export async function assertRowFitsWithoutScroll(
+  target: ReturnType<Page["locator"]>,
+) {
+  const overflow = await target.evaluate((node) => ({
+    scrollWidth: node.scrollWidth,
+    clientWidth: node.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+}
+
 export async function assertSheetFlush(page: Page, testId: string) {
   const layout = await page.evaluate((id) => {
     const panel = document.querySelector(`[data-testid="${id}"]`);

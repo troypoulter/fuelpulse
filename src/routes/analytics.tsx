@@ -1,12 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { analyticsPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/analytics")({
-  head: () => ({
-    meta: [
-      { title: "Analytics - Fuel Pulse" },
-      { name: "description", content: "You see what I see." },
-    ],
-  }),
+  head: () => analyticsPageHead(),
   component: AnalyticsPage,
 });
 

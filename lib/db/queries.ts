@@ -59,6 +59,18 @@ export async function getStationCount(): Promise<number> {
   return Number(row?.count ?? 0);
 }
 
+export type SitemapStationRow = { id: number; createdAt: string | null };
+
+export async function listActiveStationsForSitemap(): Promise<SitemapStationRow[]> {
+  return db
+    .select({
+      id: stations.id,
+      createdAt: stations.createdAt,
+    })
+    .from(stations)
+    .where(eq(stations.isActive, true));
+}
+
 export async function getStationById(id: number): Promise<Station | undefined> {
   const [station] = await db
     .select()

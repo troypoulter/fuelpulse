@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { RouteErrorState } from "@/src/components/error-state";
 import { LAST_SEARCH_STORAGE_KEY } from "@/lib/search-defaults";
+import { searchPageHead } from "@/lib/seo";
 import { useEffect } from "react";
 
 type SearchParams = {
@@ -42,16 +43,8 @@ export const Route = createFileRoute("/search")({
     sortBy: asSearchString(search.sortBy),
     location: asSearchString(search.location),
   }),
-  head: () => ({
-    meta: [
-      { title: "Search - Fuel Pulse" },
-      {
-        name: "description",
-        content:
-          "Search and apply filters to find the best fuel price in Australia",
-      },
-    ],
-  }),
+  head: ({ match }) =>
+    searchPageHead(match.search as unknown as Record<string, unknown>),
   component: SearchPage,
   errorComponent: RouteErrorState,
 });
@@ -71,5 +64,15 @@ function SearchPage() {
     }
   }, [search]);
 
-  return <FuelMapApp initialSearch={search} />;
+  const place =
+    typeof search.location === "string" && search.location.length > 0
+      ? search.location
+      : "your area";
+
+  return (
+    <>
+      <h1 className="sr-only">Search live fuel prices near {place}</h1>
+      <FuelMapApp initialSearch={search} />
+    </>
+  );
 }

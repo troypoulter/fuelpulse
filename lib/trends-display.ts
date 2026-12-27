@@ -42,3 +42,34 @@ export function formatWeeklyDelta(delta: number): string {
   const sign = rounded > 0 ? "+" : "";
   return `${sign}${rounded.toFixed(1)}c vs last week`;
 }
+
+export function formatTrendsTankSummary(options: {
+  todayCents: number;
+  lowCents: number;
+  highCents: number;
+  tankLitres: number;
+  days: number;
+}): { headline: string; detail: string } | null {
+  const { todayCents, lowCents, highCents, tankLitres, days } = options;
+  if (
+    !Number.isFinite(todayCents) ||
+    !Number.isFinite(lowCents) ||
+    !Number.isFinite(highCents) ||
+    tankLitres <= 0
+  ) {
+    return null;
+  }
+  const todayCost = (todayCents / 100) * tankLitres;
+  const saveVsPeak = ((highCents - todayCents) / 100) * tankLitres;
+  const extraVsLow = ((todayCents - lowCents) / 100) * tankLitres;
+  const headline = `~$${todayCost.toFixed(2)} for ${tankLitres}L today`;
+  let detail: string;
+  if (saveVsPeak >= 0.05) {
+    detail = `Save ~$${saveVsPeak.toFixed(2)} vs cycle peak`;
+  } else if (extraVsLow >= 0.05) {
+    detail = `+$${extraVsLow.toFixed(2)} vs ${days}d low`;
+  } else {
+    detail = `Near the ${days}d low`;
+  }
+  return { headline, detail };
+}

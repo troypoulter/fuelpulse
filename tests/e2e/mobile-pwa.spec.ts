@@ -26,14 +26,13 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await page.getByTestId("station-card").first().click();
       const stationSheet = page.getByTestId("station-sheet");
       await expect(stationSheet).toBeVisible();
-      await expect(stationSheet.getByTestId("price-cycle-chart")).toBeVisible({
-        timeout: 15_000,
-      });
+      await expect(stationSheet.getByTestId("station-local-comparison")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertSheetFlush(page, "app-sheet");
 
       await page.getByRole("button", { name: "Close" }).first().click();
-      await page.getByRole("button", { name: "Trends" }).click();
+      await expect(stationSheet).not.toBeVisible();
+      await page.getByTestId("open-trends").click();
       await expect(page.getByTestId("trends-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
@@ -54,9 +53,9 @@ test.describe("mobile scroll and PWA invariants", () => {
     await waitForApp(page);
     await page.getByTestId("cheapest-nearby").click();
     const stationSheet = page.getByTestId("station-sheet");
-    const stationChart = stationSheet.getByTestId("price-cycle-chart");
-    await expect(stationChart).toBeVisible({ timeout: 15_000 });
-    await scrollByWheelOver(page, stationChart, stationSheet);
+    const fuelTiles = stationSheet.getByTestId("station-fuel-prices");
+    await expect(fuelTiles).toBeVisible();
+    await scrollByWheelOver(page, fuelTiles, stationSheet);
 
     await page.getByRole("button", { name: "Close" }).first().click();
     await page.getByTestId("open-trends").click();

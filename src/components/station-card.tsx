@@ -100,7 +100,7 @@ export const StationCard = ({
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {isCheapest ? (
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                Cheapest in view
+                Cheapest nearby
               </span>
             ) : null}
             <PriceVerdictBadge verdict={verdict} compact />

@@ -4,6 +4,7 @@ import {
   Marker,
   NavigationControl,
   setWorkerUrl,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
 } from "maplibre-gl";
@@ -302,6 +303,25 @@ function mapBoundsKey(map: MapLibreMap) {
   ].join(":");
 }
 
+function clusterToneColor(thresholds: { q1: number; median: number }): ExpressionSpecification {
+  return [
+    "case",
+    ["<", ["get", "minPrice"], thresholds.q1],
+    "#059669",
+    ["<", ["get", "minPrice"], thresholds.median],
+    "#475569",
+    "#d97706",
+  ] as ExpressionSpecification;
+}
+
+function applyClusterVisuals(
+  map: MapLibreMap,
+  thresholds: { q1: number; median: number },
+) {
+  if (!map.getLayer("clusters")) return;
+  map.setPaintProperty("clusters", "circle-color", clusterToneColor(thresholds));
+}
+
 function installStationOverlays(
   map: MapLibreMap,
   dark: boolean,
@@ -373,16 +393,20 @@ function installStationOverlays(
     source: "stations",
     filter: ["has", "point_count"],
     paint: {
-      "circle-color": [
-        "step",
+      "circle-color": "#475569",
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
         ["get", "point_count"],
-        "#059669",
-        12,
-        "#475569",
-        40,
-        "#d97706",
+        2,
+        16,
+        24,
+        18,
+        120,
+        20,
+        500,
+        22,
       ],
-      "circle-radius": ["step", ["get", "point_count"], 22, 12, 26, 40, 32],
       "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
     },
@@ -396,25 +420,21 @@ function installStationOverlays(
     layout: {
       "text-field": [
         "format",
-        ["to-string", ["get", "point_count"]],
-        {},
+        ["concat", ["to-string", ["round", ["get", "minPrice"]]], "c"],
+        { "font-scale": 1.15 },
         "\n",
         {},
-        [
-          "concat",
-          ["to-string", ["round", ["get", "minPrice"]]],
-          "c",
-        ],
-        {},
+        ["to-string", ["get", "point_count"]],
+        { "font-scale": 0.72 },
       ],
-      "text-size": 10,
-      "text-line-height": 1.05,
+      "text-size": 11,
+      "text-line-height": 1.1,
       "text-anchor": "center",
       "text-justify": "center",
       "text-offset": [0, 0],
       "text-allow-overlap": true,
       "text-ignore-placement": true,
-      "text-padding": 0,
+      "text-padding": 2,
     },
     paint: { "text-color": "#ffffff" },
   });
@@ -740,6 +760,7 @@ export function StationMap({
           cheapestId: cheapestIdRef.current,
         });
         source?.setData(nextData);
+        applyClusterVisuals(map, thresholds);
       }
       const originSource = map.getSource("origin") as GeoJSONSource | undefined;
       originSource?.setData({
@@ -1067,18 +1088,22 @@ export function StationMap({
           type="button"
           data-testid="map-compass-reset"
           aria-label="Reset map to north"
-          className="fuel-map-compass pointer-events-auto absolute right-3 z-[45] inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-sm"
+          className="fuel-map-compass pointer-events-auto absolute right-3 z-[45] inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm"
           onClick={() => {
             const map = mapRef.current;
             if (!map) return;
             map.resetNorthPitch({ duration: 400 });
           }}
         >
-          <span
+          <svg
             aria-hidden="true"
-            className="fuel-map-compass-needle"
+            viewBox="0 0 24 24"
+            className="fuel-map-compass-needle h-5 w-5"
             style={{ transform: `rotate(${-bearing}deg)` }}
-          />
+          >
+            <polygon points="12,4 14.5,20 12,16.5 9.5,20" fill="#dc2626" />
+            <polygon points="12,16.5 14.5,20 9.5,20" fill="#94a3b8" />
+          </svg>
         </button>
       ) : null}
     </div>

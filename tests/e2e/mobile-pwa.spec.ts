@@ -36,7 +36,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await expect(page.getByTestId("trends-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
-      await page.getByRole("button", { name: "Saved" }).click();
+      await page.getByTestId("tab-saved").click();
       await expect(page.getByTestId("saved-panel")).toBeVisible();
       await assertNoHorizontalOverflow(page);
     });

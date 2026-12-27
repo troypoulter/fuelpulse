@@ -152,6 +152,9 @@ test.describe("Fuel Pulse critical journeys", () => {
     await expect(sheet).toBeVisible();
     const stationName = await sheet.locator("h2").innerText();
     await sheet.getByRole("button", { name: "Toggle favourite" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("station-sheet")).toBeHidden({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/station=/, { timeout: 5_000 });
     await page.reload();
     await waitForApp(page);
     await page.getByRole("button", { name: "Saved" }).click();

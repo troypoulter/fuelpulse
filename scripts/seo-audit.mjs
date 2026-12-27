@@ -13,6 +13,16 @@ const routes = [
   "/robots.txt",
 ];
 
+function stripHtmlComments(text) {
+  let out = text;
+  for (let i = 0; i < 8; i += 1) {
+    const next = out.replace(/<!--[\s\S]*?-->/g, "");
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
 function pick(html, re) {
   const m = html.match(re);
   return m ? m[1].trim() : null;
@@ -49,9 +59,9 @@ function auditHtml(path, html) {
   const description = metaContent(html, "description");
   const canonical = pick(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)
     ?? pick(html, /<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
-  const h1s = pickAll(html, /<h1[^>]*>([\s\S]*?)<\/h1>/gi).map((text) =>
-    text.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim(),
-  ).filter(Boolean);
+  const h1s = pickAll(html, /<h1[^>]*>([\s\S]*?)<\/h1>/gi)
+    .map((text) => stripHtmlComments(text).replace(/\s+/g, " ").trim())
+    .filter(Boolean);
   const lang = pick(html, /<html[^>]+lang=["']([^"']+)["']/i);
   const jsonLd = pickAll(html, /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
   const og = {

@@ -648,7 +648,8 @@ export function StationPriceHistory({
           key={chartKey}
           className={cn(
             "price-cycle-swap overscroll-contain",
-            chartFill && "flex min-h-[120px] min-h-0 flex-1 flex-col",
+            chartFill &&
+              "flex min-h-[120px] min-h-0 flex-1 flex-col max-md:h-[120px] max-md:max-h-[min(36dvh,10rem)] max-md:flex-none",
           )}
           onTouchMove={(event) => {
             if (event.target instanceof Element && event.target.closest(".price-cycle-chart")) {

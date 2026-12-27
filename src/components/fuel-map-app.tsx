@@ -1846,6 +1846,15 @@ function StationSheet({
         stationPrice={price}
         chartFill
       />
+      {tomorrowPrice !== undefined ? (
+        <TomorrowPricePill
+          today={pump}
+          tomorrow={tomorrowPrice}
+          includeEffectiveCopy
+          compact
+          className="mt-1 shrink-0 max-md:mt-0.5"
+        />
+      ) : null}
       <div className="mt-2 max-md:hidden">
         <p className="text-xs text-muted-foreground">
           {formatTankCost(price, tankSize)} for {tankSize}L
@@ -1857,9 +1866,6 @@ function StationSheet({
           >
             {savingsLabel}
           </p>
-        ) : null}
-        {tomorrowPrice !== undefined ? (
-          <TomorrowPricePill today={pump} tomorrow={tomorrowPrice} includeEffectiveCopy />
         ) : null}
         <div className="mt-4 grid grid-cols-2 gap-2">
           <a
@@ -1887,10 +1893,7 @@ function StationSheet({
           Close
         </button>
       </div>
-      <div className="mt-1.5 shrink-0 space-y-1.5 max-md:block md:hidden">
-        {tomorrowPrice !== undefined ? (
-          <TomorrowPricePill today={pump} tomorrow={tomorrowPrice} includeEffectiveCopy />
-        ) : null}
+      <div className="mt-1.5 shrink-0 max-md:block md:hidden">
         <div className="grid grid-cols-2 gap-2">
           <a
             href={directionsUrl(station.latitude, station.longitude, displayName)}

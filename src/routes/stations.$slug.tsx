@@ -116,6 +116,12 @@ function StationPage() {
   const { station, slug } = Route.useLoaderData();
   const search = Route.useSearch();
   const routeTarget = { to: "/stations/$slug" as const, slug };
+  const parentHref = station ? parentSearchHref(search, station) : null;
+
+  useLayoutEffect(() => {
+    if (!parentHref) return;
+    seedStationPageHistory(parentHref);
+  }, [parentHref]);
 
   if (!station) {
     const stationId = parseStationSlugParam(slug);
@@ -140,10 +146,6 @@ function StationPage() {
 
   const urlState = stationUrlState(search, station);
   const displayName = formatStationName(station.name);
-
-  useLayoutEffect(() => {
-    seedStationPageHistory(parentSearchHref(search, station));
-  }, [search, station]);
 
   return (
     <>

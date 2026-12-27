@@ -73,6 +73,7 @@ test.describe("Fuel Pulse Phase 2 journeys", () => {
     await waitForApp(page);
     await page.getByRole("button", { name: "P95" }).click();
     await page.getByRole("button", { name: "List" }).click();
+    await expect(page.getByTestId("station-card").first()).toBeVisible();
     await expect(page.getByTestId("octane-upgrade").first()).toBeAttached({
       timeout: 15_000,
     });

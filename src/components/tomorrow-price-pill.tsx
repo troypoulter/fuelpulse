@@ -8,6 +8,7 @@ export function TomorrowPricePill({
   includeEffectiveCopy = false,
   omitUnchanged = false,
   testId = "tomorrow-price",
+  className,
 }: {
   today: number;
   tomorrow?: number;
@@ -15,6 +16,7 @@ export function TomorrowPricePill({
   includeEffectiveCopy?: boolean;
   omitUnchanged?: boolean;
   testId?: string;
+  className?: string;
 }) {
   if (tomorrow === undefined) return null;
   const callout = formatTomorrowPriceCallout(today, tomorrow, {
@@ -35,6 +37,7 @@ export function TomorrowPricePill({
         callout.tone === "jump" &&
           "bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
         callout.tone === "same" && "bg-muted text-muted-foreground",
+        className,
       )}
     >
       <span>{callout.label}</span>

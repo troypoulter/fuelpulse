@@ -86,7 +86,7 @@ export const StationCard = ({
       data-station-name={displayName}
       data-freshness-tier={freshness.tier}
       className={cn(
-        "rounded-2xl border border-border bg-card p-4",
+        "rounded-2xl border border-border bg-card p-4 max-md:p-3",
         isCheapest && "border-emerald-600/40",
         selected && "border-foreground",
         freshness.isStale && "opacity-80",
@@ -161,7 +161,7 @@ export const StationCard = ({
         </div>
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-3">
+      <div className="mt-2 flex items-end justify-between gap-3 max-md:mt-2">
         <div>
           <div
             data-testid="station-card-price"

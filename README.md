@@ -26,7 +26,7 @@ Effortlessly locate the most economical fuel prices near you. Streamlined. User-
 - [SQLite](https://www.sqlite.org/index.html) hosted via [Turso](https://turso.tech/)
 - [DrizzleORM](https://orm.drizzle.team/)
 - [Vercel](https://vercel.com/) for hosting and deployment
-- [Plausible](https://plausible.io/) for analytics
+- [PostHog](https://posthog.com/) for analytics
 
 ## Search query performance
 

@@ -77,8 +77,11 @@ for (const viewport of MOBILE_VIEWPORTS) {
       await page.getByTestId("cheapest-nearby").click();
       const stationSheet = page.getByTestId("station-sheet");
       await expect(stationSheet).toBeVisible();
+      await expect(stationSheet.getByTestId("station-history-stats")).toBeVisible({
+        timeout: 15_000,
+      });
       const stationChart = stationSheet.getByTestId("price-cycle-chart");
-      await expect(stationChart).toBeVisible({ timeout: 15_000 });
+      await expect(stationChart).toBeVisible();
       await assertSheetFlush(page, "app-sheet");
       await scrollByWheelOver(page, stationChart, stationSheet);
       await assertSheetFlush(page, "app-sheet");

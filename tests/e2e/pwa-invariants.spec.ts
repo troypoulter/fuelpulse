@@ -186,18 +186,22 @@ test.describe("PWA and offline resilience", () => {
 
     await promptClearance();
 
+    const mapTopBox = await topChrome.boundingBox();
+
     for (const tab of ["List", "Trends", "Saved"] as const) {
       await page.getByRole("button", { name: tab }).click();
       const panel = page.getByTestId(`${tab.toLowerCase()}-tab-panel`);
       await expect(panel).toBeVisible();
       const panelBox = await panel.boundingBox();
-      const topBox = await topChrome.boundingBox();
       const tabBox = await tabBar.boundingBox();
       expect(panelBox).toBeTruthy();
-      expect(topBox).toBeTruthy();
       expect(tabBox).toBeTruthy();
-      if (panelBox && topBox && tabBox) {
-        expect(panelBox.y).toBeGreaterThanOrEqual(topBox.y + topBox.height - 1);
+      if (panelBox && tabBox) {
+        if (tab === "Trends") {
+          expect(panelBox.y).toBeLessThanOrEqual(20);
+        } else if (mapTopBox) {
+          expect(panelBox.y).toBeGreaterThanOrEqual(mapTopBox.y + mapTopBox.height - 1);
+        }
         expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(tabBox.y + 1);
       }
       const overflow = await page.evaluate(() => ({

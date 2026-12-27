@@ -1,0 +1,1 @@
+CREATE INDEX `prices_state_updated_idx` ON `prices` (`state`,`lastUpdatedUTC`);

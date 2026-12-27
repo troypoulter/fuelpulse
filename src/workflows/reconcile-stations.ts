@@ -17,15 +17,20 @@ import {
   buildStationFuelReports,
   isCompleteProviderRefresh,
 } from "@/lib/fuelApi/prune-reports";
+import { RECONCILE_PERSIST_CHUNK_SIZE } from "@/lib/fuelApi/reconcile-workflow";
 import {
   captureWorkflowErrorStep,
   countActiveStationsStep,
   deactivateMissingStationsStep,
   fetchAdapterSnapshotStep,
-  persistSnapshotStep,
+  persistPriceChangesChunkStep,
+  persistTomorrowPricesChunkStep,
+  pruneExpiredTomorrowPricesStep,
   pruneUnreportedFuelsChunkStep,
+  pruneWithdrawnTomorrowPricesStep,
   rebuildHistoryStep,
   rebuildSnapshotsStep,
+  upsertStationsChunkStep,
 } from "./reconcile-stations.steps";
 
 export async function reconcileStationsWorkflow(
@@ -57,7 +62,34 @@ export async function reconcileStationsWorkflow(
           adapterId === "nsw_fuelcheck" ? "nsw_fuelcheck" : snapshot.source;
         const existingActive = await countActiveStationsStep(source);
 
-        await persistSnapshotStep(snapshot);
+        for (const batch of chunkArray(
+          snapshot.stations,
+          RECONCILE_PERSIST_CHUNK_SIZE,
+        )) {
+          await upsertStationsChunkStep(batch);
+        }
+        for (const batch of chunkArray(
+          snapshot.prices,
+          RECONCILE_PERSIST_CHUNK_SIZE,
+        )) {
+          await persistPriceChangesChunkStep(batch);
+        }
+        const tomorrowRows = snapshot.tomorrowPrices ?? [];
+        for (const batch of chunkArray(
+          tomorrowRows,
+          RECONCILE_PERSIST_CHUNK_SIZE,
+        )) {
+          await persistTomorrowPricesChunkStep(batch);
+        }
+        if (snapshot.source === "wa_fuelwatch") {
+          await pruneExpiredTomorrowPricesStep("WA");
+          if (tomorrowRows.length > 0) {
+            await pruneWithdrawnTomorrowPricesStep({
+              state: "WA",
+              rows: tomorrowRows,
+            });
+          }
+        }
 
         let prune: ReconcileAdapterResult["prune"];
         const completeRefresh = isCompleteProviderRefresh({

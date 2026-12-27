@@ -120,15 +120,6 @@ const VIEWPORT_DEBOUNCE_MS = 120;
 const SHEET_TITLE_ID = "fuel-map-sheet-title";
 const DEFAULT_SEARCH_PAD = 0.06;
 
-function snapshotsFromLocalCache(urlState: AppUrlState): CachedStateSnapshot[] {
-  if (typeof window === "undefined") return [];
-  const stored = readPrefs();
-  const originLat = urlState.lat ?? stored.lastLat ?? SYDNEY_SEARCH.lat;
-  const originLng = urlState.lng ?? stored.lastLng ?? SYDNEY_SEARCH.long;
-  const cached = hydrateInitialSnapshot(stateFromLatLng(originLat, originLng));
-  return cached ? [cached] : [];
-}
-
 function focusSuburbSearchInput() {
   window.requestAnimationFrame(() => {
     document
@@ -199,13 +190,8 @@ export function FuelMapApp({
   const [renderedSheet, setRenderedSheet] = useState<SheetKind>("none");
   const [sheetEntered, setSheetEntered] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>(() =>
-    snapshotsFromLocalCache(urlState),
-  );
-  const [activeState, setActiveState] = useState<AuState>(() => {
-    const initial = snapshotsFromLocalCache(urlState)[0];
-    return initial?.state ?? resolveInitialState(stateFromLatLng(urlState.lat ?? SYDNEY_SEARCH.lat, urlState.lng ?? SYDNEY_SEARCH.long));
-  });
+  const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
+  const [activeState, setActiveState] = useState<AuState>("NSW");
   const [mapBootZoom] = useState(() => urlState.z ?? 13);
   const [urlDrivenZoom, setUrlDrivenZoom] = useState<number | null>(
     urlState.z ?? null,
@@ -217,12 +203,7 @@ export function FuelMapApp({
   });
   const [fitBounds, setFitBounds] = useState<GeoBounds | null>(null);
   const [fitKey, setFitKey] = useState(0);
-  const [freshness, setFreshness] = useState(() => {
-    const initial = snapshotsFromLocalCache(urlState)[0];
-    return initial
-      ? formatFreshness(initial.updatedAt, initial.lastCheckedAt)
-      : "Checking prices";
-  });
+  const [freshness, setFreshness] = useState("Checking prices");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [geoHint, setGeoHint] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);

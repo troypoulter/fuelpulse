@@ -33,20 +33,17 @@ async function measure() {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     locale: "en-AU",
+    serviceWorkers: "block",
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  const THROTTLE_BOOT = process.argv.includes("--throttle-boot");
-  const applyThrottle = async () => {
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-    await cdp.send("Network.emulateNetworkConditions", {
-      offline: false,
-      downloadThroughput: Math.floor((1.6 * 1024 * 1024) / 8),
-      uploadThroughput: Math.floor((750 * 1024) / 8),
-      latency: 150,
-    });
-  };
-  if (THROTTLE_BOOT) await applyThrottle();
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    downloadThroughput: Math.floor((1.6 * 1024 * 1024) / 8),
+    uploadThroughput: Math.floor((750 * 1024) / 8),
+    latency: 150,
+  });
 
   const metrics = {
     label: LABEL,
@@ -137,14 +134,12 @@ async function measure() {
   };
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 120_000 });
-  if (!THROTTLE_BOOT) await applyThrottle();
+  await page.locator(".maplibregl-canvas").waitFor({ state: "visible", timeout: 180_000 });
   const bootMarkers = await waitForMarkerCount(5, 45_000);
   metrics.steps.push({
     step: "boot",
     markers: bootMarkers.count,
     msToMarkers: bootMarkers.ms,
-    throttled: THROTTLE_BOOT,
   });
 
   if (REPEAT_VISIT) {

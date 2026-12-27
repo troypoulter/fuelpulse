@@ -155,7 +155,9 @@ export function writeCachedState(snapshot: CachedStateSnapshot) {
     JSON.stringify(snapshot),
   );
   if (typeof window !== "undefined") {
-    void idbWriteSnapshot(snapshot).catch(() => undefined);
+    afterFirstPaint(() => {
+      void idbWriteSnapshot(snapshot).catch(() => undefined);
+    });
   }
 }
 

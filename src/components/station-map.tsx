@@ -31,6 +31,7 @@ setWorkerUrl(maplibreWorkerUrl);
 const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
 const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_ZOOM = 12;
+const PILL_FADE_MS = 180;
 const MAX_DOM_MARKERS = 80;
 const MAX_MAP_FEATURES = 900;
 const TEST_PRESERVE_DRAW =
@@ -595,10 +596,10 @@ export function StationMap({
   const appliedOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   const styleUrlRef = useRef(mapStyleUrl(resolvedDark));
   const stationsDataKeyRef = useRef("");
-  const syncFrameRef = useRef<number | null>(null);
-  const refreshDataTimerRef = useRef<number | null>(null);
+  const idleLayerCommitRef = useRef<number | null>(null);
+  const pillRemovalTimerRef = useRef<number | null>(null);
   const bootZoomRef = useRef(initialZoom);
-  const refreshStationDataRef = useRef<
+  const commitMapLayersRef = useRef<
     (map: MapLibreMap, force?: boolean) => void
   >(() => undefined);
   const appliedOriginKeyRef = useRef("");
@@ -663,8 +664,70 @@ export function StationMap({
     });
   };
 
+  const flushLeavingPills = (map: MapLibreMap) => {
+    if (map.getZoom() >= PILL_ZOOM) return;
+    for (const [id, record] of markersRef.current) {
+      if (record.element.classList.contains("fuel-price-pill-leaving")) {
+        record.marker.remove();
+        markersRef.current.delete(id);
+      }
+    }
+  };
+
+  const scheduleLeavingPillCleanup = (map: MapLibreMap) => {
+    if (pillRemovalTimerRef.current != null) {
+      window.clearTimeout(pillRemovalTimerRef.current);
+    }
+    pillRemovalTimerRef.current = window.setTimeout(() => {
+      pillRemovalTimerRef.current = null;
+      flushLeavingPills(map);
+    }, PILL_FADE_MS + 40);
+  };
+
+  const attachMarkerHandlers = (element: HTMLButtonElement, stationId: number) => {
+    element.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onSelectRef.current?.(stationId);
+    });
+    element.addEventListener("mouseenter", () => onHoverRef.current?.(stationId));
+    element.addEventListener("mouseleave", () => onHoverRef.current?.(null));
+  };
+
+  const syncMarkerChromeOnly = (map: MapLibreMap) => {
+    if (!map.getLayer("unclustered")) return;
+    if (map.getZoom() < PILL_ZOOM) return;
+    const bounds = map.getBounds();
+    const currentStations = stationsRef.current;
+    const visibleStations = currentStations.filter((station) =>
+      bounds.contains([station.longitude, station.latitude]),
+    );
+    const thresholds = priceToneThresholds(
+      visibleStations.map((station) => station.price),
+    );
+    for (const [stationId, record] of markersRef.current) {
+      const station = currentStations.find((row) => row.id === stationId);
+      if (!station) continue;
+      const selected =
+        station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
+      const cheapest = station.id === cheapestIdRef.current;
+      const tone = toneFromThresholds(station.price, thresholds);
+      applyMarkerChrome(
+        record,
+        station.price,
+        tone,
+        selected,
+        station.brand,
+        station.name,
+        station.freshnessTier ?? "",
+        stationIsClosed(station),
+      );
+      record.element.style.zIndex = pinZIndex({ selected, cheapest });
+    }
+  };
+
   const syncMarkers = (map: MapLibreMap) => {
     if (!map.getLayer("unclustered")) return;
+    if (map.isZooming() || map.isMoving()) return;
 
     const currentStations = stationsRef.current;
     const zoom = map.getZoom();
@@ -675,26 +738,33 @@ export function StationMap({
     const prices = visibleStations.map((station) => station.price);
     const thresholds = priceToneThresholds(prices);
     const existing = markersRef.current;
+    const showPills = zoom >= PILL_ZOOM;
 
-    if (zoom < PILL_ZOOM) {
-      map.setLayoutProperty("unclustered", "visibility", "visible");
-      for (const record of existing.values()) record.marker.remove();
-      existing.clear();
+    map.setLayoutProperty(
+      "unclustered",
+      "visibility",
+      showPills ? "none" : "visible",
+    );
+
+    if (!showPills) {
+      for (const record of existing.values()) {
+        record.element.classList.add("fuel-price-pill-leaving");
+        record.element.classList.remove("fuel-price-pill-visible");
+      }
+      scheduleLeavingPillCleanup(map);
       return;
     }
 
-    map.setLayoutProperty("unclustered", "visibility", "none");
-    const visible = currentStations
-      .filter((station) => bounds.contains([station.longitude, station.latitude]))
-      .slice(0, MAX_DOM_MARKERS);
+    const visible = visibleStations.slice(0, MAX_DOM_MARKERS);
     const visibleIds = new Set(visible.map((station) => station.id));
 
     for (const [id, record] of existing) {
       if (!visibleIds.has(id)) {
-        record.marker.remove();
-        existing.delete(id);
+        record.element.classList.add("fuel-price-pill-leaving");
+        record.element.classList.remove("fuel-price-pill-visible");
       }
     }
+    scheduleLeavingPillCleanup(map);
 
     for (const station of visible) {
       const selected =
@@ -705,6 +775,8 @@ export function StationMap({
       const closed = stationIsClosed(station);
       const current = existing.get(station.id);
       if (current) {
+        current.element.classList.remove("fuel-price-pill-leaving");
+        current.element.classList.add("fuel-price-pill-entering");
         applyMarkerChrome(
           current,
           station.price,
@@ -717,7 +789,12 @@ export function StationMap({
         );
         current.element.style.zIndex = pinZIndex({ selected, cheapest });
         current.element.dataset.pinPriority = pinZIndex({ selected, cheapest });
+        current.element.dataset.stationId = String(station.id);
         current.marker.setLngLat([station.longitude, station.latitude]);
+        window.requestAnimationFrame(() => {
+          current.element.classList.add("fuel-price-pill-visible");
+          current.element.classList.remove("fuel-price-pill-entering");
+        });
         continue;
       }
 
@@ -730,17 +807,18 @@ export function StationMap({
         freshnessTier,
         closed,
       );
+      element.dataset.stationId = String(station.id);
+      element.classList.add("fuel-price-pill-entering");
       element.style.zIndex = pinZIndex({ selected, cheapest });
       element.dataset.pinPriority = pinZIndex({ selected, cheapest });
-      element.addEventListener("click", (event) => {
-        event.stopPropagation();
-        onSelectRef.current?.(station.id);
-      });
-      element.addEventListener("mouseenter", () => onHoverRef.current?.(station.id));
-      element.addEventListener("mouseleave", () => onHoverRef.current?.(null));
+      attachMarkerHandlers(element, station.id);
       const marker = new Marker({ element, anchor: "bottom" })
         .setLngLat([station.longitude, station.latitude])
         .addTo(map);
+      window.requestAnimationFrame(() => {
+        element.classList.add("fuel-price-pill-visible");
+        element.classList.remove("fuel-price-pill-entering");
+      });
       existing.set(station.id, {
         marker,
         element,
@@ -754,16 +832,6 @@ export function StationMap({
       });
     }
   };
-
-  const scheduleMarkerSync = useCallback(() => {
-    if (syncFrameRef.current != null) return;
-    syncFrameRef.current = window.requestAnimationFrame(() => {
-      syncFrameRef.current = null;
-      const current = mapRef.current;
-      if (!current) return;
-      syncMarkers(current);
-    });
-  }, []);
 
   const refreshStationData = useCallback(
     (map: MapLibreMap, force = false) => {
@@ -799,26 +867,44 @@ export function StationMap({
           ],
         });
       }
-      scheduleMarkerSync();
     },
-    [scheduleMarkerSync],
+    [],
+  );
+
+  const commitMapLayers = useCallback(
+    (map: MapLibreMap, force = false) => {
+      if (map.isZooming() || map.isMoving()) return;
+      refreshStationData(map, force);
+      syncMarkers(map);
+      scheduleNeighborZoomTileWarmup(map);
+    },
+    [refreshStationData],
   );
 
   useEffect(() => {
-    refreshStationDataRef.current = refreshStationData;
-  }, [refreshStationData]);
+    commitMapLayersRef.current = commitMapLayers;
+  }, [commitMapLayers]);
 
-  const scheduleStationRefresh = useCallback(() => {
-    if (refreshDataTimerRef.current != null) {
-      window.clearTimeout(refreshDataTimerRef.current);
-    }
-    refreshDataTimerRef.current = window.setTimeout(() => {
-      refreshDataTimerRef.current = null;
-      const current = mapRef.current;
-      if (!current) return;
-      refreshStationData(current);
-    }, 48);
-  }, [refreshStationData]);
+  const queueIdleLayerCommit = useCallback(
+    (force = false) => {
+      const map = mapRef.current;
+      if (!map || !ready) return;
+      if (idleLayerCommitRef.current != null) {
+        window.cancelAnimationFrame(idleLayerCommitRef.current);
+      }
+      idleLayerCommitRef.current = window.requestAnimationFrame(() => {
+        idleLayerCommitRef.current = null;
+        const current = mapRef.current;
+        if (!current) return;
+        if (current.isZooming() || current.isMoving()) {
+          current.once("idle", () => commitMapLayers(current, force));
+          return;
+        }
+        commitMapLayers(current, force);
+      });
+    },
+    [commitMapLayers, ready],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -869,7 +955,7 @@ export function StationMap({
         bearing: camera?.bearing ?? 0,
         pitch: camera?.pitch ?? 0,
         attributionControl: { compact: true },
-        fadeDuration: 120,
+        fadeDuration: 0,
         refreshExpiredTiles: false,
         maxTileCacheSize: 320,
         canvasContextAttributes: {
@@ -900,8 +986,7 @@ export function StationMap({
         setPitch(map.getPitch());
         setReady(true);
         emitViewport(map);
-        refreshStationDataRef.current(map);
-        scheduleNeighborZoomTileWarmup(map);
+        commitMapLayersRef.current(map, true);
       });
 
       map.on("error", (event) => {
@@ -920,13 +1005,13 @@ export function StationMap({
 
     return () => {
       cancelled = true;
-      if (syncFrameRef.current != null) {
-        window.cancelAnimationFrame(syncFrameRef.current);
-        syncFrameRef.current = null;
+      if (idleLayerCommitRef.current != null) {
+        window.cancelAnimationFrame(idleLayerCommitRef.current);
+        idleLayerCommitRef.current = null;
       }
-      if (refreshDataTimerRef.current != null) {
-        window.clearTimeout(refreshDataTimerRef.current);
-        refreshDataTimerRef.current = null;
+      if (pillRemovalTimerRef.current != null) {
+        window.clearTimeout(pillRemovalTimerRef.current);
+        pillRemovalTimerRef.current = null;
       }
       if (map) cameraRef.current = readCamera(map);
       for (const record of markers.values()) record.marker.remove();
@@ -959,7 +1044,7 @@ export function StationMap({
       restoreMapAfterStyleLoad(current, resolvedDark, originRef.current);
       stationsDataKeyRef.current = "";
       restoreCamera(current, cameraRef.current);
-      refreshStationData(current, true);
+      commitMapLayers(current, true);
       emitViewport(current);
       setBearing(current.getBearing());
       setPitch(current.getPitch());
@@ -974,7 +1059,7 @@ export function StationMap({
       window.clearTimeout(fallback);
       map.off("style.load", finishStyleReload);
     };
-  }, [resolvedDark, ready, refreshStationData]);
+  }, [resolvedDark, ready, commitMapLayers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1019,16 +1104,15 @@ export function StationMap({
   }, [fitBounds, fitKey, origin.lat, origin.lng, ready]);
 
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready) return;
-    refreshStationData(map);
-  }, [stations, origin.lat, origin.lng, ready, styleEpoch, selectedId, cheapestId, refreshStationData]);
+    if (!ready) return;
+    queueIdleLayerCommit();
+  }, [stations, origin.lat, origin.lng, ready, styleEpoch, queueIdleLayerCommit]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    scheduleMarkerSync();
-  }, [selectedId, cheapestId, hoveredId, ready, scheduleMarkerSync]);
+    syncMarkerChromeOnly(map);
+  }, [selectedId, cheapestId, hoveredId, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1081,29 +1165,27 @@ export function StationMap({
       if (!current) return;
       emitViewport(current);
       syncOrientation();
-      scheduleStationRefresh();
-      scheduleNeighborZoomTileWarmup(current);
     };
-    const onZoomEnd = () => {
-      scheduleStationRefresh();
+    const onIdle = () => {
+      queueIdleLayerCommit();
     };
     const onDragStart = () => {
       onUserMoveStartRef.current?.();
     };
 
     map.on("moveend", onMoveEndInternal);
+    map.on("idle", onIdle);
     map.on("rotate", syncOrientation);
     map.on("pitch", syncOrientation);
-    map.on("zoomend", onZoomEnd);
     map.on("dragstart", onDragStart);
     return () => {
       map.off("moveend", onMoveEndInternal);
+      map.off("idle", onIdle);
       map.off("rotate", syncOrientation);
       map.off("pitch", syncOrientation);
-      map.off("zoomend", onZoomEnd);
       map.off("dragstart", onDragStart);
     };
-  }, [ready, styleEpoch, scheduleStationRefresh]);
+  }, [ready, styleEpoch, queueIdleLayerCommit]);
 
   if (failed) {
     return (

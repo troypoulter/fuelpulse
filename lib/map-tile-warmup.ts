@@ -1,6 +1,8 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { saveDataEnabled } from "./snapshot-client";
 
 let planetTileTemplate: string | null = null;
+const warmedAtZoom = new Set<number>();
 
 function lngLatToTile(lng: number, lat: number, z: number) {
   const n = 2 ** z;
@@ -27,7 +29,11 @@ async function tileUrl(z: number, x: number, y: number) {
 }
 
 export function scheduleNeighborZoomTileWarmup(map: MapLibreMap) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || saveDataEnabled()) return;
+  const z = Math.round(map.getZoom());
+  if (warmedAtZoom.has(z)) return;
+  warmedAtZoom.add(z);
+  if (map.isMoving() || map.isZooming()) return;
   const idle = (
     window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;

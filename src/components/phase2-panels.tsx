@@ -297,6 +297,7 @@ export function PriceCycleSheet({
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setPayload(null);
     const params = new URLSearchParams({
       fuelType,
       days: String(days),

@@ -1,3 +1,4 @@
+import { compareBestNetSavings, DEFAULT_CONSUMPTION } from "./best-sort";
 import { haversineDistance } from "./utils";
 import type { SnapshotStation, StateSnapshot } from "./snapshot";
 import type { StationWithPricesAndDistance, Price } from "./db/schema";
@@ -109,13 +110,29 @@ export function filterSnapshotStations(
         : true,
     );
 
-  const sortBy = filters.sortBy === "distance" ? "distance" : "price";
+  const sortMode =
+    filters.sortBy === "distance"
+      ? "distance"
+      : filters.sortBy === "best"
+        ? "best"
+        : "price";
+  const tankSize = filters.tankSize ?? 50;
+  const consumption = filters.consumption ?? DEFAULT_CONSUMPTION;
 
   results.sort((a, b) => {
-    if (sortBy === "distance") return a.distance - b.distance;
+    if (sortMode === "distance") return a.distance - b.distance;
     const priceA = stationNetPrice(a, filters.fuelType, filters.discounts) ?? Infinity;
     const priceB = stationNetPrice(b, filters.fuelType, filters.discounts) ?? Infinity;
-    return priceA - priceB;
+    if (sortMode === "best") {
+      return compareBestNetSavings(
+        { priceCents: priceA, distanceKm: a.distance },
+        { priceCents: priceB, distanceKm: b.distance },
+        tankSize,
+        consumption,
+      );
+    }
+    if (priceA !== priceB) return priceA - priceB;
+    return a.distance - b.distance;
   });
 
   return results;

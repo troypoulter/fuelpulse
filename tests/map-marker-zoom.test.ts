@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAP_CLUSTER_MAX_ZOOM,
   MAP_PILL_ZOOM,
+  mapMarkerPresentation,
   showDomPricePills,
   showVectorStationMarkers,
 } from "../lib/map-marker-zoom";
@@ -16,5 +17,10 @@ describe("map marker zoom thresholds", () => {
 
   it("keeps cluster max zoom above the pill handoff", () => {
     expect(MAP_CLUSTER_MAX_ZOOM).toBeGreaterThan(MAP_PILL_ZOOM);
+  });
+
+  it("maps presentation mode at the pill threshold", () => {
+    expect(mapMarkerPresentation(10.9)).toBe("vector");
+    expect(mapMarkerPresentation(11)).toBe("pill");
   });
 });

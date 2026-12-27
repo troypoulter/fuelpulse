@@ -27,8 +27,10 @@ import {
 import {
   MAP_CLUSTER_MAX_ZOOM,
   MAP_PILL_ZOOM,
+  mapMarkerPresentation,
   showDomPricePills,
   showVectorStationMarkers,
+  type MapMarkerPresentation,
 } from "@/lib/map-marker-zoom";
 import { scheduleNeighborZoomTileWarmup } from "@/lib/map-tile-warmup";
 
@@ -659,6 +661,7 @@ export function StationMap({
   >(() => undefined);
   const appliedOriginKeyRef = useRef("");
   const mapInstanceIdRef = useRef(0);
+  const markerPresentationRef = useRef<MapMarkerPresentation | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
@@ -1020,6 +1023,7 @@ export function StationMap({
       refreshStationData(map, force);
       syncMarkers(map);
       syncClusterMarkers(map);
+      markerPresentationRef.current = mapMarkerPresentation(map.getZoom());
       scheduleNeighborZoomTileWarmup(map);
     },
     [refreshStationData],
@@ -1189,6 +1193,7 @@ export function StationMap({
       settled = true;
       restoreMapAfterStyleLoad(current, resolvedDark, originRef.current);
       stationsDataKeyRef.current = "";
+      markerPresentationRef.current = null;
       restoreCamera(current, cameraRef.current);
       commitMapLayers(current, true);
       emitViewport(current);
@@ -1331,32 +1336,26 @@ export function StationMap({
     const onDragStart = () => {
       onUserMoveStartRef.current?.();
     };
-    let zoomPresentationRaf: number | null = null;
-    const onZoomPresentation = () => {
-      if (zoomPresentationRaf != null) return;
-      zoomPresentationRaf = window.requestAnimationFrame(() => {
-        zoomPresentationRaf = null;
-        const current = mapRef.current;
-        if (!current?.getLayer("unclustered")) return;
-        syncMarkers(current);
-        syncClusterMarkers(current);
-      });
+    const onMarkerPresentationThreshold = () => {
+      const current = mapRef.current;
+      if (!current?.getLayer("unclustered")) return;
+      const mode = mapMarkerPresentation(current.getZoom());
+      if (markerPresentationRef.current === mode) return;
+      markerPresentationRef.current = mode;
+      syncMarkers(current);
+      syncClusterMarkers(current);
     };
 
     map.on("moveend", onMoveEndInternal);
     map.on("idle", onIdle);
-    map.on("zoom", onZoomPresentation);
+    map.on("zoom", onMarkerPresentationThreshold);
     map.on("rotate", syncOrientation);
     map.on("pitch", syncOrientation);
     map.on("dragstart", onDragStart);
     return () => {
-      if (zoomPresentationRaf != null) {
-        window.cancelAnimationFrame(zoomPresentationRaf);
-        zoomPresentationRaf = null;
-      }
       map.off("moveend", onMoveEndInternal);
       map.off("idle", onIdle);
-      map.off("zoom", onZoomPresentation);
+      map.off("zoom", onMarkerPresentationThreshold);
       map.off("rotate", syncOrientation);
       map.off("pitch", syncOrientation);
       map.off("dragstart", onDragStart);

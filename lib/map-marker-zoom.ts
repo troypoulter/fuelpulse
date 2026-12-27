@@ -14,3 +14,9 @@ export function showDomPricePills(zoom: number): boolean {
 export function showVectorStationMarkers(zoom: number): boolean {
   return zoom < MAP_PILL_ZOOM;
 }
+
+export type MapMarkerPresentation = "vector" | "pill";
+
+export function mapMarkerPresentation(zoom: number): MapMarkerPresentation {
+  return showDomPricePills(zoom) ? "pill" : "vector";
+}

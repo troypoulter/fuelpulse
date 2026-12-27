@@ -30,9 +30,7 @@ test.describe("Suburb search fixes", () => {
 
     await page.getByTestId("suburb-search-clear").click({ force: true });
     await page.getByRole("option", { name: /Melbourne VIC/i }).click({ force: true });
-    await expect(page.getByTestId("coverage-note")).toBeVisible({
-      timeout: 25_000,
-    });
+    await expect(page.getByTestId("coverage-note")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Explore Sydney/i })).toHaveCount(0);
   });
 });

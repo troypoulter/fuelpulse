@@ -51,20 +51,25 @@ export function FilterPickerPill({
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}
         className={cn(
-          "fuel-focus-ring flex h-11 w-full min-w-0 flex-col items-center justify-center rounded-full border px-1 text-center",
+          "fuel-focus-ring flex h-11 w-full min-w-0 flex-col items-center justify-center rounded-full border px-0.5 text-center",
           active || open
             ? "border-foreground bg-foreground text-background"
             : "border-border bg-card/95 text-foreground",
         )}
         onClick={() => onOpenChange(!open)}
       >
-        <span className="max-w-full truncate text-[9px] font-medium uppercase leading-none tracking-wide opacity-80">
+        <span className="whitespace-nowrap text-[8px] font-medium uppercase leading-none tracking-wide opacity-80">
           {label}
         </span>
-        <span className="mt-0.5 flex max-w-full items-center gap-0.5 truncate font-mono text-[11px] font-semibold tabular-nums">
-          <span className="truncate">{value}</span>
+        <span className="mt-0.5 flex w-full min-w-0 items-center justify-center gap-px font-mono text-[10px] font-semibold tabular-nums leading-none">
+          <span
+            data-testid={`${testId}-value`}
+            className="whitespace-nowrap"
+          >
+            {value}
+          </span>
           <ChevronDown
-            className={cn("h-3 w-3 shrink-0 transition-transform", open && "rotate-180")}
+            className={cn("h-2.5 w-2.5 shrink-0 transition-transform", open && "rotate-180")}
             aria-hidden
           />
         </span>

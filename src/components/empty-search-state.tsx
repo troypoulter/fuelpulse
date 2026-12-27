@@ -12,13 +12,7 @@ import { appSearch } from "@/lib/url-state";
 import { analytics } from "@/src/lib/analytics";
 import { StatusPanel } from "@/src/components/status-panel";
 
-export function EmptySearchState({
-  outsideNsw,
-  locationLabel,
-}: {
-  outsideNsw: boolean;
-  locationLabel?: string;
-}) {
+export function EmptySearchState() {
   const [ready, setReady] = useState(postcodesReady);
 
   useEffect(() => {
@@ -29,20 +23,8 @@ export function EmptySearchState({
   return (
     <StatusPanel
       icon={MapPinned}
-      title={
-        outsideNsw
-          ? "NSW prices only for now"
-          : "No fuel stations found nearby"
-      }
-      description={
-        outsideNsw
-          ? `${
-              !locationLabel || locationLabel === "Near you"
-                ? "Your location is outside"
-                : `${locationLabel} is outside`
-            } NSW, where FuelPulse has live prices. Search a NSW suburb below, or zoom the map to a covered area.`
-          : "Try a wider range, another NSW suburb, or adjust filters."
-      }
+      title="No fuel stations found nearby"
+      description="Try a wider search area, another suburb, or adjust filters."
       className="max-w-xl px-5 py-6"
       testId="empty-search-state"
     >

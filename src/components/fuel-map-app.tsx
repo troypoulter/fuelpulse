@@ -13,7 +13,6 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { EmptySearchState } from "@/src/components/empty-search-state";
 import { StationListSkeleton } from "@/src/components/station-list-skeleton";
 import { SuburbSearch } from "@/src/components/suburb-search";
 import { StationCard } from "@/src/components/station-card";
@@ -90,7 +89,6 @@ import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 import {
   DEFAULT_STATION_FILTERS,
   filtersActive,
-  stationMatchesFilters,
 } from "@/lib/station-filters";
 import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import { ACTIVE_STATES } from "@/lib/states";
@@ -189,9 +187,7 @@ export function FuelMapApp({
   );
   const [fuelType, setFuelType] = useState(urlState.fuel);
   const [tankSize, setTankSize] = useState(urlState.tank);
-  const [radiusKm, setRadiusKm] = useState(
-    () => readPrefs().radiusKm || 8,
-  );
+  const [radius] = useState(8);
   const [sortBy, setSortBy] = useState(urlState.sort);
   const [tab, setTab] = useState<AppTab>(urlState.tab);
   const [trendsRange, setTrendsRange] = useState<30 | 90>(urlState.range);
@@ -330,7 +326,6 @@ export function FuelMapApp({
       discounts: mergedPrefs.discounts,
     });
     setPrefs(mergedPrefs);
-    setRadiusKm(mergedPrefs.radiusKm || 8);
     if (!viewportFromUrl) {
       if (stored.lastLat != null) {
         setLat(stored.lastLat);
@@ -864,7 +859,7 @@ export function FuelMapApp({
     return filterSnapshotStations(snapshots, {
       lat: stationListOrigin.lat,
       lng: stationListOrigin.lng,
-      radiusKm: Math.max(radiusKm, 12),
+      radiusKm: Math.max(radius, 12),
       fuelType,
       sortBy,
       favouriteIds: prefs.favourites,
@@ -878,7 +873,7 @@ export function FuelMapApp({
     snapshots,
     stationListOrigin.lat,
     stationListOrigin.lng,
-    radiusKm,
+    radius,
     fuelType,
     sortBy,
     prefs.favourites,
@@ -915,8 +910,6 @@ export function FuelMapApp({
     (closest, station) => Math.min(closest, station.distance),
     Infinity,
   );
-  const outsideActiveCoverage = !ACTIVE_STATES.includes(activeState);
-
   const cheapest = pickBestNearbySearchStation(
     stations,
     fuelType,
@@ -996,18 +989,6 @@ export function FuelMapApp({
     const origin = { lat, lng };
     return snapshots
       .flatMap((snapshot) => snapshot.stations)
-      .filter((station) =>
-        stationMatchesFilters(
-          {
-            brand: station.brand,
-            name: station.name,
-            openingHours: station.hours,
-            is24Hours: Boolean(station.h24),
-            state: station.state,
-          },
-          prefs.filters,
-        ),
-      )
       .flatMap((station) => {
         const pump = station.prices[fuelType];
         if (pump === undefined) return [];
@@ -1034,7 +1015,6 @@ export function FuelMapApp({
     lat,
     lng,
     fuelType,
-    prefs.filters,
     prefs.discounts,
     truePriceOn,
   ]);
@@ -1122,6 +1102,7 @@ export function FuelMapApp({
     const snapshot = { ...buildUrlSnapshot(), stationId: null };
     prevStationForUrlRef.current = null;
     setSheet("none");
+    setSelectedId(null);
     void commit(snapshot, { mode: "replace", includeViewport: true });
   };
 
@@ -1331,21 +1312,9 @@ export function FuelMapApp({
               {geoHint}
             </p>
           ) : null}
-          {outsideActiveCoverage && tab === "map" && !geoHint ? (
-            <p
-              data-testid="coverage-note"
-              role="status"
-              className="rounded-2xl border border-border bg-card/95 px-3 py-2 text-xs text-muted-foreground"
-            >
-              Live prices currently cover NSW. Search a NSW suburb to compare stations.
-            </p>
-          ) : null}
-
           {tab !== "trends" ? (
             <MapFilterRow
               fuelType={fuelType}
-              sortBy={sortBy}
-              radiusKm={radiusKm}
               filters={prefs.filters}
               discounts={prefs.discounts}
               onFuelTypeChange={(code) => {
@@ -1354,14 +1323,6 @@ export function FuelMapApp({
                   : fuelType;
                 setFuelType(fuel);
                 setPrefs(writePrefs({ fuelType: fuel }));
-              }}
-              onSortChange={(value) => {
-                setSortBy(value);
-                setPrefs(writePrefs({ sortBy: value }));
-              }}
-              onRadiusChange={(value) => {
-                setRadiusKm(value);
-                setPrefs(writePrefs({ radiusKm: value }));
               }}
               onFiltersChange={(filters) => setPrefs(writePrefs({ filters }))}
               onDiscountsChange={(discounts) =>
@@ -1386,18 +1347,40 @@ export function FuelMapApp({
               data-testid="station-list-panel"
               className="flex h-full min-h-0 flex-col overflow-hidden px-3 pt-2"
             >
-              <h2 className="mb-2 text-sm font-medium">Stations in view</h2>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-medium">Stations in view</h2>
+                <div className="flex gap-1">
+                  {(
+                    [
+                      ["price", "Price"],
+                      ["distance", "Near"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      data-testid={`sort-${value}`}
+                      className={cn(
+                        "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 font-mono text-[11px] font-semibold",
+                        sortBy === value
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border",
+                      )}
+                      onClick={() => {
+                        setSortBy(value);
+                        setPrefs(writePrefs({ sortBy: value }));
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-3 touch-pan-y">
                 {stations.length === 0 && snapshots.length === 0 && !snapshotError ? (
                   <StationListSkeleton />
                 ) : null}
                 {stations.length === 0 && (snapshots.length > 0 || snapshotError) ? (
-                  outsideActiveCoverage && !snapshotError ? (
-                    <EmptySearchState
-                      outsideNsw
-                      locationLabel={location}
-                    />
-                  ) : (
                   <div
                     data-testid="list-empty-state"
                     className="rounded-2xl border border-border px-3 py-4"
@@ -1453,7 +1436,6 @@ export function FuelMapApp({
                       )}
                     </div>
                   </div>
-                  )
                 ) : null}
                 {stations.map((station) => (
                   <StationCard
@@ -1723,13 +1705,6 @@ export function FuelMapApp({
                     </div>
                   ) : null}
                 </div>
-              ) : outsideActiveCoverage && snapshots.length > 0 && bounds ? (
-                <p
-                  data-testid="map-coverage-hint"
-                  className="rounded-xl px-1.5 py-2 text-xs text-muted-foreground"
-                >
-                  No NSW stations in view — search a NSW suburb or use List for popular picks.
-                </p>
               ) : (
                 <p className="rounded-xl px-1.5 py-2 text-sm text-muted-foreground">
                   {snapshots.length === 0 || !bounds

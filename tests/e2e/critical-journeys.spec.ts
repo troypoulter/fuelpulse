@@ -80,6 +80,7 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(page.getByRole("option", { name: /Sydney NSW/i })).toBeVisible();
     await expect(page.getByRole("option", { name: /Perth WA/i })).toBeVisible();
     await page.getByRole("option", { name: /Melbourne VIC/i }).click();
+    await expect(page.getByTestId("coverage-note")).toHaveCount(0);
     await expect(input).toHaveValue(/Melbourne/i);
     await expect(input).not.toBeFocused();
 
@@ -92,20 +93,31 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(page.getByRole("heading", { name: "Coles Express Parramatta" })).toBeVisible();
   });
 
-  test("filter pills apply True Price discounts and brand filters", async ({
+  test("filter pills apply rewards discounts and brand filters", async ({
     page,
   }) => {
     test.setTimeout(45_000);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
+    await expect(page.getByTestId("coverage-note")).toHaveCount(0);
     await assertRowFitsWithoutScroll(page.getByTestId("map-filter-row"));
+    await expect(
+      page.locator("[data-testid$='-value']").evaluateAll((nodes) =>
+        nodes.every(
+          (node) =>
+            (node as HTMLElement).scrollWidth <= (node as HTMLElement).clientWidth + 1,
+        ),
+      ),
+    ).resolves.toBe(true);
     const before = await page.getByTestId("cheapest-nearby").locator("p.text-sm").innerText();
 
-    await page.getByTestId("filter-pill-true-price").click({ force: true });
+    await page.getByTestId("filter-pill-rewards").click({ force: true });
+    await page.getByTestId("discount-enabled-on").click({ force: true });
     await page.getByTestId("discount-preset-woolworths").click({ force: true });
     await page.getByTestId("discount-preset-motoring").click({ force: true });
-    await page.getByTestId("filter-pill-true-price").click({ force: true });
+    await page.getByTestId("filter-pill-rewards").click({ force: true });
+    await expect(page.getByTestId("filter-pill-rewards-value")).toHaveText("On");
     await expect(page.getByTestId("true-price-indicator")).toBeVisible();
     await expect
       .poll(async () => page.getByTestId("cheapest-nearby").locator("p.text-sm").innerText())

@@ -117,7 +117,7 @@ test.describe("bug hunt r2 — data surfaces", () => {
       await expect(page.getByTestId("list-tab-panel")).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.getByTestId("filter-pill-sort")).toContainText("Near");
+      await expect(page.getByTestId("sort-distance")).toHaveClass(/bg-foreground/);
     });
   });
 

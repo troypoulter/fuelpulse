@@ -40,8 +40,8 @@ export async function pickFuelType(page: Page, code: string) {
 }
 
 export async function pickSort(page: Page, sort: "price" | "distance") {
-  await page.getByTestId("filter-pill-sort").click({ force: true });
-  await page.getByTestId(`filter-sort-${sort}`).click({ force: true });
+  await page.getByTestId("tab-list").click({ force: true });
+  await page.getByTestId(`sort-${sort}`).click({ force: true });
 }
 
 export async function pickTrendsDays(page: Page, days: 30 | 90) {

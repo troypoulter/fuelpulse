@@ -3,12 +3,9 @@ import { cn } from "@/lib/utils";
 import { DISCOUNT_PRESETS, type DiscountSettings } from "@/lib/discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filters";
 import {
-  RADIUS_KM_OPTIONS,
   brandFilterLabel,
   hoursFilterLabel,
-  radiusFilterLabel,
-  sortFilterLabel,
-  truePriceFilterLabel,
+  rewardsFilterLabel,
 } from "@/lib/filter-labels";
 import {
   FilterPickerOption,
@@ -19,25 +16,17 @@ const MAP_FUEL_CODES = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const
 
 export function MapFilterRow({
   fuelType,
-  sortBy,
-  radiusKm,
   filters,
   discounts,
   onFuelTypeChange,
-  onSortChange,
-  onRadiusChange,
   onFiltersChange,
   onDiscountsChange,
   className,
 }: {
   fuelType: string;
-  sortBy: string;
-  radiusKm: number;
   filters: StationFilterState;
   discounts: DiscountSettings;
   onFuelTypeChange: (fuel: string) => void;
-  onSortChange: (sort: "price" | "distance") => void;
-  onRadiusChange: (radiusKm: number) => void;
   onFiltersChange: (filters: StationFilterState) => void;
   onDiscountsChange: (discounts: DiscountSettings) => void;
   className?: string;
@@ -63,7 +52,7 @@ export function MapFilterRow({
   return (
     <div
       data-testid="map-filter-row"
-      className={cn("flex items-stretch gap-1 pb-0.5", className)}
+      className={cn("flex items-stretch gap-0.5 pb-0.5", className)}
     >
       <FilterPickerPill
         testId="filter-pill-fuel"
@@ -83,55 +72,6 @@ export function MapFilterRow({
             }}
           >
             <span className="font-mono tabular-nums">{code}</span>
-          </FilterPickerOption>
-        ))}
-      </FilterPickerPill>
-
-      <FilterPickerPill
-        testId="filter-pill-sort"
-        label="Sort"
-        value={sortFilterLabel(sortBy)}
-        open={openPill === "sort"}
-        onOpenChange={(next) => (next ? open("sort") : close())}
-      >
-        {(
-          [
-            ["price", "Cheapest"],
-            ["distance", "Closest"],
-          ] as const
-        ).map(([value, label]) => (
-          <FilterPickerOption
-            key={value}
-            testId={`filter-sort-${value}`}
-            selected={sortBy === value}
-            onSelect={() => {
-              onSortChange(value);
-              close();
-            }}
-          >
-            {label}
-          </FilterPickerOption>
-        ))}
-      </FilterPickerPill>
-
-      <FilterPickerPill
-        testId="filter-pill-radius"
-        label="Range"
-        value={radiusFilterLabel(radiusKm)}
-        open={openPill === "radius"}
-        onOpenChange={(next) => (next ? open("radius") : close())}
-      >
-        {RADIUS_KM_OPTIONS.map((value) => (
-          <FilterPickerOption
-            key={value}
-            testId={`filter-radius-${value}`}
-            selected={radiusKm === value}
-            onSelect={() => {
-              onRadiusChange(value);
-              close();
-            }}
-          >
-            {value} km
           </FilterPickerOption>
         ))}
       </FilterPickerPill>
@@ -205,12 +145,12 @@ export function MapFilterRow({
       </FilterPickerPill>
 
       <FilterPickerPill
-        testId="filter-pill-true-price"
-        label="True"
-        value={truePriceFilterLabel(discounts)}
+        testId="filter-pill-rewards"
+        label="Rewards"
+        value={rewardsFilterLabel(discounts)}
         active={discounts.enabled}
-        open={openPill === "true-price"}
-        onOpenChange={(next) => (next ? open("true-price") : close())}
+        open={openPill === "rewards"}
+        onOpenChange={(next) => (next ? open("rewards") : close())}
       >
         <FilterPickerOption
           testId="discount-enabled-off"
@@ -220,17 +160,17 @@ export function MapFilterRow({
             close();
           }}
         >
-          Off
+          Off — list price
         </FilterPickerOption>
         <FilterPickerOption
           testId="discount-enabled-on"
-          selected={discounts.enabled && discounts.presets.length === 0}
+          selected={discounts.enabled}
           onSelect={() => {
-            onDiscountsChange({ ...discounts, enabled: true, presets: [] });
+            onDiscountsChange({ ...discounts, enabled: true, presets: discounts.presets });
             close();
           }}
         >
-          On (no presets)
+          On — after rewards
         </FilterPickerOption>
         {DISCOUNT_PRESETS.map((preset) => (
           <FilterPickerOption

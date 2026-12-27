@@ -16,6 +16,7 @@ for (const viewport of viewports) {
       await page.getByRole("button", { name: "List" }).click();
       await page.getByTestId("station-card").first().click();
       await expect(page.getByTestId("station-sheet")).toBeVisible();
+      await expect(page.getByTestId("bottom-tab-bar")).toBeHidden();
 
       const layout = await page.evaluate(() => {
         const footer = document.querySelector('[data-testid="station-sheet-footer"]');

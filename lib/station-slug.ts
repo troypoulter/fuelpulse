@@ -20,9 +20,26 @@ export function hasSameOriginReferrer(): boolean {
 export function seedStationPageHistory(parentHref: string): void {
   if (typeof window === "undefined") return;
   if (hasSameOriginReferrer()) return;
-  if (window.history.length > 1) return;
   const current = `${window.location.pathname}${window.location.search}`;
   if (current === parentHref) return;
-  window.history.replaceState(window.history.state, "", parentHref);
-  window.history.pushState(window.history.state, "", current);
+  const state =
+    typeof window.history.state === "object" && window.history.state
+      ? window.history.state
+      : {};
+  if (
+    (state as { fuelpulseStationHistorySeeded?: boolean })
+      .fuelpulseStationHistorySeeded
+  ) {
+    return;
+  }
+  window.history.replaceState(
+    { ...state, fuelpulseStationHistorySeeded: true },
+    "",
+    parentHref,
+  );
+  window.history.pushState(
+    { fuelpulseStationHistorySeeded: true },
+    "",
+    current,
+  );
 }

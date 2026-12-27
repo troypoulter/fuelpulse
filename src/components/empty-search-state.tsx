@@ -12,6 +12,7 @@ import {
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/search-defaults";
 import { appSearch, sydneyAppSearch } from "@/lib/url-state";
 import { analytics } from "@/src/lib/analytics";
+import { StatusPanel } from "@/src/components/status-panel";
 
 export function EmptySearchState({
   outsideNsw,
@@ -28,26 +29,25 @@ export function EmptySearchState({
   }, [ready]);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border bg-white px-5 py-8 text-center shadow-sm">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#007DFC]">
-        <MapPinned className="h-6 w-6" />
-      </div>
-      <div className="space-y-2">
-        <h2 className="text-2xl font-semibold tracking-tight">
-          {outsideNsw
-            ? "NSW is currently supported"
-            : "No fuel stations found nearby"}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {outsideNsw
-            ? `${
-                !locationLabel || locationLabel === "Near you"
-                  ? "Your current location is outside"
-                  : `${locationLabel} is outside`
-              } New South Wales, which is the area Fuel Pulse currently covers. You can explore Sydney prices now, or pick another NSW suburb.`
-            : "Try a larger radius, search another NSW suburb, or jump straight to Sydney prices."}
-        </p>
-      </div>
+    <StatusPanel
+      icon={MapPinned}
+      title={
+        outsideNsw
+          ? "NSW is currently supported"
+          : "No fuel stations found nearby"
+      }
+      description={
+        outsideNsw
+          ? `${
+              !locationLabel || locationLabel === "Near you"
+                ? "Your current location is outside"
+                : `${locationLabel} is outside`
+            } New South Wales, which is the area Fuel Pulse currently covers. You can explore Sydney prices now, or pick another NSW suburb.`
+          : "Try a larger radius, search another NSW suburb, or jump straight to Sydney prices."
+      }
+      className="max-w-xl px-5 py-8"
+      testId="empty-search-state"
+    >
       <Link
         to="/search"
         search={sydneyAppSearch()}
@@ -59,7 +59,7 @@ export function EmptySearchState({
         <Navigation className="mr-1 h-4 w-4" />
         Explore Sydney
       </Link>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex w-full flex-wrap justify-center gap-2">
         {POPULAR_NSW_SEARCHES.map((item) => {
           const match = ready ? resolvePopularSearch(item.query) : undefined;
           if (!match) return null;
@@ -75,7 +75,7 @@ export function EmptySearchState({
                 tank: DEFAULT_SEARCH_FILTERS.tankSize,
                 sort: DEFAULT_SEARCH_FILTERS.sortBy,
               })}
-              className="rounded-full border bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-[#007DFC] hover:text-[#007DFC]"
+              className="fuel-choice-chip inline-flex min-h-11 items-center rounded-full border border-border bg-muted/50 px-3 text-sm font-medium text-foreground hover:border-foreground"
               onClick={() =>
                 analytics.suburbSearched({
                   source: "quick_pick",
@@ -88,6 +88,6 @@ export function EmptySearchState({
           );
         })}
       </div>
-    </div>
+    </StatusPanel>
   );
 }

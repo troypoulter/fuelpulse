@@ -85,8 +85,7 @@ export function InstallPrompt() {
           </p>
           <Button
             type="button"
-            size="sm"
-            className="h-7 shrink-0 rounded-full px-3 text-xs"
+            className="h-11 shrink-0 rounded-full px-4 text-xs"
             onClick={() => {
               void install();
             }}
@@ -102,7 +101,7 @@ export function InstallPrompt() {
       <button
         type="button"
         aria-label="Dismiss install prompt"
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
         onClick={dismiss}
       >
         <X className="h-3.5 w-3.5" />

@@ -466,6 +466,31 @@ body[style] {
   background: hsl(var(--card)) !important;
 }
 
+.maplibregl-ctrl-group button {
+  width: 44px !important;
+  height: 44px !important;
+}
+
+.fuel-focus-ring:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px hsl(var(--background)),
+    0 0 0 4px hsl(var(--ring));
+}
+
+.fuel-choice-chip:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px hsl(var(--background)),
+    0 0 0 4px hsl(var(--ring));
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .fuel-map-fuel-chips {
+    display: none;
+  }
+}
+
 .dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1);
 }
@@ -477,6 +502,7 @@ body[style] {
 .maplibregl-ctrl-bottom-left,
 .maplibregl-ctrl-bottom-right {
   bottom: calc(var(--fuel-bottom-chrome, 8.5rem) + 0.5rem) !important;
+  z-index: 50;
 }
 
 @media (min-width: 768px) {

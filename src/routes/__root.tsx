@@ -39,6 +39,7 @@ export const Route = createRootRoute({
           name: "apple-mobile-web-app-status-bar-style",
           content: "black-translucent",
         },
+        { name: "theme-color", content: "#fafafa" },
         { name: "apple-mobile-web-app-title", content: "FuelPulse" },
         { name: "application-name", content: "FuelPulse" },
       ],

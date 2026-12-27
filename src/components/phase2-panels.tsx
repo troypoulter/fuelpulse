@@ -392,7 +392,7 @@ export function PriceCycleSheet({
               type="button"
               data-testid={`trends-days-${value}`}
               className={cn(
-                "rounded-full border px-2.5 py-1 font-mono text-xs tabular-nums",
+                "fuel-focus-ring inline-flex min-h-11 items-center rounded-full border px-2.5 font-mono text-xs tabular-nums",
                 days === value ? "border-foreground bg-foreground text-background" : "border-border",
               )}
               onClick={() => {
@@ -415,9 +415,15 @@ export function PriceCycleSheet({
         )}
       >
         {loading ? (
-          <p data-testid="cycle-loading" className="mb-2 text-xs text-muted-foreground">
-            Loading history…
-          </p>
+          <div
+            data-testid="cycle-loading"
+            className="mb-3 space-y-2"
+            aria-busy="true"
+            aria-label="Loading price history"
+          >
+            <div className="h-4 w-2/3 max-w-xs animate-pulse rounded bg-muted" />
+            <div className="h-32 w-full animate-pulse rounded-xl bg-muted/80" />
+          </div>
         ) : null}
         {empty ? (
           <p data-testid="cycle-empty" className="mb-2 text-sm text-muted-foreground">

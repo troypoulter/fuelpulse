@@ -148,6 +148,7 @@ export function SuburbSearch({
           open && options[activeIndex] ? `${listId}-${activeIndex}` : undefined
         }
         placeholder={placeholder}
+        aria-label={placeholder}
         className={cn(
           "h-11 bg-transparent pl-9 text-base shadow-none",
           variant === "embedded"

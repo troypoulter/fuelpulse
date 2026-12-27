@@ -160,7 +160,7 @@ test.describe("Fuel Pulse critical journeys", () => {
     });
   });
 
-  test("station sheet on mobile shows price tiles, freshness, chart, and station details", async ({
+  test("station sheet on mobile shows local comparison, fuel tiles, and details link", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -169,22 +169,18 @@ test.describe("Fuel Pulse critical journeys", () => {
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("station-local-comparison")).toBeVisible();
     await expect(sheet.getByTestId("station-fuel-prices")).toBeVisible();
     await expect(
       sheet.getByTestId("station-fuel-prices").getByTestId("fuel-freshness").first(),
     ).toBeVisible();
-    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(sheet.getByTestId("station-history-stats")).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(sheet.getByTestId("station-history-stats")).toContainText(/Avg|Average/);
+    await expect(sheet.getByTestId("station-hours-schedule")).not.toBeVisible();
+    await expect(sheet.getByTestId("station-open-trends")).toBeVisible();
     const details = sheet.getByRole("link", { name: "Station details" });
     await expect(details).toHaveAttribute("href", /\/stations\/\d+/);
   });
 
-  test("station sheet on desktop shows price tiles and price cycle chart", async ({
+  test("station sheet on desktop shows local comparison and fuel tiles", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -193,10 +189,8 @@ test.describe("Fuel Pulse critical journeys", () => {
     await page.getByTestId("cheapest-nearby").click();
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("station-local-comparison")).toBeVisible();
     await expect(sheet.getByTestId("station-fuel-prices")).toBeVisible();
-    await expect(sheet.getByTestId("price-cycle-chart")).toBeVisible({
-      timeout: 15_000,
-    });
     await expect(sheet.getByRole("link", { name: "Station details" })).toBeVisible();
   });
 

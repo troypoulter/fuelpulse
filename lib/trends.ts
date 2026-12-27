@@ -59,7 +59,6 @@ export async function getPriceTrends(options: {
   region?: string | null;
   lat?: number | null;
   lng?: number | null;
-  price?: number | null;
 }): Promise<{ payload: TrendsPayload; etag: string }> {
   const days = options.days === 30 ? 30 : 90;
   const region = resolveRequestRegion({
@@ -68,7 +67,7 @@ export async function getPriceTrends(options: {
     lng: options.lng,
     state: options.state,
   });
-  const cacheKey = `${region.key}|${options.fuelType}|${days}|${options.price ?? ""}`;
+  const cacheKey = `${region.key}|${options.fuelType}|${days}`;
   const cached = memoryCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return { payload: cached.payload, etag: cached.etag };
@@ -91,7 +90,7 @@ export async function getPriceTrends(options: {
         high: Math.round(statsRaw.high * 10) / 10,
       }
     : null;
-  const comparePrice = options.price ?? statsRaw?.latestMedian ?? null;
+  const comparePrice = statsRaw?.latestMedian ?? null;
   const verdict =
     statsRaw && comparePrice != null
       ? priceVerdict({

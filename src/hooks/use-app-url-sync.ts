@@ -1,9 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
+import { appUrlStateToNavigateSearch } from "@/lib/app-url-router-search";
 import {
   appUrlStateFromRuntime,
   parseAppUrlSearch,
   serializeAppUrlSearch,
+  type AppUrlState,
 } from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
@@ -36,7 +38,7 @@ export type UrlCommitOptions = {
 function searchPayloadForNavigate(
   snapshot: RuntimeUrlSnapshot,
   includeViewport: boolean,
-) {
+): AppUrlState {
   const runtime = appUrlStateFromRuntime(snapshot);
   const serialized = {
     ...serializeAppUrlSearch(runtime),
@@ -73,7 +75,9 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
         skipUrlReconcileRef.current = true;
         void navigate({
           to: routePath,
-          search,
+          search: appUrlStateToNavigateSearch(
+            search,
+          ) as unknown as AppUrlState,
           replace: options.mode !== "push",
         });
       };

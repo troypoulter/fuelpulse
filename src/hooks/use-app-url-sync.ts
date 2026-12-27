@@ -1,10 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
-import {
-  appUrlStateFromRuntime,
-  parseAppUrlSearch,
-  serializeAppUrlSearch,
-} from "@/lib/url-state";
+import { appUrlStateFromRuntime, serializeAppUrlSearch } from "@/lib/url-state";
 import type { AppTab } from "@/lib/url-state";
 import type { StationFilterState } from "@/lib/station-filters";
 
@@ -34,18 +30,20 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
   const debounceRef = useRef<number | null>(null);
   const lastSerializedRef = useRef<string>("");
   const sheetPushedRef = useRef(false);
+  const skipUrlReconcileRef = useRef(false);
 
   const commit = useCallback(
     (snapshot: RuntimeUrlSnapshot, mode: UrlCommitMode) => {
-      const search = serializeAppUrlSearch(appUrlStateFromRuntime(snapshot));
-      const serialized = JSON.stringify(search);
+      const fullSearch = appUrlStateFromRuntime(snapshot);
+      const serialized = JSON.stringify(serializeAppUrlSearch(fullSearch));
 
       const run = () => {
         if (serialized === lastSerializedRef.current) return;
         lastSerializedRef.current = serialized;
+        skipUrlReconcileRef.current = true;
         void navigate({
           to: routePath,
-          search: parseAppUrlSearch(search),
+          search: fullSearch,
           replace: mode !== "push",
         });
       };
@@ -89,5 +87,6 @@ export function useAppUrlNavigation(routePath: "/" | "/search") {
     markSheetPushed,
     closeSheetWithHistory,
     seedSerialized,
+    skipUrlReconcileRef,
   };
 }

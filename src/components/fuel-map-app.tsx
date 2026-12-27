@@ -194,8 +194,13 @@ export function FuelMapApp({
   urlState?: AppUrlState;
   routePath?: "/" | "/search";
 }) {
-  const { commit, markSheetPushed, closeSheetWithHistory, seedSerialized } =
-    useAppUrlNavigation(routePath);
+  const {
+    commit,
+    markSheetPushed,
+    closeSheetWithHistory,
+    seedSerialized,
+    skipUrlReconcileRef,
+  } = useAppUrlNavigation(routePath);
   const viewportFromUrl = urlStateHasViewport(urlState);
   const [prefs, setPrefs] = useState<FuelPrefs>(DEFAULT_PREFS);
   const [lat, setLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
@@ -703,6 +708,10 @@ export function FuelMapApp({
 
   const urlStateRevision = useRef<string | null>(null);
   useEffect(() => {
+    if (skipUrlReconcileRef.current) {
+      skipUrlReconcileRef.current = false;
+      return;
+    }
     const incoming = serializeAppUrlSearch(urlState);
     const revision = JSON.stringify(incoming);
     if (urlStateRevision.current === revision) return;

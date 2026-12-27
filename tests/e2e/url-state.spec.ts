@@ -39,11 +39,7 @@ test.describe("Shareable URL state", () => {
       "/search?lat=-33.8930404&lng=151.2765367&fuel=E10&q=Bondi%20NSW%202026",
     );
     await waitForMap(page);
-    await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
-      timeout: 20_000,
-    });
-
-    await page.locator(".fuel-price-pill").first().click();
+    await page.getByTestId("cheapest-nearby").click();
     await expect(page.getByTestId("station-sheet")).toBeVisible();
     await expect(page).toHaveURL(/station=\d+/);
 

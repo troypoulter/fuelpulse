@@ -8,6 +8,13 @@
       "when": 1798267703341,
       "tag": "0000_multi_state_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1766809200000,
+      "tag": "0001_prices_state_updated_idx",
+      "breakpoints": true
     }
   ]
 }

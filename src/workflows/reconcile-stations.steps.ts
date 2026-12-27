@@ -1,9 +1,7 @@
 import { FatalError, RetryableError } from "workflow";
 import { fuelAdapters } from "@/lib/fuelApi/adapters";
-import { RECONCILE_PERSIST_CHUNK_SIZE } from "@/lib/fuelApi/reconcile-workflow";
-import { chunkArray } from "@/lib/chunk";
 import { errorMessage, isTransientError } from "@/lib/retry";
-import type { FeedSnapshot } from "@/lib/fuelApi/types";
+import type { FeedPrice, FeedStation } from "@/lib/fuelApi/types";
 import {
   countActiveStationsForSource,
   deactivateMissingStations,
@@ -48,25 +46,33 @@ export async function countActiveStationsStep(source: string) {
   return countActiveStationsForSource(source);
 }
 
-export async function persistSnapshotStep(snapshot: FeedSnapshot) {
+export async function upsertStationsChunkStep(stations: FeedStation[]) {
   "use step";
-  for (const batch of chunkArray(snapshot.stations, RECONCILE_PERSIST_CHUNK_SIZE)) {
-    await upsertStations(batch);
-  }
-  for (const batch of chunkArray(snapshot.prices, RECONCILE_PERSIST_CHUNK_SIZE)) {
-    await persistPriceChanges(batch);
-  }
-  const tomorrowRows = snapshot.tomorrowPrices ?? [];
-  for (const batch of chunkArray(tomorrowRows, RECONCILE_PERSIST_CHUNK_SIZE)) {
-    await persistTomorrowPrices(batch);
-  }
-  if (snapshot.source === "wa_fuelwatch") {
-    await pruneExpiredTomorrowPrices("WA");
-    if (tomorrowRows.length > 0) {
-      await pruneWithdrawnTomorrowPrices("WA", tomorrowRows);
-    }
-  }
-  return { stations: snapshot.stations.length, prices: snapshot.prices.length };
+  await upsertStations(stations);
+  return { count: stations.length };
+}
+
+export async function persistPriceChangesChunkStep(prices: FeedPrice[]) {
+  "use step";
+  return persistPriceChanges(prices);
+}
+
+export async function persistTomorrowPricesChunkStep(prices: FeedPrice[]) {
+  "use step";
+  return persistTomorrowPrices(prices);
+}
+
+export async function pruneExpiredTomorrowPricesStep(state = "WA") {
+  "use step";
+  return pruneExpiredTomorrowPrices(state);
+}
+
+export async function pruneWithdrawnTomorrowPricesStep(options: {
+  state: string;
+  rows: FeedPrice[];
+}) {
+  "use step";
+  return pruneWithdrawnTomorrowPrices(options.state, options.rows);
 }
 
 export async function pruneUnreportedFuelsChunkStep(reports: StationReportedFuels[]) {

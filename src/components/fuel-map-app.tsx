@@ -230,6 +230,12 @@ export function FuelMapApp({
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const pendingStationFromUrlRef = useRef<number | undefined>(urlState.station);
+  const tabRef = useRef(tab);
+  const sheetRef = useRef(sheet);
+  useEffect(() => {
+    tabRef.current = tab;
+    sheetRef.current = sheet;
+  }, [tab, sheet]);
   const skipGeoFromUrlRef = useRef(viewportFromUrl);
   useEffect(() => {
     snapshotsRef.current = snapshots;
@@ -719,24 +725,27 @@ export function FuelMapApp({
           : current.discounts,
       }),
     );
-    if (urlState.station != null && tab === "map") {
+    if (urlState.station != null && tabRef.current === "map") {
       pendingStationFromUrlRef.current = urlState.station;
     } else {
       pendingStationFromUrlRef.current = undefined;
-      if (urlState.station == null && sheet === "station") {
+      if (urlState.station == null && sheetRef.current === "station") {
         setSheet("none");
       }
     }
-  }, [urlState, buildUrlSnapshot, sheet, tab]);
+    // Reconcile only when the router search changes, not when local tab/sheet drifts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- buildUrlSnapshot reads runtime state
+  }, [urlState]);
 
   useEffect(() => {
+    if (tab !== "map") return;
     const pending = pendingStationFromUrlRef.current;
     if (pending == null) return;
     if (!snapshotById.has(pending)) return;
     setSelectedId(pending);
     setSheet("station");
     pendingStationFromUrlRef.current = undefined;
-  }, [snapshotById]);
+  }, [snapshotById, tab]);
 
   const prevTabForUrlRef = useRef<AppTab>(tab);
   const prevStationForUrlRef = useRef<number | null>(null);
@@ -1024,7 +1033,7 @@ export function FuelMapApp({
   };
 
   const closeSheet = () => {
-    if (closeSheetWithHistory()) return;
+    closeSheetWithHistory();
     setSheet("none");
   };
 
@@ -1279,7 +1288,7 @@ export function FuelMapApp({
         </div>
       </div>
 
-      {tab !== "map" && renderedSheet === "none" ? (
+      {tab !== "map" && sheet === "none" ? (
         <div
           data-testid={`${tab}-tab-panel`}
           className="absolute inset-x-0 z-40 overflow-hidden bg-background"

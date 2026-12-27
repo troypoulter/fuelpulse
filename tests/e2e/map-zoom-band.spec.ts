@@ -31,7 +31,13 @@ async function markerCounts(page: import("@playwright/test").Page) {
         }).length;
       }
     }
-    const dataLen = m.getSource("stations").serialize?.().data?.features?.length ?? 0;
+    let dataLen = 0;
+    try {
+      const src = m.getSource("stations");
+      dataLen = src?.serialize?.().data?.features?.length ?? 0;
+    } catch {
+      dataLen = 0;
+    }
     return {
       zoom: m.getZoom(),
       dataLen,
@@ -42,6 +48,23 @@ async function markerCounts(page: import("@playwright/test").Page) {
   });
 }
 
+function visibleMarkerTotal(counts: NonNullable<Awaited<ReturnType<typeof markerCounts>>>) {
+  return (counts.renderedVector ?? 0) + counts.clusters + counts.pills;
+}
+
+async function waitForVisibleMarkers(page: import("@playwright/test").Page) {
+  await expect
+    .poll(
+      async () => {
+        const counts = await markerCounts(page);
+        if (!counts || counts.dataLen === 0) return 0;
+        return visibleMarkerTotal(counts);
+      },
+      { timeout: 45_000 },
+    )
+    .toBeGreaterThan(0);
+}
+
 async function setZoom(page: import("@playwright/test").Page, zoom: number) {
   await page.evaluate((target) => {
     const host = document.querySelector('[data-testid="station-map"]') as
@@ -49,7 +72,19 @@ async function setZoom(page: import("@playwright/test").Page, zoom: number) {
       | null;
     host?.__fuelMap?.easeTo({ zoom: target, duration: 0 });
   }, zoom);
-  await page.waitForTimeout(1200);
+  await expect
+    .poll(async () => (await markerCounts(page))?.zoom ?? 0, { timeout: 10_000 })
+    .toBeCloseTo(zoom, 1);
+  await expect
+    .poll(
+      async () => {
+        const counts = await markerCounts(page);
+        if (!counts || counts.dataLen === 0) return 0;
+        return visibleMarkerTotal(counts);
+      },
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
 }
 
 test.describe("map zoom band regression", () => {
@@ -60,16 +95,14 @@ test.describe("map zoom band regression", () => {
   }) => {
     await page.goto(BONDI_SEARCH);
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({ timeout: 45_000 });
-    await page.waitForTimeout(4000);
+    await waitForVisibleMarkers(page);
 
     for (const zoom of [10, 11.5, 12, 11]) {
       await setZoom(page, zoom);
       const counts = await markerCounts(page);
       expect(counts).toBeTruthy();
       expect(counts!.dataLen).toBeGreaterThan(0);
-      const visible =
-        (counts!.renderedVector ?? 0) + counts!.clusters + counts!.pills;
-      expect(visible).toBeGreaterThan(0);
+      expect(visibleMarkerTotal(counts!)).toBeGreaterThan(0);
     }
   });
 });

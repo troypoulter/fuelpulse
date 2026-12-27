@@ -88,10 +88,13 @@ type ClusterMarkerRecord = {
 };
 
 function getStationsSource(map: MapLibreMap): GeoJSONSource | null {
-  if (!map.isStyleLoaded()) return null;
-  const source = map.getSource("stations");
-  if (!source || source.type !== "geojson") return null;
-  return source as GeoJSONSource;
+  try {
+    const source = map.getSource("stations");
+    if (!source || source.type !== "geojson") return null;
+    return source as GeoJSONSource;
+  } catch {
+    return null;
+  }
 }
 
 function geoJsonFeatureCount(map: MapLibreMap): number {
@@ -360,8 +363,12 @@ function applyClusterVisuals(
   map: MapLibreMap,
   thresholds: { q1: number; median: number },
 ) {
-  if (!map.isStyleLoaded() || !map.getLayer("clusters")) return;
-  map.setPaintProperty("clusters", "circle-color", clusterToneColor(thresholds));
+  try {
+    if (!map.getLayer("clusters")) return;
+    map.setPaintProperty("clusters", "circle-color", clusterToneColor(thresholds));
+  } catch {
+    // style reload in progress
+  }
 }
 
 function createClusterBadge(minPrice: number, count: number) {
@@ -886,7 +893,13 @@ export function StationMap({
   const syncClusterMarkers = (map: MapLibreMap) => {
     const zoom = map.getZoom();
     const existing = clusterMarkersRef.current;
-    if (!showVectorStationMarkers(zoom) || !map.isStyleLoaded() || !map.getLayer("clusters")) {
+    let hasClusterLayer = false;
+    try {
+      hasClusterLayer = Boolean(map.getLayer("clusters"));
+    } catch {
+      return;
+    }
+    if (!showVectorStationMarkers(zoom) || !hasClusterLayer) {
       for (const record of existing.values()) record.marker.remove();
       existing.clear();
       return;

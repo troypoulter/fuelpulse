@@ -16,6 +16,7 @@ import { pageNotFoundHead } from "@/lib/seo";
 import { InstallPrompt } from "@/src/components/install-prompt";
 import { OfflineBanner } from "@/src/components/offline-banner";
 import { fetchCommitSha } from "@/src/server/fuel";
+import { usesMapShellLayout } from "@/lib/map-shell";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { appSearch } from "@/lib/url-state";
 import appCss from "@/src/styles.css?url";
@@ -91,18 +92,14 @@ function RootError({ reset }: ErrorComponentProps) {
   );
 }
 
-function isMapShellPath(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/search" ||
-    pathname.startsWith("/stations/")
-  );
-}
-
 function RootComponent() {
   const { commitSha } = Route.useLoaderData();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const mapFirst = isMapShellPath(pathname);
+  const { pathname, mapFirst } = useRouterState({
+    select: (state) => ({
+      pathname: state.location.pathname,
+      mapFirst: usesMapShellLayout(state.location.pathname, state.matches),
+    }),
+  });
   const analyticsPage = pathname === "/analytics";
 
   return (

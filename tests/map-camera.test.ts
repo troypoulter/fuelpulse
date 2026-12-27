@@ -25,6 +25,17 @@ describe("map camera padding and pin stacking", () => {
     expect(mapCameraPadding({ width: 1280, height: 800 }).bottom).toBe(132);
   });
 
+  it("adds bottom padding when the station sheet covers the map on phones", () => {
+    const closed = mapCameraPadding({ width: 390, height: 844 });
+    const open = mapCameraPadding(
+      { width: 390, height: 844 },
+      { stationSheetOpen: true },
+    );
+    expect(open.bottom).toBeGreaterThan(600);
+    expect(open.top).toBeLessThan(closed.top);
+    expect(open.top + open.bottom).toBeLessThanOrEqual(844 - 96);
+  });
+
   it("stacks selected pins above cheapest pins and neighbours", () => {
     expect(pinPriority({ selected: true, cheapest: true })).toBe(3);
     expect(pinPriority({ cheapest: true })).toBe(2);

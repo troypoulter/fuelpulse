@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import postcodeRows from "../src/data/au-postcodes.json";
 import {
   boundsForPostcodeMatch,
+  getAllPostcodes,
   loadPostcodes,
+  measureSearchThroughput,
   postcodesReady,
   resolvePopularSearch,
   searchPostcodes,
@@ -45,7 +47,12 @@ describe("Australian postcode data", () => {
     expect(bySuburb[0]?.state).toBe("NSW");
     expect(bySuburb[0]?.postcode).toBe("2077");
 
+    const byPrefix = searchPostcodes("Horns");
+    expect(byPrefix[0]?.suburb).toBe("Hornsby");
+    expect(byPrefix[0]?.postcode).toBe("2077");
+
     const byPostcode = searchPostcodes("2077");
+    expect(byPostcode[0]?.suburb).toBe("Hornsby");
     expect(byPostcode.some((row) => row.suburb === "Hornsby")).toBe(true);
     expect(byPostcode.every((row) => row.postcode.startsWith("2077"))).toBe(true);
   });
@@ -72,6 +79,58 @@ describe("Australian postcode data", () => {
     expect(parramatta.lng).toBeGreaterThanOrEqual(bounds.minLng);
     expect(parramatta.lng).toBeLessThanOrEqual(bounds.maxLng);
     expect(bounds.maxLat - bounds.minLat).toBeGreaterThan(0.04);
+  });
+
+  it("keeps indexed suburb search fast on repeated keystroke-like queries", async () => {
+    const queries = [
+      "Pa",
+      "Par",
+      "Parr",
+      "Parra",
+      "Parramatta",
+      "Sy",
+      "Syd",
+      "Sydney",
+      "Ho",
+      "Hor",
+      "Horn",
+      "Horns",
+      "Hornsby",
+      "20",
+      "207",
+      "2077",
+      "Mel",
+      "Melb",
+      "Melbourne",
+      "Bon",
+      "Bondi",
+    ];
+
+    const fullScanStart = performance.now();
+    for (const q of queries) {
+      const trimmed = q.trim();
+      const numeric = /^\d+$/.test(trimmed);
+      const normalized = trimmed.toLowerCase();
+      getAllPostcodes()
+        .map((row) => ({
+          row,
+          score:
+            numeric
+              ? row.postcode.startsWith(trimmed)
+                ? 1
+                : -1
+              : row.suburb.toLowerCase().includes(normalized)
+                ? 1
+                : -1,
+        }))
+        .filter((entry) => entry.score >= 0)
+        .slice(0, 8);
+    }
+    const fullScanMs = performance.now() - fullScanStart;
+
+    const { totalMs: indexedMs } = await measureSearchThroughput(queries);
+    expect(indexedMs).toBeLessThan(fullScanMs * 0.85);
+    expect(indexedMs).toBeLessThan(120);
   });
 
   it("keeps Hornsby postcode camera centroid within preview smoke tolerance", () => {

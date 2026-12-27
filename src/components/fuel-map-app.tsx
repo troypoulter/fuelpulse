@@ -1486,6 +1486,7 @@ export function FuelMapApp({
           {tab === "trends" ? (
             <div className="flex h-full min-h-0 flex-col">
               <PriceCycleSheet
+                key={`${regionKey}-${fuelType}-${trendsRange}`}
                 lat={viewLat}
                 lng={viewLng}
                 fuelType={fuelType}

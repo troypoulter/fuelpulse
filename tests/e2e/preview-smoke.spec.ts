@@ -360,7 +360,7 @@ test.describe("Preview deployment smoke", () => {
     await waitForApp(page);
     await page.getByTestId("open-trends").click();
     await expect(page.getByTestId("trends-panel")).toBeVisible();
-    await expect(page.getByTestId("trends-days-90")).toHaveClass(/bg-foreground/);
+    await expect(page.getByTestId("trends-filter-range")).toContainText("90d");
     await expect(
       page.getByTestId("cycle-empty").or(page.getByTestId("price-cycle-chart")),
     ).toBeVisible({ timeout: 15_000 });

@@ -15,7 +15,7 @@ Effortlessly locate the most economical fuel prices near you. Streamlined. User-
 - 30/90-day price cycle, Hike Watch, WA tomorrow prices, and statewide Spotlight
 - Local watchlist alerts for favourite stations, with no account required
 - Responsive design, working well on all screen sizes
-- Map-first home with clustered MapLibre pins, official local brand logos, a draggable station sheet, and an installable PWA
+- Map-first home with clustered MapLibre pins, official local brand logos, a station detail bottom sheet, and an installable PWA
 - Live coverage for NSW, ACT, Tasmania and Western Australia, with Victoria, Queensland, South Australia and the NT adapters ready to enable
 - Provider ingest via `POST /api/ingest?provider=nsw_tas|wa|vic|qld_sa_nt|all`
 

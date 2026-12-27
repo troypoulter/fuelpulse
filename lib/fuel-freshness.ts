@@ -87,7 +87,7 @@ function stationFuelPrice(station: NearbyStationLike, fuelType: string): number 
   return typeof price === "number" && Number.isFinite(price) && price > 0 ? price : null;
 }
 
-function isPreferredFreshness(tier: FuelFreshnessTier): boolean {
+export function isPreferredFreshness(tier: FuelFreshnessTier): boolean {
   return tier === "fresh" || tier === "aging";
 }
 

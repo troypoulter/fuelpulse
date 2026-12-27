@@ -1,9 +1,47 @@
+import type { StationWithPricesAndDistance } from "./db/schema";
+import type { DiscountSettings } from "./discounts";
+import {
+  getFuelFreshness,
+  isPreferredFreshness,
+  type FuelFreshnessTier,
+} from "./fuel-freshness";
+import { stationNetPrice } from "./search-local";
+
 export type LocalFuelStats = {
   low: number;
   high: number;
   average: number;
   count: number;
 };
+
+function stationFuelStamp(
+  station: StationWithPricesAndDistance,
+  fuelType: string,
+): string | null | undefined {
+  return station.prices.find((entry) => entry.fuelType === fuelType)?.lastUpdatedUTC;
+}
+
+/** Net prices in the same freshness-aware pool as {@link pickBestNearbySearchStation}. */
+export function freshAwareNearbyNetPrices(
+  stations: StationWithPricesAndDistance[],
+  fuelType: string,
+  discounts?: DiscountSettings | null,
+  now: Date = new Date(),
+): number[] {
+  const priced = stations.flatMap((station) => {
+    const net = stationNetPrice(station, fuelType, discounts);
+    if (net === undefined) return [];
+    const freshness = getFuelFreshness(stationFuelStamp(station, fuelType), now);
+    return [{ net, tier: freshness.tier }];
+  });
+  if (priced.length === 0) return [];
+
+  const preferred = priced.filter((entry) =>
+    isPreferredFreshness(entry.tier as FuelFreshnessTier),
+  );
+  const pool = preferred.length > 0 ? preferred : priced;
+  return pool.map((entry) => entry.net);
+}
 
 export function summariseLocalFuelPrices(prices: number[]): LocalFuelStats | null {
   const valid = prices.filter((price) => Number.isFinite(price));

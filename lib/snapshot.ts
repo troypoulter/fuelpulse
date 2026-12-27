@@ -91,7 +91,7 @@ function compactStation(row: {
   };
   const compactHours = compactHoursForSnapshot(row.openingHours);
   if (compactHours) station.hours = compactHours;
-  if (row.is24Hours === true || row.is24Hours === 1) station.h24 = 1;
+  if (row.is24Hours) station.h24 = 1;
   return station;
 }
 

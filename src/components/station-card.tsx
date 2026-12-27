@@ -22,7 +22,7 @@ import { appSearch } from "@/lib/url-state";
 export const StationCard = ({
   station,
   primaryFuelType,
-  lowestPrice,
+  cheapestNearbyId = null,
   nearbyAverage,
   tankSize,
   closestDistanceKm,
@@ -40,7 +40,7 @@ export const StationCard = ({
 }: {
   station: StationWithPricesAndDistance;
   primaryFuelType: string;
-  lowestPrice: number;
+  cheapestNearbyId?: number | null;
   nearbyAverage?: number;
   tankSize: number;
   closestDistanceKm?: number;
@@ -63,7 +63,8 @@ export const StationCard = ({
 
   const shownPrice = displayPrice ?? primaryFuel.price;
   const listedPump = pumpPrice ?? primaryFuel.price;
-  const isCheapest = shownPrice === lowestPrice;
+  const isCheapest =
+    cheapestNearbyId != null && station.id === cheapestNearbyId;
   const displayName = formatStationName(station.name);
   const displayBrand = brandLabel(station.brand, station.name);
   const freshness = stationFuelFreshness(station, primaryFuelType);

@@ -369,6 +369,35 @@ body[style] {
   opacity: 0.52;
 }
 
+.fuel-cluster-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.45rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #475569;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  line-height: 1.05;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fuel-cluster-badge-price {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fuel-cluster-badge-count {
+  font-size: 10px;
+  opacity: 0.92;
+}
+
 .fuel-map-compass {
   top: calc(var(--fuel-chrome-bottom, 7.5rem) + 0.5rem);
   position: absolute;

@@ -9,6 +9,7 @@ self.addEventListener("message", (event) => {
 });
 const SHELL = [
   "/",
+  "/offline.html",
   "/manifest.webmanifest",
   "/apple-touch-icon.png",
   "/icons/icon.svg",
@@ -19,6 +20,7 @@ const SHELL = [
   "/brands/ampol.svg",
   "/brands/eg-ampol.svg",
   "/brands/bp.svg",
+  "/brands/otr.svg",
   "/brands/shell.svg",
   "/brands/coles.svg",
   "/brands/reddy.png",
@@ -42,7 +44,31 @@ const SHELL = [
 ];
 
 const OFFLINE_HTML =
-  "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Fuel Pulse offline</title></head><body><p>You are offline. Reconnect to load Fuel Pulse.</p></body></html>";
+  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Fuel Pulse — offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:20rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0}</style></head><body><main><p class="brand">Fuel Pulse</p><p>You are offline. Open the app again when you are back online — your last saved prices will be there.</p></main></body></html>';
+
+const OFFLINE_UNAVAILABLE_HTML =
+  '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Not available offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:22rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0 0 1rem}a{color:#0a0a0a;font-weight:500}</style></head><body><main><p class="brand">Fuel Pulse</p><p>This page is not available offline. Reconnect or open the map from your home screen.</p><p><a href="/">Back to map</a></p></main></body></html>';
+
+function isAppShellPath(pathname) {
+  return (
+    pathname === "/" ||
+    pathname === "/search" ||
+    pathname.startsWith("/stations/")
+  );
+}
+
+function shellDocumentRequest(origin) {
+  return new Request(`${origin}/`);
+}
+
+async function putDocument(cache, url, response) {
+  if (!response.ok) return;
+  try {
+    await cache.put(new Request(url.href), response.clone());
+  } catch {
+    // Ignore cache write failures (opaque/stream quirks).
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -71,6 +97,14 @@ async function mapCacheFirst(request) {
     void cache.put(request, response.clone()).then(() => trimMapCache(cache));
   }
   return response;
+}
+
+async function cachedShellDocument(origin) {
+  const cache = await caches.open(CACHE);
+  return (
+    (await cache.match(shellDocumentRequest(origin))) ??
+    (await cache.match("/"))
+  );
 }
 
 self.addEventListener("activate", (event) => {
@@ -125,24 +159,36 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            event.waitUntil(
-              caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)),
-            );
-          }
+          event.waitUntil(
+            caches.open(CACHE).then((cache) => putDocument(cache, url, response)),
+          );
           return response;
         })
         .catch(async () => {
-          const cachedRequest = await caches.match(request);
-          if (cachedRequest) return cachedRequest;
-          const cachedPath = await caches.match(url.pathname);
-          if (cachedPath) return cachedPath;
-          const cachedHome = await caches.match("/");
-          if (cachedHome) return cachedHome;
-          return new Response(OFFLINE_HTML, {
+          const cache = await caches.open(CACHE);
+          const cached =
+            (await cache.match(request)) ??
+            (await cache.match(new Request(url.href)));
+          if (cached) return cached;
+          if (isAppShellPath(url.pathname)) {
+            const shell = await cachedShellDocument(url.origin);
+            if (shell) return shell;
+            return new Response(OFFLINE_HTML, {
+              status: 503,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          const offlinePage = await cache.match("/offline.html");
+          if (offlinePage) {
+            const body = await offlinePage.text();
+            return new Response(body, {
+              status: 503,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          return new Response(OFFLINE_UNAVAILABLE_HTML, {
             status: 503,
-            headers: { "Content-Type": "text/html" },
+            headers: { "Content-Type": "text/html; charset=utf-8" },
           });
         }),
     );

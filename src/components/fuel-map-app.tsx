@@ -1028,11 +1028,11 @@ export function FuelMapApp({
       return;
     }
     let settled = false;
-    const finishHint = (message: string) => {
+    const finishHint = (message: string, options?: { focusSearch?: boolean }) => {
       if (settled) return;
       settled = true;
       setGeoHint(message);
-      focusSuburbSearchInput();
+      if (options?.focusSearch) focusSuburbSearchInput();
     };
     const timer = window.setTimeout(() => {
       finishHint(
@@ -1224,6 +1224,8 @@ export function FuelMapApp({
           setSelectedId(id);
           setSheet("station");
         }}
+        panCameraOnSelect={tab === "map"}
+        stationSheetOpen={renderedSheet !== "none"}
         onMoveEnd={handleMoveEnd}
         onUserMoveStart={() => {
           searchBoundsLockRef.current = false;

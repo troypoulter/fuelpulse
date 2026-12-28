@@ -35,4 +35,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: node scripts/assert-stamped-sw.mjs
+      - run: npx playwright install --with-deps chromium
       - run: npm test

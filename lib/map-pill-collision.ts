@@ -1,3 +1,11 @@
+export const PILL_COLLISION_GAP_PX = 4;
+export const PILL_LAYOUT_WIDTH = 82;
+export const PILL_LAYOUT_HEIGHT = 30;
+export const PILL_DOT_SIZE = 12;
+export const PILL_MODE_HYSTERESIS_ZOOM = 0.2;
+
+export type PillDisplayMode = "full" | "dot";
+
 export type ScreenRect = {
   left: number;
   top: number;
@@ -13,7 +21,11 @@ export type PillCollisionCandidate = {
   rect: ScreenRect;
 };
 
-export function rectsIntersect(a: ScreenRect, b: ScreenRect, gap = 1): boolean {
+export function rectsIntersect(
+  a: ScreenRect,
+  b: ScreenRect,
+  gap = PILL_COLLISION_GAP_PX,
+): boolean {
   return !(
     a.right <= b.left + gap ||
     a.left >= b.right - gap ||
@@ -22,21 +34,41 @@ export function rectsIntersect(a: ScreenRect, b: ScreenRect, gap = 1): boolean {
   );
 }
 
-function collisionRank(candidate: PillCollisionCandidate): number {
-  let score = 0;
-  if (candidate.selected) score += 1_000_000;
-  if (candidate.hovered) score += 500_000;
-  score += Math.max(0, 500_000 - Math.round(candidate.price));
-  return score;
+export function pillScreenRect(
+  point: { x: number; y: number },
+  mode: PillDisplayMode,
+): ScreenRect {
+  if (mode === "dot") {
+    const half = PILL_DOT_SIZE / 2;
+    return {
+      left: point.x - half,
+      top: point.y - half,
+      right: point.x + half,
+      bottom: point.y + half,
+    };
+  }
+  return {
+    left: point.x - PILL_LAYOUT_WIDTH / 2,
+    top: point.y - PILL_LAYOUT_HEIGHT,
+    right: point.x + PILL_LAYOUT_WIDTH / 2,
+    bottom: point.y,
+  };
 }
 
-/** Greedy layout: highest-priority pills first; later pills drop if they intersect a kept pill. */
+export function compareCollisionPriority(
+  a: PillCollisionCandidate,
+  b: PillCollisionCandidate,
+): number {
+  if (a.selected !== b.selected) return a.selected ? -1 : 1;
+  if (a.hovered !== b.hovered) return a.hovered ? -1 : 1;
+  if (a.price !== b.price) return a.price - b.price;
+  return a.id - b.id;
+}
+
 export function pickVisiblePillIds(
   candidates: PillCollisionCandidate[],
 ): Set<number> {
-  const sorted = [...candidates].sort(
-    (a, b) => collisionRank(b) - collisionRank(a),
-  );
+  const sorted = [...candidates].sort(compareCollisionPriority);
   const kept: PillCollisionCandidate[] = [];
   const visible = new Set<number>();
   for (const candidate of sorted) {
@@ -46,6 +78,28 @@ export function pickVisiblePillIds(
     }
   }
   return visible;
+}
+
+export function resolvePillDisplayModes(
+  candidates: PillCollisionCandidate[],
+  previousModes: ReadonlyMap<number, PillDisplayMode>,
+  zoomDelta: number,
+): Map<number, PillDisplayMode> {
+  const fullIds = pickVisiblePillIds(candidates);
+  const holdPrevious = Math.abs(zoomDelta) < PILL_MODE_HYSTERESIS_ZOOM;
+  const modes = new Map<number, PillDisplayMode>();
+  for (const candidate of candidates) {
+    if (fullIds.has(candidate.id)) {
+      modes.set(candidate.id, "full");
+      continue;
+    }
+    if (holdPrevious && previousModes.get(candidate.id) === "full") {
+      modes.set(candidate.id, "full");
+      continue;
+    }
+    modes.set(candidate.id, "dot");
+  }
+  return modes;
 }
 
 export function countOverlappingPairs(candidates: PillCollisionCandidate[]): number {

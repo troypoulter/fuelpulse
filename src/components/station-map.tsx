@@ -35,8 +35,10 @@ import {
 } from "@/lib/map-marker-zoom";
 import { scheduleNeighborZoomTileWarmup } from "@/lib/map-tile-warmup";
 import {
-  pickVisiblePillIds,
+  pillScreenRect,
+  resolvePillDisplayModes,
   type PillCollisionCandidate,
+  type PillDisplayMode,
 } from "@/lib/map-pill-collision";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -207,7 +209,16 @@ function applyMarkerChrome(
     record.freshnessTier !== freshnessTier ||
     record.closed !== closed
   ) {
+    const preserved = [...element.classList].filter(
+      (name) =>
+        name.startsWith("maplibregl-") ||
+        name === "fuel-price-pill-visible" ||
+        name === "fuel-price-pill-entering" ||
+        name === "fuel-price-pill-leaving" ||
+        name === "fuel-price-pill-collision-dot",
+    );
     element.className = markerClassName(tone, selected, freshnessTier, closed);
+    for (const name of preserved) element.classList.add(name);
     element.dataset.freshnessTier = freshnessTier || "fresh";
     element.dataset.openState = closed ? "closed" : "open";
     record.tone = tone;
@@ -685,6 +696,8 @@ export function StationMap({
   const idleLayerCommitRef = useRef<number | null>(null);
   const pillRemovalTimerRef = useRef<number | null>(null);
   const pillCollisionRafRef = useRef<number | null>(null);
+  const pillDisplayModesRef = useRef<Map<number, PillDisplayMode>>(new Map());
+  const pillCollisionZoomRef = useRef<number | null>(null);
   const bootZoomRef = useRef(initialZoom);
   const commitMapLayersRef = useRef<
     (map: MapLibreMap, force?: boolean) => void
@@ -815,7 +828,6 @@ export function StationMap({
       );
       record.element.style.zIndex = pinZIndex({ selected, cheapest });
     }
-    schedulePillCollisionPass(map);
   };
 
   const applyPillCollisions = (map: MapLibreMap) => {
@@ -825,33 +837,32 @@ export function StationMap({
     const candidates: PillCollisionCandidate[] = [];
     for (const [stationId, record] of markersRef.current) {
       if (record.element.classList.contains("fuel-price-pill-leaving")) continue;
-      if (!record.element.classList.contains("fuel-price-pill-visible")) continue;
-      const rect = record.element.getBoundingClientRect();
-      if (rect.width < 1 || rect.height < 1) continue;
+      const point = map.project(record.marker.getLngLat());
       candidates.push({
         id: stationId,
         price: record.price,
         selected: stationId === selectedId,
         hovered: stationId === hoveredId,
-        rect: {
-          left: rect.left,
-          top: rect.top,
-          right: rect.right,
-          bottom: rect.bottom,
-        },
+        rect: pillScreenRect(point, "full"),
       });
     }
-    const visibleIds = pickVisiblePillIds(candidates);
-    const candidateIds = new Set(candidates.map((row) => row.id));
+    const zoom = map.getZoom();
+    const previousZoom = pillCollisionZoomRef.current;
+    const zoomDelta = previousZoom == null ? 1 : zoom - previousZoom;
+    pillCollisionZoomRef.current = zoom;
+    const modes = resolvePillDisplayModes(
+      candidates,
+      pillDisplayModesRef.current,
+      zoomDelta,
+    );
+    pillDisplayModesRef.current = modes;
     for (const [stationId, record] of markersRef.current) {
-      if (!candidateIds.has(stationId)) {
-        record.element.classList.remove("fuel-price-pill-collision-hidden");
-        continue;
-      }
+      const mode = modes.get(stationId) ?? "full";
       record.element.classList.toggle(
-        "fuel-price-pill-collision-hidden",
-        !visibleIds.has(stationId),
+        "fuel-price-pill-collision-dot",
+        mode === "dot",
       );
+      record.element.classList.remove("fuel-price-pill-collision-hidden");
     }
   };
 
@@ -917,11 +928,8 @@ export function StationMap({
       const closed = stationIsClosed(station);
       const current = existing.get(station.id);
       if (current) {
-        current.element.classList.remove(
-          "fuel-price-pill-leaving",
-          "fuel-price-pill-collision-hidden",
-        );
-        current.element.classList.add("fuel-price-pill-entering");
+        current.element.classList.remove("fuel-price-pill-leaving");
+        current.element.classList.add("fuel-price-pill-visible");
         applyMarkerChrome(
           current,
           station.price,
@@ -936,10 +944,6 @@ export function StationMap({
         current.element.dataset.pinPriority = pinZIndex({ selected, cheapest });
         current.element.dataset.stationId = String(station.id);
         current.marker.setLngLat([station.longitude, station.latitude]);
-        window.requestAnimationFrame(() => {
-          current.element.classList.add("fuel-price-pill-visible");
-          current.element.classList.remove("fuel-price-pill-entering");
-        });
         continue;
       }
 

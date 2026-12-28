@@ -275,9 +275,23 @@ body[style] {
   pointer-events: none;
 }
 
-.fuel-price-pill-collision-hidden {
-  visibility: hidden;
-  pointer-events: none;
+.fuel-price-pill-collision-dot {
+  width: 12px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0;
+  gap: 0;
+}
+
+.fuel-price-pill-collision-dot .fuel-price-pill-price {
+  display: none;
+}
+
+.fuel-price-pill-collision-dot .fuel-price-pill-logo,
+.fuel-price-pill-collision-dot .fuel-brand-logo {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
 }
 
 .fuel-price-pill-entering {

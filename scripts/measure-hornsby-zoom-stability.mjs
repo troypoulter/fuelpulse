@@ -169,10 +169,7 @@ async function runSweep(page) {
             const rect = el.getBoundingClientRect();
             const mapRect = map.getContainer().getBoundingClientRect();
             const cx = rect.left + rect.width / 2 - mapRect.left;
-            const cy =
-              state === "dot"
-                ? rect.top + rect.height / 2 - mapRect.top
-                : rect.bottom - mapRect.top;
+            const cy = rect.bottom - mapRect.top;
             const pt = map.project(coords);
             const drift = Math.hypot(cx - pt.x, cy - pt.y);
             if (drift > maxDriftPx) maxDriftPx = drift;

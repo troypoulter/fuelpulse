@@ -641,7 +641,7 @@ export function PriceCycleChart({
         ref={pillRef}
         data-testid="chart-scrub-readout"
         className={cn(
-          "price-cycle-readout pointer-events-none absolute left-0 top-0 min-w-[9.5rem] rounded-xl border px-2.5 py-1.5 shadow-sm",
+          "price-cycle-readout pointer-events-none absolute left-0 top-0 min-w-38 rounded-xl border px-2.5 py-1.5 shadow-xs",
           active ? "opacity-100" : "opacity-0",
         )}
       >

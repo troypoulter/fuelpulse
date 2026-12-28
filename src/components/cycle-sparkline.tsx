@@ -78,14 +78,14 @@ export function CycleSparkline({
         />
       </svg>
       <div data-testid="cycle-range-bar" className="space-y-1">
-        <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-500 via-slate-400 to-amber-500">
+        <div className="relative h-2 rounded-full bg-linear-to-r from-emerald-500 via-slate-400 to-amber-500">
           {cheapestPos != null ? (
             <span
               data-testid="cycle-cheapest-marker"
               className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
               style={{ left: `${cheapestPos}%` }}
             >
-              <span className="h-3.5 w-3.5 rounded-full border-2 border-background bg-foreground shadow-sm" />
+              <span className="h-3.5 w-3.5 rounded-full border-2 border-background bg-foreground shadow-xs" />
             </span>
           ) : null}
         </div>

@@ -1675,7 +1675,7 @@ export function StationMap({
           type="button"
           data-testid="map-compass-reset"
           aria-label="Reset map to north"
-          className="fuel-map-compass pointer-events-auto absolute right-3 z-[45] inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm"
+          className="fuel-map-compass pointer-events-auto absolute right-3 z-45 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-xs"
           onClick={() => {
             const map = mapRef.current;
             if (!map) return;

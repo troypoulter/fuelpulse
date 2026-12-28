@@ -83,7 +83,7 @@ export function FilterPickerPill({
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 top-[calc(100%+0.35rem)] z-[120] max-h-[min(52dvh,18rem)] min-w-[10.5rem] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-1.5 shadow-lg"
+          className="absolute left-0 top-[calc(100%+0.35rem)] z-120 max-h-[min(52dvh,18rem)] min-w-42 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-1.5 shadow-lg"
         >
           {children}
         </div>

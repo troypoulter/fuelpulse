@@ -35,7 +35,7 @@ export function StationLocalPriceBar({
           className="absolute top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
           style={{ left: `calc(0.5rem + (100% - 1rem) * ${marker / 100})` }}
         >
-          <span className="h-3 w-3 rounded-full border-2 border-background bg-foreground shadow-sm" />
+          <span className="h-3 w-3 rounded-full border-2 border-background bg-foreground shadow-xs" />
         </div>
       </div>
       <div className="mt-1 grid grid-cols-3 gap-1 text-center font-mono text-[10px] tabular-nums text-muted-foreground">

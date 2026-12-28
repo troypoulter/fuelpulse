@@ -1247,7 +1247,7 @@ export function FuelMapApp({
       <div
         ref={chromeRef}
         data-testid="top-chrome"
-        className="pointer-events-none absolute inset-x-0 top-0 z-[55] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-55 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -1570,7 +1570,7 @@ export function FuelMapApp({
       <div
         ref={bottomChromeRef}
         data-testid="bottom-chrome"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[75]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-75"
       >
         {tab === "map" && renderedSheet === "none" ? (
           <div className="pointer-events-none px-3 pb-2">
@@ -1613,7 +1613,7 @@ export function FuelMapApp({
                         className="shrink-0"
                       />
                       <div className="min-w-0 flex-1 overflow-hidden">
-                        <p className="flex min-w-0 items-center gap-0 text-[11px] font-medium uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-400">
+                        <p className="flex min-w-0 items-center gap-0 text-[11px] font-medium uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
                           <span className="shrink-0 whitespace-nowrap">Cheapest nearby</span>
                           <span
                             data-testid="cheapest-fuel-type"
@@ -1771,7 +1771,7 @@ export function FuelMapApp({
             tabIndex={-1}
             data-testid="station-sheet-backdrop"
             className={cn(
-              "fuel-sheet-backdrop fixed inset-x-0 top-0 z-[78] bg-black/30",
+              "fuel-sheet-backdrop fixed inset-x-0 top-0 z-78 bg-black/30",
               sheetEntered && "is-open",
             )}
             style={{ bottom: "var(--fuel-bottom-chrome, 4.5rem)" }}
@@ -1802,7 +1802,7 @@ export function FuelMapApp({
             aria-modal="true"
             aria-labelledby={SHEET_TITLE_ID}
             className={cn(
-              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-[80] mx-auto flex min-h-0 max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
+              "fuel-sheet-panel fixed inset-x-0 bottom-0 z-80 mx-auto flex min-h-0 max-h-[82dvh] max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-[0_-10px_40px_rgba(0,0,0,0.12)] md:bottom-4 md:right-4 md:left-auto md:w-[420px] md:rounded-2xl",
               sheetEntered && "is-open",
             )}
           >

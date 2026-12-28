@@ -76,7 +76,7 @@ export function InstallPrompt() {
   return (
     <div
       data-testid="install-prompt"
-      className="pointer-events-auto flex w-full max-w-[min(100%,22.5rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-card-foreground shadow-sm backdrop-blur"
+      className="pointer-events-auto flex w-full max-w-[min(100%,22.5rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-card-foreground shadow-xs backdrop-blur-sm"
     >
       {mode === "chromium" ? (
         <>

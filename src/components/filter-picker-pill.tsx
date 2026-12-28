@@ -62,6 +62,12 @@ export function FilterPickerPill({
             : "border-border bg-card/95 text-foreground",
         )}
         onClick={() => onOpenChange(!open)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.preventDefault();
+            onOpenChange(false);
+          }
+        }}
       >
         <span className="whitespace-nowrap text-[8px] font-medium uppercase leading-none tracking-wide opacity-80">
           {label}

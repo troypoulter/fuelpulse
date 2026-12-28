@@ -191,6 +191,7 @@ export function FuelMapApp({
   const [sortBy, setSortBy] = useState(urlState.sort);
   const [tab, setTab] = useState<AppTab>(urlState.tab);
   const [trendsRange, setTrendsRange] = useState<30 | 90>(urlState.range);
+  const mapZoomRef = useRef(urlState.z ?? 13);
   const [mapZoom, setMapZoom] = useState(urlState.z ?? 13);
   const [peekOpen, setPeekOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>("none");
@@ -232,6 +233,7 @@ export function FuelMapApp({
   const viewportPendingRef = useRef<{
     lat: number;
     lng: number;
+    zoom: number;
     bounds: Bounds;
   } | null>(null);
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -271,7 +273,7 @@ export function FuelMapApp({
       stationId: stationIdForUrl(),
       lat: viewLat,
       lng: viewLng,
-      zoom: mapZoom,
+      zoom: mapZoomRef.current,
       location,
       filters: prefs.filters,
       truePrice: discountsActive(prefs.discounts),
@@ -287,7 +289,6 @@ export function FuelMapApp({
     fuelType,
     viewLat,
     viewLng,
-    mapZoom,
     location,
     prefs.filters,
     prefs.discounts,
@@ -520,7 +521,7 @@ export function FuelMapApp({
 
   const handleMoveEnd = useCallback(
     (next: { lat: number; lng: number; zoom: number; bounds: Bounds }) => {
-      setMapZoom(next.zoom);
+      mapZoomRef.current = next.zoom;
       const pendingSearch = pendingSearchRef.current;
       if (pendingSearch) {
         const nearSearch =
@@ -540,15 +541,13 @@ export function FuelMapApp({
         if (!pending) return;
         setViewLat(pending.lat);
         setViewLng(pending.lng);
+        setMapZoom(pending.zoom);
         if (!searchBoundsLockRef.current) {
           setBounds((current) =>
             boundsEqual(current, pending.bounds) ? current : pending.bounds,
           );
         }
       }, VIEWPORT_DEBOUNCE_MS);
-      if (!searchBoundsLockRef.current) {
-        setBounds((current) => current ?? next.bounds);
-      }
     },
     [ensureViewportSnapshots],
   );
@@ -743,6 +742,7 @@ export function FuelMapApp({
     }
     if (urlState.q) setLocation(urlState.q);
     if (urlState.z != null) {
+      mapZoomRef.current = urlState.z;
       setMapZoom(urlState.z);
       setUrlDrivenZoom(urlState.z);
     }
@@ -826,6 +826,9 @@ export function FuelMapApp({
     sortBy,
     regionOverride,
     trendsRange,
+    viewLat,
+    viewLng,
+    mapZoom,
   ]);
 
   const truePriceOn = discountsActive(prefs.discounts);

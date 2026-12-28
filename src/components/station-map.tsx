@@ -831,7 +831,15 @@ export function StationMap({
   };
 
   const applyPillCollisions = (map: MapLibreMap) => {
+    if (
+      typeof window !== "undefined" &&
+      (window as Window & { __FUEL_DISABLE_PILL_COLLISION?: boolean })
+        .__FUEL_DISABLE_PILL_COLLISION
+    ) {
+      return;
+    }
     if (!showDomPricePills(map.getZoom())) return;
+    const collisionT0 = performance.now();
     const selectedId = selectedIdRef.current;
     const hoveredId = hoveredIdRef.current;
     const candidates: PillCollisionCandidate[] = [];
@@ -863,6 +871,15 @@ export function StationMap({
         mode === "dot",
       );
       record.element.classList.remove("fuel-price-pill-collision-hidden");
+    }
+    const collisionMs = performance.now() - collisionT0;
+    const win = window as Window & {
+      __fuelCollisionSamples?: { ms: number }[];
+      __fuelLastCommitMs?: Record<string, number>;
+    };
+    win.__fuelCollisionSamples?.push({ ms: collisionMs });
+    if (win.__fuelLastCommitMs) {
+      win.__fuelLastCommitMs.collision = collisionMs;
     }
   };
 
@@ -980,7 +997,6 @@ export function StationMap({
         closed,
       });
     }
-    schedulePillCollisionPass(map);
   };
 
   const syncClusterMarkers = (map: MapLibreMap) => {
@@ -1056,8 +1072,13 @@ export function StationMap({
 
   const refreshStationData = useCallback(
     (map: MapLibreMap, force = false) => {
+      const zoom = map.getZoom();
+      const pillMode = showDomPricePills(zoom);
       const inView = stationsForMapView(map, stationsRef.current);
-      const key = `${mapBoundsKey(map)}|${stationsDataKey(inView)}`;
+      const stationKey = stationsDataKey(inView);
+      const key = pillMode
+        ? `pill:${stationKey}`
+        : `${mapBoundsKey(map)}|${stationKey}`;
       const prices = inView.map((station) => station.price);
       const thresholds = priceToneThresholds(prices);
       const source = getStationsSource(map);
@@ -1111,12 +1132,36 @@ export function StationMap({
   const commitMapLayers = useCallback(
     (map: MapLibreMap, force = false) => {
       if (map.isZooming() || map.isMoving()) return;
-      refreshStationData(map, force);
-      syncMarkers(map);
-      syncClusterMarkers(map);
-      schedulePillCollisionPass(map);
+      const win = window as Window & {
+        __fuelLastCommitMs?: Record<string, number>;
+        __FUEL_MAP_PROFILE?: boolean;
+      };
+      const profile = Boolean(win.__FUEL_MAP_PROFILE);
+      const totalT0 = performance.now();
+      const phase = (name: string, run: () => void) => {
+        const t0 = performance.now();
+        run();
+        const ms = performance.now() - t0;
+        if (win.__fuelLastCommitMs) win.__fuelLastCommitMs[name] = ms;
+        return ms;
+      };
+      if (profile) win.__fuelLastCommitMs = {};
+      if (profile) {
+        phase("refreshStationData", () => refreshStationData(map, force));
+        phase("syncMarkers", () => syncMarkers(map));
+        phase("syncClusterMarkers", () => syncClusterMarkers(map));
+        phase("schedulePillCollisionPass", () => schedulePillCollisionPass(map));
+      } else {
+        refreshStationData(map, force);
+        syncMarkers(map);
+        syncClusterMarkers(map);
+        schedulePillCollisionPass(map);
+      }
       markerPresentationRef.current = mapMarkerPresentation(map.getZoom());
       scheduleNeighborZoomTileWarmup(map);
+      if (win.__fuelLastCommitMs) {
+        win.__fuelLastCommitMs.total = performance.now() - totalT0;
+      }
     },
     [refreshStationData],
   );
@@ -1441,14 +1486,19 @@ export function StationMap({
     const syncOrientation = () => {
       const current = mapRef.current;
       if (!current) return;
-      setBearing(current.getBearing());
-      setPitch(current.getPitch());
+      const nextBearing = current.getBearing();
+      const nextPitch = current.getPitch();
+      setBearing((prev) => (prev === nextBearing ? prev : nextBearing));
+      setPitch((prev) => (prev === nextPitch ? prev : nextPitch));
     };
     const onMoveEndInternal = () => {
       const current = mapRef.current;
       if (!current) return;
-      emitViewport(current);
-      syncOrientation();
+      window.requestAnimationFrame(() => {
+        const live = mapRef.current;
+        if (!live) return;
+        emitViewport(live);
+      });
     };
     const onIdle = () => {
       queueIdleLayerCommit();

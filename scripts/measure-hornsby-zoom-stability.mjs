@@ -74,16 +74,25 @@ async function waitIdleTiles(page) {
 async function waitForStations(page) {
   await page.waitForFunction(
     () => {
-      const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
-      if (!map) return false;
-      const pills = document.querySelectorAll(
-        ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)",
-      ).length;
-      return pills > 0 && (map.querySourceFeatures("stations") ?? []).length > 0;
+      const cheapest = document.querySelector("[data-testid=cheapest-nearby]");
+      const pills = document.querySelectorAll(".fuel-price-pill[data-station-id]").length;
+      return Boolean(cheapest) && pills > 0;
     },
     undefined,
     { timeout: 60_000 },
   );
+  let last = -1;
+  let stable = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const count = await page.evaluate(
+      () => document.querySelectorAll(".fuel-price-pill[data-station-id]").length,
+    );
+    if (count === last && count > 0) stable += 1;
+    else stable = 0;
+    last = count;
+    if (stable >= 2) return;
+    await page.waitForTimeout(400);
+  }
 }
 
 function median(values) {
@@ -291,19 +300,40 @@ async function runSweep(page) {
 
 async function main() {
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
   await installSnapshotProxy(page);
   await page.goto(`${BASE_URL}${HORNSBY}`, { waitUntil: "domcontentloaded" });
   await waitForMap(page);
   await waitIdleTiles(page);
   await waitForStations(page);
+  await page.evaluate(async (center) => {
+    const map = document.querySelector("[data-testid=station-map]").__fuelMap;
+    map.jumpTo({ center, zoom: 11, duration: 0 });
+    await new Promise((resolve) => {
+      if (!map.isMoving()) {
+        resolve();
+        return;
+      }
+      map.once("idle", resolve);
+    });
+  }, CENTER);
   await waitIdleTiles(page);
+  await waitForStations(page);
 
   const boot = await page.evaluate(() => {
-    const pills = document.querySelectorAll(
-      ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)",
-    ).length;
-    return { pillCount: pills };
+    const pills = [...document.querySelectorAll(".fuel-price-pill[data-station-id]")];
+    const represented = pills.filter((el) => {
+      if (!el.classList.contains("fuel-price-pill-visible")) return false;
+      if (el.classList.contains("fuel-price-pill-leaving")) return false;
+      if (el.classList.contains("fuel-price-pill-collision-hidden")) return false;
+      const style = getComputedStyle(el);
+      return style.visibility !== "hidden" && style.display !== "none";
+    }).length;
+    return { pillCount: pills.length, represented };
   });
   if (boot.pillCount < 1) {
     throw new Error(`pillCount ${boot.pillCount}, expected > 0 before sweep`);
@@ -316,6 +346,7 @@ async function main() {
     viewport: "390x844",
     snapshotOrigin: SNAPSHOT_ORIGIN || BASE_URL,
     bootPillCount: boot.pillCount,
+    bootRepresented: boot.represented,
     snapshotStationCount: result.snapshotStationCount,
     totalChurn: result.steps.reduce((sum, step) => sum + step.churnCount, 0),
     totalDisappearedWhileInBounds: result.steps.reduce(
@@ -334,6 +365,7 @@ async function main() {
   const json = JSON.stringify(summary, null, 2);
   console.log(json);
   if (OUT) fs.writeFileSync(OUT, json);
+  await context.close();
   await browser.close();
 }
 

@@ -58,17 +58,21 @@ async function waitIdleTiles(page) {
   await page.waitForFunction(
     () => {
       const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
-      return Boolean(
-        map &&
-          map.isStyleLoaded() &&
-          !map.isMoving() &&
-          !map.isZooming() &&
-          map.areTilesLoaded(),
-      );
+      return Boolean(map && map.isStyleLoaded() && !map.isMoving() && !map.isZooming());
     },
     undefined,
-    { timeout: 120_000 },
+    { timeout: 60_000 },
   );
+  await page
+    .waitForFunction(
+      () => {
+        const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
+        return Boolean(map && map.areTilesLoaded());
+      },
+      undefined,
+      { timeout: 20_000 },
+    )
+    .catch(() => undefined);
 }
 
 async function waitForStations(page) {
@@ -113,6 +117,7 @@ async function runSweep(page) {
         const response = await fetch("/api/snapshot?state=NSW");
         const payload = await response.json();
         for (const station of payload.stations ?? []) {
+          if (station.prices?.E10 == null) continue;
           coordsById.set(Number(station.id), [station.lng, station.lat]);
         }
       };
@@ -192,13 +197,14 @@ async function runSweep(page) {
           let maxDriftPx = 0;
           let frames = 0;
           let sawMove = false;
+          const started = performance.now();
           const tick = () => {
             frames += 1;
             const moving = map.isMoving() || map.isZooming();
             if (moving) sawMove = true;
             const snap = snapshot();
             if (snap.maxDriftPx > maxDriftPx) maxDriftPx = snap.maxDriftPx;
-            if (!sawMove || moving) {
+            if ((!sawMove || moving) && performance.now() - started < 4000) {
               requestAnimationFrame(tick);
               return;
             }
@@ -208,7 +214,9 @@ async function runSweep(page) {
         });
 
       map.jumpTo({ center, zoom: zoomSequence[0], duration: 0 });
-      await new Promise((resolve) => map.once("idle", resolve));
+      if (map.isMoving() || map.isZooming()) {
+        await new Promise((resolve) => map.once("idle", resolve));
+      }
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
@@ -263,12 +271,18 @@ async function runSweep(page) {
       for (let i = 1; i < zoomSequence.length; i += 1) {
         const z = zoomSequence[i];
         const driftPromise = sampleDriftDuringMove();
-        const moveendMs = await new Promise((resolve) => {
+        const moveendMs = await new Promise((resolve, reject) => {
+          const timer = window.setTimeout(() => {
+            reject(new Error(`moveend timeout at zoom ${z}`));
+          }, 8000);
           map.easeTo({ zoom: z, center, duration: 350 });
           map.once("moveend", () => {
             const t0 = performance.now();
             requestAnimationFrame(() => {
-              requestAnimationFrame(() => resolve(performance.now() - t0));
+              requestAnimationFrame(() => {
+                window.clearTimeout(timer);
+                resolve(performance.now() - t0);
+              });
             });
           });
         });
@@ -280,18 +294,14 @@ async function runSweep(page) {
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );
         record(moveendMs, drift.maxDriftPx);
+        console.log("step", steps[steps.length - 1]);
       }
 
       const moveendSamples = steps.slice(1).map((step) => step.moveendMs);
       return {
         snapshotStationCount: coordsById.size,
         steps,
-        moveendMs: {
-          median: median(moveendSamples),
-          min: moveendSamples.length ? Math.min(...moveendSamples) : 0,
-          max: moveendSamples.length ? Math.max(...moveendSamples) : 0,
-          samples: moveendSamples.length,
-        },
+        moveendSamples,
       };
     },
     { center: CENTER, zoomSequence: ZOOM_SEQUENCE },
@@ -305,11 +315,18 @@ async function main() {
     serviceWorkers: "block",
   });
   const page = await context.newPage();
+  page.on("console", (msg) => {
+    if (msg.text().startsWith("step ")) console.error(msg.text());
+  });
   await installSnapshotProxy(page);
   await page.goto(`${BASE_URL}${HORNSBY}`, { waitUntil: "domcontentloaded" });
+  console.error("goto");
   await waitForMap(page);
+  console.error("map ready");
   await waitIdleTiles(page);
+  console.error("idle");
   await waitForStations(page);
+  console.error("stations");
   await page.evaluate(async (center) => {
     const map = document.querySelector("[data-testid=station-map]").__fuelMap;
     map.jumpTo({ center, zoom: 11, duration: 0 });
@@ -323,6 +340,7 @@ async function main() {
   }, CENTER);
   await waitIdleTiles(page);
   await waitForStations(page);
+  console.error("pinned z11");
 
   const boot = await page.evaluate(() => {
     const pills = [...document.querySelectorAll(".fuel-price-pill[data-station-id]")];
@@ -339,7 +357,9 @@ async function main() {
     throw new Error(`pillCount ${boot.pillCount}, expected > 0 before sweep`);
   }
 
+  console.error("sweep start", boot);
   const result = await runSweep(page);
+  console.error("sweep done");
   const summary = {
     label: LABEL,
     scene: "hornsby",
@@ -359,7 +379,12 @@ async function main() {
       0,
     ),
     totalRecreated: result.steps.reduce((sum, step) => sum + step.recreatedCount, 0),
-    moveendMs: result.moveendMs,
+    moveendMs: {
+      median: median(result.moveendSamples),
+      min: result.moveendSamples.length ? Math.min(...result.moveendSamples) : 0,
+      max: result.moveendSamples.length ? Math.max(...result.moveendSamples) : 0,
+      samples: result.moveendSamples.length,
+    },
     steps: result.steps,
   };
   const json = JSON.stringify(summary, null, 2);

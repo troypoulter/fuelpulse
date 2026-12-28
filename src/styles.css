@@ -371,6 +371,10 @@ body[style] {
     inset 0 0 0 1px rgba(245, 158, 11, 0.55);
 }
 
+.fuel-price-pill-selected {
+  outline: none;
+}
+
 .fuel-price-pill-stale {
   filter: grayscale(0.62) saturate(0.45);
   opacity: 0.7;

@@ -1,16 +1,24 @@
-import { describe, expect, it } from "vitest";
+/** @vitest-environment jsdom */
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cameraCenterToRevealStation,
+  effectiveMapPadding,
   mapCameraPadding,
+  MAP_TOP_CHROME_MARGIN_PX,
   pinPriority,
   pinZIndex,
   shouldAnimateMapPadding,
   shouldReloadMapStyle,
   stationPointNeedsReveal,
+  topChromeInsetPx,
   visibleMapRect,
 } from "../lib/map-camera";
 
 describe("map camera padding and pin stacking", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("adds extra bottom padding on a 390x844 phone so the compact strip and tab bar do not hide pins", () => {
     const padding = mapCameraPadding({ width: 390, height: 844 });
     expect(padding.bottom).toBeGreaterThanOrEqual(148);
@@ -65,8 +73,14 @@ describe("map camera padding and pin stacking", () => {
       x: rect.left + 10,
       y: rect.bottom - 5,
     });
+    const container = {
+      clientWidth: 390,
+      clientHeight: 844,
+      getBoundingClientRect: () => ({ top: 0, left: 0, right: 390, bottom: 844 }),
+    } as HTMLElement;
+    vi.spyOn(document, "querySelector").mockReturnValue(null);
     expect(
-      stationPointNeedsReveal(project, 390, 844, padding, 151.1, -33.7),
+      stationPointNeedsReveal(project, container, padding, 151.1, -33.7),
     ).toBe(true);
     const projectSafe = () => ({
       x: (rect.left + rect.right) / 2,
@@ -98,6 +112,28 @@ describe("map camera padding and pin stacking", () => {
     };
     const next = cameraCenterToRevealStation(map, 151.0993, -33.7047, padding);
     expect(Math.abs(next.lat - center.lat)).toBeGreaterThan(0);
+  });
+
+  it("raises top padding to the measured bottom edge of top chrome plus margin", () => {
+    const mapContainer = {
+      getBoundingClientRect: () => ({ top: 0, left: 0, right: 390, bottom: 844 }),
+    } as HTMLElement;
+    const chrome = {
+      getBoundingClientRect: () => ({ top: 0, left: 0, right: 390, bottom: 118 }),
+    } as HTMLElement;
+    vi.spyOn(document, "querySelector").mockImplementation((sel) =>
+      sel === "[data-testid=top-chrome]" ? chrome : null,
+    );
+    expect(topChromeInsetPx(mapContainer, MAP_TOP_CHROME_MARGIN_PX)).toBe(
+      118 + MAP_TOP_CHROME_MARGIN_PX,
+    );
+    const base = mapCameraPadding(
+      { width: 390, height: 844 },
+      { stationSheetOpen: true },
+    );
+    expect(effectiveMapPadding(base, mapContainer).top).toBe(
+      118 + MAP_TOP_CHROME_MARGIN_PX,
+    );
   });
 
   it("reloads the map style only when the theme URL changes", () => {

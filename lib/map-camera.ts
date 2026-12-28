@@ -14,6 +14,27 @@ export const MAP_CAMERA_PADDING_DESKTOP: MapPadding = {
 
 const MIN_VISIBLE_MAP_PX = 96;
 const SHEET_STATION_MARGIN_PX = 36;
+export const MAP_TOP_CHROME_MARGIN_PX = 8;
+export const MAP_PRICE_PILL_HEIGHT_PX = 32;
+
+export function topChromeInsetPx(
+  mapContainer: HTMLElement,
+  marginPx = MAP_TOP_CHROME_MARGIN_PX,
+): number {
+  if (typeof document === "undefined") return 0;
+  const chrome = document.querySelector("[data-testid=top-chrome]");
+  if (!chrome) return 0;
+  const mapRect = mapContainer.getBoundingClientRect();
+  const inset = chrome.getBoundingClientRect().bottom - mapRect.top + marginPx;
+  return Math.max(0, Math.ceil(inset));
+}
+
+export function effectiveMapPadding(
+  base: MapPadding,
+  mapContainer: HTMLElement,
+): MapPadding {
+  return { ...base, top: Math.max(base.top, topChromeInsetPx(mapContainer)) };
+}
 
 function clampMapPadding(
   padding: MapPadding,
@@ -98,19 +119,22 @@ export function visibleMapRect(
 
 export function stationPointNeedsReveal(
   project: (lngLat: [number, number]) => { x: number; y: number },
-  containerWidth: number,
-  containerHeight: number,
+  container: HTMLElement,
   padding: MapPadding,
   lng: number,
   lat: number,
   marginPx = SHEET_STATION_MARGIN_PX,
 ): boolean {
+  const containerWidth = container.clientWidth;
+  const containerHeight = container.clientHeight;
   const point = project([lng, lat]);
   const rect = visibleMapRect(containerWidth, containerHeight, padding);
+  const minBottomY =
+    topChromeInsetPx(container, marginPx) + MAP_PRICE_PILL_HEIGHT_PX;
   return (
     point.x < rect.left + marginPx ||
     point.x > rect.right - marginPx ||
-    point.y < rect.top + marginPx ||
+    point.y < Math.max(rect.top + marginPx, minBottomY) ||
     point.y > rect.bottom - marginPx
   );
 }
@@ -136,7 +160,13 @@ export function cameraCenterToRevealStation(
     padding,
   );
   const targetX = (rect.left + rect.right) / 2;
-  const targetY = rect.top + (rect.bottom - rect.top) * 0.36;
+  const minBottomY =
+    topChromeInsetPx(container, MAP_TOP_CHROME_MARGIN_PX) +
+    MAP_PRICE_PILL_HEIGHT_PX;
+  const targetY = Math.max(
+    rect.top + (rect.bottom - rect.top) * 0.36,
+    minBottomY,
+  );
   const stationScreen = map.project([lng, lat]);
   const deltaX = stationScreen.x - targetX;
   const deltaY = stationScreen.y - targetY;

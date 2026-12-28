@@ -19,6 +19,7 @@ import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
 import { stationHoursStatus } from "@/lib/hours";
 import {
   cameraCenterToRevealStation,
+  effectiveMapPadding,
   mapCameraPadding,
   mapPaddingEquals,
   pinPriority,
@@ -78,7 +79,10 @@ function applyMapPadding(
   options?: { animate?: boolean },
 ) {
   const container = map.getContainer();
-  const next = currentMapPadding(container, stationSheetOpen);
+  const next = effectiveMapPadding(
+    currentMapPadding(container, stationSheetOpen),
+    container,
+  );
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
   const bottomDelta = next.bottom - (current.bottom ?? 0);
@@ -101,7 +105,10 @@ function syncMapForStationSheet(
   },
 ) {
   const container = map.getContainer();
-  const nextPadding = currentMapPadding(container, options.stationSheetOpen);
+  const nextPadding = effectiveMapPadding(
+    currentMapPadding(container, options.stationSheetOpen),
+    container,
+  );
   const currentPadding = map.getPadding();
   const paddingChanged = !mapPaddingEquals(currentPadding, nextPadding);
   const bottomDelta = nextPadding.bottom - (currentPadding.bottom ?? 0);
@@ -120,8 +127,7 @@ function syncMapForStationSheet(
     map.setPadding(nextPadding);
     const needsReveal = stationPointNeedsReveal(
       (lngLat) => map.project(lngLat),
-      container.clientWidth,
-      container.clientHeight,
+      container,
       nextPadding,
       options.station.longitude,
       options.station.latitude,

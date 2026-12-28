@@ -365,17 +365,10 @@ body[style] {
   background: #d97706;
 }
 
-.fuel-price-pill-aging::after {
-  content: "";
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #f59e0b;
-  border: 1px solid #fff;
-  box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.35);
+.fuel-price-pill-aging {
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, 0.18),
+    inset 0 0 0 1px rgba(245, 158, 11, 0.55);
 }
 
 .fuel-price-pill-stale {
@@ -427,15 +420,6 @@ body[style] {
   flex-shrink: 0;
   transform-origin: center center;
   filter: drop-shadow(0 1px 0 rgba(10, 10, 10, 0.2));
-}
-
-.fuel-price-pill-selected {
-  outline: 2px solid #0a0a0a;
-  outline-offset: 1px;
-}
-
-.dark .fuel-price-pill-selected {
-  outline-color: #fafafa;
 }
 
 .fuel-origin-marker {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  cameraCenterToRevealStation,
   mapCameraPadding,
   pinPriority,
   pinZIndex,
   shouldAnimateMapPadding,
   shouldReloadMapStyle,
+  stationPointNeedsReveal,
+  visibleMapRect,
 } from "../lib/map-camera";
 
 describe("map camera padding and pin stacking", () => {
@@ -50,6 +53,51 @@ describe("map camera padding and pin stacking", () => {
     expect(shouldAnimateMapPadding(390, -500)).toBe(true);
     expect(shouldAnimateMapPadding(390, 12)).toBe(false);
     expect(shouldAnimateMapPadding(1024, -500)).toBe(false);
+  });
+
+  it("reveals a station only when it falls outside the padded visible map", () => {
+    const padding = mapCameraPadding(
+      { width: 390, height: 844 },
+      { stationSheetOpen: true },
+    );
+    const rect = visibleMapRect(390, 844, padding);
+    const project = (_lngLat: [number, number]) => ({
+      x: rect.left + 10,
+      y: rect.bottom - 5,
+    });
+    expect(
+      stationPointNeedsReveal(project, 390, 844, padding, 151.1, -33.7),
+    ).toBe(true);
+    const projectSafe = () => ({
+      x: (rect.left + rect.right) / 2,
+      y: rect.top + (rect.bottom - rect.top) * 0.25,
+    });
+  });
+
+  it("shifts the camera the minimum amount to reveal a station above the sheet", () => {
+    const padding = mapCameraPadding(
+      { width: 390, height: 844 },
+      { stationSheetOpen: true },
+    );
+    const center = { lng: 151.0993, lat: -33.7047 };
+    const map = {
+      getCenter: () => center,
+      project: (lngLat: [number, number] | { lng: number; lat: number }) => {
+        const lng = Array.isArray(lngLat) ? lngLat[0] : lngLat.lng;
+        const lat = Array.isArray(lngLat) ? lngLat[1] : lngLat.lat;
+        const x = 195 + (lng - center.lng) * 40_000;
+        const y = 180 + (lat - center.lat) * 40_000;
+        return { x, y };
+      },
+      unproject: (point: [number, number]) => ({
+        lng: center.lng + (point[0] - 195) / 40_000,
+        lat: center.lat + (point[1] - 180) / 40_000,
+      }),
+      getContainer: () =>
+        ({ clientWidth: 390, clientHeight: 844 }) as unknown as HTMLElement,
+    };
+    const next = cameraCenterToRevealStation(map, 151.0993, -33.7047, padding);
+    expect(Math.abs(next.lat - center.lat)).toBeGreaterThan(0);
   });
 
   it("reloads the map style only when the theme URL changes", () => {

@@ -21,7 +21,6 @@ import { BrandLogo } from "@/src/components/brand-logo";
 import { StationHours } from "@/src/components/station-hours";
 import { PriceCycleSheet } from "@/src/components/phase2-panels";
 import { MapFilterRow } from "@/src/components/map-filter-row";
-import { StationLocalPriceBar } from "@/src/components/station-local-price-bar";
 import { PriceVerdictBadge } from "@/src/components/price-verdict";
 import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import { directionsUrl } from "@/lib/directions";
@@ -33,7 +32,7 @@ import {
   stationFuelFreshness,
 } from "@/lib/home-display";
 import {
-  formatLocalPriceComparison,
+  formatLocalAverageChip,
   freshAwareNearbyNetPrices,
   summariseLocalFuelPrices,
 } from "@/lib/local-price-context";
@@ -1228,7 +1227,10 @@ export function FuelMapApp({
           setSheet("station");
         }}
         panCameraOnSelect={tab === "map"}
-        stationSheetOpen={sheet !== "none" || renderedSheet !== "none"}
+        stationSheetOpen={sheet !== "none"}
+        onMapBackgroundClick={() => {
+          if (sheet !== "none") closeSheet();
+        }}
         onMoveEnd={handleMoveEnd}
         onUserMoveStart={() => {
           searchBoundsLockRef.current = false;
@@ -1824,6 +1826,7 @@ export function FuelMapApp({
                   stationNetPrice(selectedStation, fuelType, prefs.discounts),
                 )}
                 localStats={localFuelStats}
+                localAreaLabel={location.split(/\s+/)[0]}
                 onSelectFuelType={(next) => {
                   const fuel = MAP_FUEL_PILLS.includes(next as MapFuelCode)
                     ? (next as MapFuelCode)
@@ -1858,6 +1861,7 @@ function StationSheet({
   favourite,
   verdict,
   localStats,
+  localAreaLabel,
   onSelectFuelType,
   onOpenTrends,
   onToggleFavourite,
@@ -1874,6 +1878,7 @@ function StationSheet({
   favourite: boolean;
   verdict: PriceVerdict | null;
   localStats: ReturnType<typeof summariseLocalFuelPrices>;
+  localAreaLabel?: string;
   onSelectFuelType: (fuelType: string) => void;
   onOpenTrends: () => void;
   onToggleFavourite: () => void;
@@ -1912,14 +1917,14 @@ function StationSheet({
       : null;
   const upgrade = fuelUnavailable ? null : octaneUpgradeHint(fuelType, station.prices);
   const breakdown = priced ? formatDiscountBreakdown(priced.discount) : null;
-  const localComparison =
-    price != null &&
-    localStats &&
-    formatLocalPriceComparison({
-      stationPriceCents: price,
-      stats: localStats,
-      tankLitres: tankSize,
-    });
+  const localAverageChip =
+    price != null && localStats
+      ? formatLocalAverageChip({
+          stationPriceCents: price,
+          stats: localStats,
+          areaLabel: localAreaLabel,
+        })
+      : null;
 
   const fuelTileGrid = (
     <div
@@ -2031,20 +2036,21 @@ function StationSheet({
         <PriceVerdictBadge verdict={verdict} />
       </div>
       ) : null}
-      {localComparison ? (
+      {localAverageChip ? (
         <p
           data-testid="station-local-comparison"
-          className="mt-2 text-sm leading-snug text-muted-foreground"
+          className={cn(
+            "mt-2 inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-medium leading-snug",
+            localAverageChip.tone === "below" &&
+              "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
+            localAverageChip.tone === "above" &&
+              "bg-amber-500/14 text-amber-900 dark:text-amber-200",
+            localAverageChip.tone === "inline" &&
+              "bg-muted text-muted-foreground",
+          )}
         >
-          {localComparison}
+          {localAverageChip.label}
         </p>
-      ) : null}
-      {!fuelUnavailable && price != null && localStats ? (
-        <StationLocalPriceBar
-          className="mt-2"
-          stationPriceCents={price}
-          stats={localStats}
-        />
       ) : null}
       {!fuelUnavailable ? (
       <button

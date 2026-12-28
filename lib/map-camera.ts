@@ -13,6 +13,7 @@ export const MAP_CAMERA_PADDING_DESKTOP: MapPadding = {
 };
 
 const MIN_VISIBLE_MAP_PX = 96;
+const SHEET_STATION_MARGIN_PX = 36;
 
 function clampMapPadding(
   padding: MapPadding,
@@ -80,6 +81,71 @@ export function mapPaddingEquals(
     (current?.left ?? 0) === next.left &&
     (current?.right ?? 0) === next.right
   );
+}
+
+export function visibleMapRect(
+  width: number,
+  height: number,
+  padding: MapPadding,
+) {
+  return {
+    left: padding.left,
+    top: padding.top,
+    right: width - padding.right,
+    bottom: height - padding.bottom,
+  };
+}
+
+export function stationPointNeedsReveal(
+  project: (lngLat: [number, number]) => { x: number; y: number },
+  containerWidth: number,
+  containerHeight: number,
+  padding: MapPadding,
+  lng: number,
+  lat: number,
+  marginPx = SHEET_STATION_MARGIN_PX,
+): boolean {
+  const point = project([lng, lat]);
+  const rect = visibleMapRect(containerWidth, containerHeight, padding);
+  return (
+    point.x < rect.left + marginPx ||
+    point.x > rect.right - marginPx ||
+    point.y < rect.top + marginPx ||
+    point.y > rect.bottom - marginPx
+  );
+}
+
+export function cameraCenterToRevealStation(
+  map: {
+    getCenter: () => { lng: number; lat: number };
+    project: (lngLat: [number, number] | { lng: number; lat: number }) => {
+      x: number;
+      y: number;
+    };
+    unproject: (point: [number, number]) => { lng: number; lat: number };
+    getContainer: () => HTMLElement;
+  },
+  lng: number,
+  lat: number,
+  padding: MapPadding,
+): { lng: number; lat: number } {
+  const container = map.getContainer();
+  const rect = visibleMapRect(
+    container.clientWidth,
+    container.clientHeight,
+    padding,
+  );
+  const targetX = (rect.left + rect.right) / 2;
+  const targetY = rect.top + (rect.bottom - rect.top) * 0.36;
+  const stationScreen = map.project([lng, lat]);
+  const deltaX = stationScreen.x - targetX;
+  const deltaY = stationScreen.y - targetY;
+  if (Math.hypot(deltaX, deltaY) < 10) {
+    return map.getCenter();
+  }
+  const centerScreen = map.project(map.getCenter());
+  const next = map.unproject([centerScreen.x + deltaX, centerScreen.y + deltaY]);
+  return { lng: next.lng, lat: next.lat };
 }
 
 export function pinPriority(options: {

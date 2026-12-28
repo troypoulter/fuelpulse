@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatLocalAverageChip,
   formatLocalPriceComparison,
   freshAwareNearbyNetPrices,
   markerPercentOnRange,
@@ -52,6 +53,20 @@ describe("local price context", () => {
       high: 210,
       average: 200,
       count: 3,
+    });
+  });
+
+  it("formats a single local average chip", () => {
+    const stats = summariseLocalFuelPrices([192.9, 207.9, 199.5])!;
+    expect(
+      formatLocalAverageChip({
+        stationPriceCents: 192.9,
+        stats,
+        areaLabel: "Hornsby",
+      }),
+    ).toEqual({
+      label: "7.2c below Hornsby average",
+      tone: "below",
     });
   });
 

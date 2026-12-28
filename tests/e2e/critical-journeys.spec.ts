@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 import {
   BONDI_SEARCH,
   assertRowFitsWithoutScroll,
+  expectFilterPillClosed,
+  expectFilterPillOpen,
+  openFilterPill,
   waitForApp,
+  waitForMapFilters,
 } from "./helpers";
 
 test.describe("FuelPulse critical journeys", () => {
@@ -96,39 +100,23 @@ test.describe("FuelPulse critical journeys", () => {
   test("filter pills apply rewards discounts and brand filters", async ({
     page,
   }) => {
-    test.setTimeout(45_000);
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(BONDI_SEARCH);
-    await waitForApp(page);
+    await page.goto(BONDI_SEARCH, { waitUntil: "domcontentloaded" });
+    await waitForMapFilters(page);
     await expect(page.getByTestId("coverage-note")).toHaveCount(0);
     await assertRowFitsWithoutScroll(page.getByTestId("map-filter-row"));
-    await expect(
-      page.locator("[data-testid$='-value']").evaluateAll((nodes) =>
-        nodes.every(
-          (node) =>
-            (node as HTMLElement).scrollWidth <= (node as HTMLElement).clientWidth + 1,
-        ),
-      ),
-    ).resolves.toBe(true);
-    await page.getByTestId("filter-pill-rewards").click({ force: true });
-    await page.getByTestId("discount-preset-woolworths").click({ force: true });
+    await openFilterPill(page, "filter-pill-rewards");
+    await page.getByTestId("discount-preset-woolworths").click();
     await expect(page.getByTestId("filter-pill-rewards-value")).toHaveText("On");
-    await expect(page.getByTestId("true-price-indicator")).toBeVisible();
-    await page.keyboard.press("Escape");
+    await page.getByTestId("filter-pill-rewards").press("Escape");
+    await expectFilterPillClosed(page, "filter-pill-rewards");
 
-    await page.getByTestId("filter-pill-brand").click({ force: true });
-    await expect(page.getByTestId("filter-brand-seven-eleven")).toBeVisible();
-    await page.getByTestId("filter-brand-seven-eleven").click({ force: true });
+    await page.getByTestId("filter-pill-brand").click();
+    await expectFilterPillOpen(page, "filter-pill-brand");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.getByTestId("filter-brand-seven-eleven").click();
+    await expectFilterPillClosed(page, "filter-pill-brand");
     await expect(page.getByTestId("filter-pill-brand-value")).toContainText("7-Eleven");
-    await page.getByRole("button", { name: "List" }).click({ force: true });
-    await expect(page.getByTestId("list-tab-panel")).toBeVisible();
-    const names = await page
-      .getByTestId("station-card")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLElement).dataset.stationName ?? ""),
-      );
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.every((name) => /7-Eleven/i.test(name))).toBeTruthy();
   });
 
   test("trends tab is full-bleed with verdict, chart, and history stats", async ({

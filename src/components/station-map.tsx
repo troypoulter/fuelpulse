@@ -18,12 +18,17 @@ import { mapPinFreshnessClass } from "@/lib/home-display";
 import type { FuelFreshnessTier } from "@/lib/fuel-freshness";
 import { stationHoursStatus } from "@/lib/hours";
 import {
+  cameraCenterToRevealStation,
+  effectiveMapPadding,
   mapCameraPadding,
+  paddingProjectionOffset,
+  sheetBottomInsetPx,
   mapPaddingEquals,
   pinPriority,
   pinZIndex,
   shouldAnimateMapPadding,
   shouldReloadMapStyle,
+  stationPointNeedsReveal,
 } from "@/lib/map-camera";
 import {
   MAP_CLUSTER_MAX_ZOOM,
@@ -73,24 +78,89 @@ function currentMapPadding(
 function applyMapPadding(
   map: MapLibreMap,
   stationSheetOpen?: boolean,
+  options?: { animate?: boolean },
 ) {
   const container = map.getContainer();
-  const next = currentMapPadding(container, stationSheetOpen);
+  const next = effectiveMapPadding(
+    currentMapPadding(container, stationSheetOpen),
+    container,
+    { stationSheetOpen },
+  );
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
   const bottomDelta = next.bottom - (current.bottom ?? 0);
-  if (shouldAnimateMapPadding(container.clientWidth, bottomDelta)) {
-    const anchor = map.getCenter();
-    const beforeScreen = map.project(anchor);
-    map.setPadding(next);
-    const afterScreen = map.project(anchor);
-    map.panBy(
-      [beforeScreen.x - afterScreen.x, beforeScreen.y - afterScreen.y],
-      { duration: 0 },
-    );
+  const animate =
+    options?.animate !== false &&
+    shouldAnimateMapPadding(container.clientWidth, bottomDelta);
+  if (animate) {
+    map.easeTo({ padding: next, duration: 320, essential: true });
     return;
   }
   map.setPadding(next);
+}
+
+function syncMapForStationSheet(
+  map: MapLibreMap,
+  options: {
+    stationSheetOpen: boolean;
+    station: { longitude: number; latitude: number } | null;
+    panCameraOnSelect: boolean;
+  },
+) {
+  const container = map.getContainer();
+  const sheetLaidOut =
+    !options.stationSheetOpen || sheetBottomInsetPx(container) > 0;
+  const nextPadding = effectiveMapPadding(
+    currentMapPadding(container, options.stationSheetOpen),
+    container,
+    { stationSheetOpen: options.stationSheetOpen },
+  );
+  const currentPadding = map.getPadding();
+  const paddingChanged = !mapPaddingEquals(currentPadding, nextPadding);
+  const bottomDelta = nextPadding.bottom - (currentPadding.bottom ?? 0);
+  const animate =
+    shouldAnimateMapPadding(container.clientWidth, bottomDelta) ||
+    container.clientWidth < 768;
+
+  let center: [number, number] | undefined;
+  if (
+    sheetLaidOut &&
+    options.panCameraOnSelect &&
+    options.stationSheetOpen &&
+    options.station &&
+    container.clientWidth < 768
+  ) {
+    const offset = paddingProjectionOffset(map.getPadding(), nextPadding);
+    const needsReveal = stationPointNeedsReveal(
+      (lngLat) => {
+        const point = map.project(lngLat);
+        return { x: point.x + offset.x, y: point.y + offset.y };
+      },
+      container,
+      nextPadding,
+      options.station.longitude,
+      options.station.latitude,
+    );
+    const nextCenter = needsReveal
+      ? cameraCenterToRevealStation(
+          map,
+          options.station.longitude,
+          options.station.latitude,
+          nextPadding,
+        )
+      : null;
+    if (nextCenter) {
+      center = [nextCenter.lng, nextCenter.lat];
+    }
+  }
+
+  if (!paddingChanged && !center) return;
+  map.easeTo({
+    padding: nextPadding,
+    ...(center ? { center } : {}),
+    duration: animate ? 320 : 0,
+    essential: true,
+  });
 }
 
 export type MapStation = StationWithPricesAndDistance & {
@@ -631,6 +701,7 @@ export function StationMap({
   onHover,
   onMoveEnd,
   onUserMoveStart,
+  onMapBackgroundClick,
   className,
   initialZoom = 13,
   urlZoom = null,
@@ -655,6 +726,7 @@ export function StationMap({
     bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
   }) => void;
   onUserMoveStart?: () => void;
+  onMapBackgroundClick?: () => void;
   className?: string;
   initialZoom?: number;
   urlZoom?: number | null;
@@ -677,9 +749,9 @@ export function StationMap({
   const onHoverRef = useRef(onHover);
   const onMoveEndRef = useRef(onMoveEnd);
   const onUserMoveStartRef = useRef(onUserMoveStart);
+  const onMapBackgroundClickRef = useRef(onMapBackgroundClick);
   const panCameraOnSelectRef = useRef(panCameraOnSelect);
   const stationSheetOpenRef = useRef(stationSheetOpen);
-  const lastCameraStationIdRef = useRef<number | null>(null);
   const originRef = useRef(origin);
   const [documentDark, setDocumentDark] = useState(
     () =>
@@ -734,6 +806,7 @@ export function StationMap({
     onHoverRef.current = onHover;
     onMoveEndRef.current = onMoveEnd;
     onUserMoveStartRef.current = onUserMoveStart;
+    onMapBackgroundClickRef.current = onMapBackgroundClick;
     panCameraOnSelectRef.current = panCameraOnSelect;
     stationSheetOpenRef.current = stationSheetOpen;
     originRef.current = origin;
@@ -745,6 +818,7 @@ export function StationMap({
     onHover,
     onMoveEnd,
     onUserMoveStart,
+    onMapBackgroundClick,
     panCameraOnSelect,
     onSelect,
     origin,
@@ -1226,6 +1300,21 @@ export function StationMap({
         const id = Number(event.features?.[0]?.properties?.id);
         if (Number.isFinite(id)) onSelectRef.current?.(id);
       });
+
+      current.on("click", (event: MapLayerMouseEvent) => {
+        const target = event.originalEvent.target;
+        if (
+          target instanceof HTMLElement &&
+          target.closest(".fuel-price-pill, .fuel-cluster-badge")
+        ) {
+          return;
+        }
+        const hit = current.queryRenderedFeatures(event.point, {
+          layers: ["clusters", "unclustered"],
+        });
+        if (hit.length > 0) return;
+        onMapBackgroundClickRef.current?.();
+      });
     };
 
     try {
@@ -1437,42 +1526,58 @@ export function StationMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !ready || selectedId == null || !panCameraOnSelectRef.current) return;
-    if (lastCameraStationIdRef.current === selectedId) return;
-    const station = stationsRef.current.find((row) => row.id === selectedId);
-    if (!station) return;
-    lastCameraStationIdRef.current = selectedId;
-    applyMapPadding(map, stationSheetOpenRef.current);
-    map.easeTo({
-      center: [station.longitude, station.latitude],
-      duration: 400,
-    });
-  }, [selectedId, ready, panCameraOnSelect]);
-
-  useEffect(() => {
-    const map = mapRef.current;
     if (!map || !ready) return;
-    applyMapPadding(map, stationSheetOpen);
-    if (
-      stationSheetOpen &&
-      selectedId != null &&
-      panCameraOnSelectRef.current
-    ) {
-      const station = stationsRef.current.find((row) => row.id === selectedId);
-      if (station) {
-        map.easeTo({
-          center: [station.longitude, station.latitude],
-          duration: 280,
-        });
-      }
-    }
-  }, [stationSheetOpen, ready, selectedId]);
+    const station =
+      selectedId == null
+        ? null
+        : (stationsRef.current.find((row) => row.id === selectedId) ?? null);
+    syncMapForStationSheet(map, {
+      stationSheetOpen,
+      station,
+      panCameraOnSelect: panCameraOnSelectRef.current,
+    });
+  }, [selectedId, stationSheetOpen, ready]);
 
   useEffect(() => {
-    if (selectedId == null) {
-      lastCameraStationIdRef.current = null;
-    }
-  }, [selectedId]);
+    if (!ready || !stationSheetOpen) return;
+    const map = mapRef.current;
+    if (!map) return;
+    let lastInset = -1;
+    let resize: ResizeObserver | null = null;
+    const syncSheetCamera = () => {
+      const current = mapRef.current;
+      if (!current || !stationSheetOpenRef.current) return;
+      const inset = sheetBottomInsetPx(current.getContainer());
+      const sheet = document.querySelector("[data-testid=app-sheet]");
+      if (sheet && resize && sheet !== observedSheet) {
+        if (observedSheet) resize.unobserve(observedSheet);
+        resize.observe(sheet);
+        observedSheet = sheet;
+      }
+      if (inset === lastInset) return;
+      lastInset = inset;
+      if (inset <= 0) return;
+      const station =
+        selectedIdRef.current == null
+          ? null
+          : (stationsRef.current.find((row) => row.id === selectedIdRef.current) ??
+            null);
+      syncMapForStationSheet(current, {
+        stationSheetOpen: true,
+        station,
+        panCameraOnSelect: panCameraOnSelectRef.current,
+      });
+    };
+    let observedSheet: Element | null = null;
+    const observer = new MutationObserver(syncSheetCamera);
+    observer.observe(document.body, { childList: true, subtree: true });
+    resize = new ResizeObserver(syncSheetCamera);
+    syncSheetCamera();
+    return () => {
+      observer.disconnect();
+      resize?.disconnect();
+    };
+  }, [ready, stationSheetOpen, selectedId]);
 
   useEffect(() => {
     if (!ready || stations.length === 0) return;

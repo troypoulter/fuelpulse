@@ -52,6 +52,24 @@ export function summariseLocalFuelPrices(prices: number[]): LocalFuelStats | nul
   return { low, high, average, count: valid.length };
 }
 
+export function formatLocalAverageChip(options: {
+  stationPriceCents: number;
+  stats: LocalFuelStats;
+  areaLabel?: string;
+}): { label: string; tone: "below" | "above" | "inline" } | null {
+  const { stationPriceCents, stats } = options;
+  const area = options.areaLabel?.trim() || "local";
+  const diff = stationPriceCents - stats.average;
+  if (Math.abs(diff) < 0.05) {
+    return { label: `In line with ${area} average`, tone: "inline" };
+  }
+  const amount = Math.abs(diff).toFixed(1);
+  if (diff < 0) {
+    return { label: `${amount}c below ${area} average`, tone: "below" };
+  }
+  return { label: `${amount}c above ${area} average`, tone: "above" };
+}
+
 export function formatLocalPriceComparison(options: {
   stationPriceCents: number;
   stats: LocalFuelStats;

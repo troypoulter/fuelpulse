@@ -226,7 +226,9 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(page.getByTestId("list-tab-panel")).toBeVisible();
     const url = page.url();
     await page.goto(url);
-    await waitForApp(page);
+    await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByTestId("list-tab-panel")).toBeVisible();
     await expect(page.getByTestId("filter-pill-fuel")).toContainText("P98");
   });

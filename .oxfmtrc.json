@@ -1,0 +1,10 @@
+{
+  "ignorePatterns": [
+    "src/routeTree.gen.ts",
+    ".output/**",
+    ".vercel/**",
+    ".nitro/**",
+    "public/sw.js",
+    "node_modules/**"
+  ]
+}

@@ -71,18 +71,21 @@ function currentMapPadding(
 function applyMapPadding(
   map: MapLibreMap,
   stationSheetOpen?: boolean,
-  options?: { animate?: boolean },
 ) {
   const container = map.getContainer();
   const next = currentMapPadding(container, stationSheetOpen);
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
   const bottomDelta = next.bottom - (current.bottom ?? 0);
-  if (
-    options?.animate &&
-    shouldAnimateMapPadding(container.clientWidth, bottomDelta)
-  ) {
-    map.easeTo({ padding: next, duration: 320 });
+  if (shouldAnimateMapPadding(container.clientWidth, bottomDelta)) {
+    const anchor = map.getCenter();
+    const beforeScreen = map.project(anchor);
+    map.setPadding(next);
+    const afterScreen = map.project(anchor);
+    map.panBy(
+      [beforeScreen.x - afterScreen.x, beforeScreen.y - afterScreen.y],
+      { duration: 0 },
+    );
     return;
   }
   map.setPadding(next);
@@ -1397,14 +1400,10 @@ export function StationMap({
     });
   }, [selectedId, ready, panCameraOnSelect]);
 
-  const prevStationSheetOpenRef = useRef(stationSheetOpen);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const wasOpen = prevStationSheetOpenRef.current;
-    prevStationSheetOpenRef.current = stationSheetOpen;
-    const closing = wasOpen && !stationSheetOpen;
-    applyMapPadding(map, stationSheetOpen, { animate: closing });
+    applyMapPadding(map, stationSheetOpen);
     if (
       stationSheetOpen &&
       selectedId != null &&

@@ -2,20 +2,33 @@ name: Preview E2E
 
 on:
   deployment_status:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Preview deployment URL (PLAYWRIGHT_BASE_URL)
+        required: true
+      commit_sha:
+        description: Optional git SHA to checkout (defaults to the branch HEAD)
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: preview-e2e-${{ github.event.deployment.ref || github.ref }}
+  group: preview-e2e-${{ github.event.deployment.sha || inputs.commit_sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
   preview-e2e:
-    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Preview'
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment_status.environment == 'Preview')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || inputs.commit_sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -25,7 +38,7 @@ jobs:
       - name: Run preview smoke tests
         env:
           CI: "1"
-          PLAYWRIGHT_BASE_URL: ${{ github.event.deployment_status.target_url }}
+          PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_url || github.event.deployment_status.target_url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npx playwright test tests/e2e/preview-smoke.spec.ts
       - name: Upload Playwright artifacts

@@ -104,17 +104,16 @@ test.describe("FuelPulse critical journeys", () => {
     await page.goto(BONDI_SEARCH, { waitUntil: "domcontentloaded" });
     await waitForMapFilters(page);
     await expect(page.getByTestId("coverage-note")).toHaveCount(0);
+    await assertRowFitsWithoutScroll(page.getByTestId("map-filter-row"));
     await openFilterPill(page, "filter-pill-rewards");
     await page.getByTestId("discount-preset-woolworths").click();
     await expect(page.getByTestId("filter-pill-rewards-value")).toHaveText("On");
     await page.getByTestId("filter-pill-rewards").press("Escape");
     await expectFilterPillClosed(page, "filter-pill-rewards");
 
-    const brandPill = page.getByTestId("filter-pill-brand");
-    await brandPill.click();
+    await page.getByTestId("filter-pill-brand").click();
     await expectFilterPillOpen(page, "filter-pill-brand");
-    const brandList = page.getByRole("listbox");
-    await expect(brandList).toBeVisible();
+    await expect(page.getByRole("listbox")).toBeVisible();
     await page.getByTestId("filter-brand-seven-eleven").click();
     await expectFilterPillClosed(page, "filter-pill-brand");
     await expect(page.getByTestId("filter-pill-brand-value")).toContainText("7-Eleven");

@@ -52,9 +52,11 @@ export function MapFilterRow({
   return (
     <div
       data-testid="map-filter-row"
+      data-map-filter-row=""
       className={cn("flex items-stretch gap-0.5 pb-0.5", className)}
     >
       <FilterPickerPill
+        pillId="fuel"
         testId="filter-pill-fuel"
         label="Fuel"
         value={fuelType}
@@ -77,6 +79,7 @@ export function MapFilterRow({
       </FilterPickerPill>
 
       <FilterPickerPill
+        pillId="brand"
         testId="filter-pill-brand"
         label="Brand"
         value={brandFilterLabel(filters)}
@@ -99,7 +102,10 @@ export function MapFilterRow({
             key={brand.id}
             testId={`filter-brand-${brand.id}`}
             selected={filters.brands.includes(brand.id)}
-            onSelect={() => toggleBrand(brand.id)}
+            onSelect={() => {
+              toggleBrand(brand.id);
+              close();
+            }}
           >
             {brand.label}
           </FilterPickerOption>
@@ -107,6 +113,7 @@ export function MapFilterRow({
       </FilterPickerPill>
 
       <FilterPickerPill
+        pillId="hours"
         testId="filter-pill-hours"
         label="Hours"
         value={hoursFilterLabel(filters)}
@@ -145,6 +152,7 @@ export function MapFilterRow({
       </FilterPickerPill>
 
       <FilterPickerPill
+        pillId="rewards"
         testId="filter-pill-rewards"
         label="Rewards"
         value={rewardsFilterLabel(discounts)}

@@ -275,6 +275,11 @@ body[style] {
   pointer-events: none;
 }
 
+.fuel-price-pill-collision-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .fuel-price-pill-entering {
   opacity: 0;
 }

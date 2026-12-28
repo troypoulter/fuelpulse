@@ -34,6 +34,10 @@ import {
   type MapMarkerPresentation,
 } from "@/lib/map-marker-zoom";
 import { scheduleNeighborZoomTileWarmup } from "@/lib/map-tile-warmup";
+import {
+  pickVisiblePillIds,
+  type PillCollisionCandidate,
+} from "@/lib/map-pill-collision";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -677,6 +681,7 @@ export function StationMap({
   const stationsDataKeyRef = useRef("");
   const idleLayerCommitRef = useRef<number | null>(null);
   const pillRemovalTimerRef = useRef<number | null>(null);
+  const pillCollisionRafRef = useRef<number | null>(null);
   const bootZoomRef = useRef(initialZoom);
   const commitMapLayersRef = useRef<
     (map: MapLibreMap, force?: boolean) => void
@@ -807,6 +812,57 @@ export function StationMap({
       );
       record.element.style.zIndex = pinZIndex({ selected, cheapest });
     }
+    schedulePillCollisionPass(map);
+  };
+
+  const applyPillCollisions = (map: MapLibreMap) => {
+    if (!showDomPricePills(map.getZoom())) return;
+    const selectedId = selectedIdRef.current;
+    const hoveredId = hoveredIdRef.current;
+    const candidates: PillCollisionCandidate[] = [];
+    for (const [stationId, record] of markersRef.current) {
+      if (record.element.classList.contains("fuel-price-pill-leaving")) continue;
+      if (!record.element.classList.contains("fuel-price-pill-visible")) continue;
+      const rect = record.element.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      candidates.push({
+        id: stationId,
+        price: record.price,
+        selected: stationId === selectedId,
+        hovered: stationId === hoveredId,
+        rect: {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+        },
+      });
+    }
+    const visibleIds = pickVisiblePillIds(candidates);
+    const candidateIds = new Set(candidates.map((row) => row.id));
+    for (const [stationId, record] of markersRef.current) {
+      if (!candidateIds.has(stationId)) {
+        record.element.classList.remove("fuel-price-pill-collision-hidden");
+        continue;
+      }
+      record.element.classList.toggle(
+        "fuel-price-pill-collision-hidden",
+        !visibleIds.has(stationId),
+      );
+    }
+  };
+
+  const schedulePillCollisionPass = (map: MapLibreMap) => {
+    if (!showDomPricePills(map.getZoom())) return;
+    if (pillCollisionRafRef.current != null) {
+      window.cancelAnimationFrame(pillCollisionRafRef.current);
+    }
+    pillCollisionRafRef.current = window.requestAnimationFrame(() => {
+      pillCollisionRafRef.current = null;
+      const current = mapRef.current;
+      if (!current || current !== map) return;
+      applyPillCollisions(current);
+    });
   };
 
   const syncMarkers = (map: MapLibreMap) => {
@@ -858,7 +914,10 @@ export function StationMap({
       const closed = stationIsClosed(station);
       const current = existing.get(station.id);
       if (current) {
-        current.element.classList.remove("fuel-price-pill-leaving");
+        current.element.classList.remove(
+          "fuel-price-pill-leaving",
+          "fuel-price-pill-collision-hidden",
+        );
         current.element.classList.add("fuel-price-pill-entering");
         applyMarkerChrome(
           current,
@@ -914,6 +973,7 @@ export function StationMap({
         closed,
       });
     }
+    schedulePillCollisionPass(map);
   };
 
   const syncClusterMarkers = (map: MapLibreMap) => {
@@ -1047,6 +1107,7 @@ export function StationMap({
       refreshStationData(map, force);
       syncMarkers(map);
       syncClusterMarkers(map);
+      schedulePillCollisionPass(map);
       markerPresentationRef.current = mapMarkerPresentation(map.getZoom());
       scheduleNeighborZoomTileWarmup(map);
     },
@@ -1184,6 +1245,10 @@ export function StationMap({
       if (pillRemovalTimerRef.current != null) {
         window.clearTimeout(pillRemovalTimerRef.current);
         pillRemovalTimerRef.current = null;
+      }
+      if (pillCollisionRafRef.current != null) {
+        window.cancelAnimationFrame(pillCollisionRafRef.current);
+        pillCollisionRafRef.current = null;
       }
       if (map) cameraRef.current = readCamera(map);
       for (const record of markers.values()) record.marker.remove();

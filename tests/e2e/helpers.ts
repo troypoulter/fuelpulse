@@ -9,20 +9,39 @@ export const MOBILE_VIEWPORTS = [
 ] as const;
 
 export async function waitForApp(page: Page, options?: { map?: boolean }) {
-  await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.getByTestId("bottom-tab-bar")).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.getByTestId("cycle-bottom-bar")).toBeVisible({
-    timeout: 30_000,
-  });
+  await Promise.all([
+    expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+      timeout: 20_000,
+    }),
+    expect(page.getByTestId("bottom-tab-bar")).toBeVisible({
+      timeout: 20_000,
+    }),
+    expect(page.getByTestId("cycle-bottom-bar")).toBeVisible({
+      timeout: 20_000,
+    }),
+    expect(page.getByTestId("map-filter-row")).toBeVisible({
+      timeout: 20_000,
+    }),
+  ]);
   if (options?.map !== false) {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({
-      timeout: 20_000,
+      timeout: 12_000,
     });
   }
+}
+
+export async function waitForMapFilters(page: Page) {
+  await Promise.all([
+    expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
+      timeout: 15_000,
+    }),
+    expect(page.getByTestId("map-filter-row")).toBeVisible({
+      timeout: 15_000,
+    }),
+    expect(page.getByTestId("cheapest-nearby")).toBeVisible({
+      timeout: 15_000,
+    }),
+  ]);
 }
 
 export async function assertNoHorizontalOverflow(page: Page) {
@@ -33,9 +52,24 @@ export async function assertNoHorizontalOverflow(page: Page) {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 }
 
+export async function expectFilterPillClosed(page: Page, testId: string) {
+  await expect(page.getByTestId(testId)).toHaveAttribute("aria-expanded", "false");
+}
+
+export async function expectFilterPillOpen(page: Page, testId: string) {
+  await expect(page.getByTestId(testId)).toHaveAttribute("aria-expanded", "true");
+}
+
+export async function openFilterPill(page: Page, testId: string) {
+  const pill = page.getByTestId(testId);
+  await expectFilterPillClosed(page, testId);
+  await pill.click();
+  await expectFilterPillOpen(page, testId);
+}
+
 export async function pickFuelType(page: Page, code: string) {
-  await page.getByTestId("filter-pill-fuel").click({ force: true });
-  await page.getByTestId(`filter-fuel-${code}`).click({ force: true });
+  await openFilterPill(page, "filter-pill-fuel");
+  await page.getByTestId(`filter-fuel-${code}`).click();
   await expect(page.getByTestId("filter-pill-fuel")).toContainText(code);
 }
 

@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function FilterPickerPill({
+  pillId,
   testId,
   label,
   value,
@@ -12,6 +13,7 @@ export function FilterPickerPill({
   children,
   className,
 }: {
+  pillId?: string;
   testId: string;
   label: string;
   value: string;
@@ -26,18 +28,19 @@ export function FilterPickerPill({
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        onOpenChange(false);
-      }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if ((target as Element).closest?.("[data-filter-pill-trigger]")) return;
+      onOpenChange(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpenChange(false);
     };
-    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKey);
     };
   }, [onOpenChange, open]);
@@ -47,6 +50,8 @@ export function FilterPickerPill({
       <button
         type="button"
         data-testid={testId}
+        data-filter-pill-trigger=""
+        data-filter-pill-id={pillId ?? testId}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}

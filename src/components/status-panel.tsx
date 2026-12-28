@@ -21,7 +21,7 @@ export function StatusPanel({
     <div
       data-testid={testId}
       className={cn(
-        "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-2xl border border-border bg-card px-6 py-10 text-center shadow-sm",
+        "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-2xl border border-border bg-card px-6 py-10 text-center shadow-xs",
         className,
       )}
     >

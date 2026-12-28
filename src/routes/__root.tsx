@@ -143,7 +143,7 @@ function RootComponent() {
           </main>
         )}
         <div
-          className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3"
+          className="pointer-events-none fixed inset-x-0 z-60 flex flex-col items-center gap-2 px-3"
           style={{
             top: mapFirst
               ? "max(7.45rem, calc(env(safe-area-inset-top) + 6.95rem))"
@@ -155,7 +155,7 @@ function RootComponent() {
         </div>
         {mapFirst ? (
           <div
-            className="pointer-events-none fixed inset-x-0 z-[55] flex justify-center px-3"
+            className="pointer-events-none fixed inset-x-0 z-55 flex justify-center px-3"
             style={{
               bottom: "calc(var(--fuel-bottom-chrome, 5.75rem) + 0.5rem)",
             }}

@@ -62,6 +62,12 @@ export function FilterPickerPill({
             : "border-border bg-card/95 text-foreground",
         )}
         onClick={() => onOpenChange(!open)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.preventDefault();
+            onOpenChange(false);
+          }
+        }}
       >
         <span className="whitespace-nowrap text-[8px] font-medium uppercase leading-none tracking-wide opacity-80">
           {label}
@@ -83,7 +89,7 @@ export function FilterPickerPill({
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 top-[calc(100%+0.35rem)] z-[120] max-h-[min(52dvh,18rem)] min-w-[10.5rem] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-1.5 shadow-lg"
+          className="absolute left-0 top-[calc(100%+0.35rem)] z-120 max-h-[min(52dvh,18rem)] min-w-42 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-1.5 shadow-lg"
         >
           {children}
         </div>

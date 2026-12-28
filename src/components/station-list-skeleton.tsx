@@ -14,7 +14,7 @@ export function StationListSkeleton({ rows = 4 }: { rows?: number }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="h-3 w-24 rounded bg-muted" />
-              <div className="h-4 w-3/4 max-w-[14rem] rounded bg-muted" />
+              <div className="h-4 w-3/4 max-w-56 rounded bg-muted" />
               <div className="h-3 w-full max-w-[18rem] rounded bg-muted" />
             </div>
             <div className="h-8 w-14 shrink-0 rounded bg-muted" />

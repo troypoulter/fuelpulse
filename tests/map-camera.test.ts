@@ -46,7 +46,7 @@ describe("map camera padding and pin stacking", () => {
     );
   });
 
-  it("animates large mobile padding changes when the station sheet closes", () => {
+  it("compensates the camera when large mobile bottom padding changes on sheet close", () => {
     expect(shouldAnimateMapPadding(390, -500)).toBe(true);
     expect(shouldAnimateMapPadding(390, 12)).toBe(false);
     expect(shouldAnimateMapPadding(1024, -500)).toBe(false);

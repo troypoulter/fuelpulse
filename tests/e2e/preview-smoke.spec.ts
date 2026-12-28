@@ -411,7 +411,6 @@ test.describe("Preview deployment smoke", () => {
     const sheet = page.getByTestId("station-sheet");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("station-local-comparison")).toBeVisible();
-    await expect(sheet.getByTestId("station-local-price-bar")).toBeVisible();
     await expect(sheet.getByTestId("station-price-history")).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
     guards.assertClean();

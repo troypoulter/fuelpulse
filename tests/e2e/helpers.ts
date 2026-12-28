@@ -87,9 +87,7 @@ export async function pickTrendsDays(page: Page, days: 30 | 90) {
   await expect(pill).toContainText(`${days}d`);
 }
 
-export async function assertRowFitsWithoutScroll(
-  target: ReturnType<Page["locator"]>,
-) {
+export async function assertRowFitsWithoutScroll(target: ReturnType<Page["locator"]>) {
   const overflow = await target.evaluate((node) => ({
     scrollWidth: node.scrollWidth,
     clientWidth: node.clientWidth,
@@ -195,10 +193,7 @@ export async function waitForStableCamera(page: Page) {
     .toBeTruthy();
 }
 
-export async function clickThemeUntil(
-  page: Page,
-  resolved: "dark" | "light",
-) {
+export async function clickThemeUntil(page: Page, resolved: "dark" | "light") {
   const themeButton = page.getByRole("button", { name: "Toggle colour theme" });
   for (let i = 0; i < 3; i += 1) {
     const isDark = (await page.locator("html.dark").count()) > 0;

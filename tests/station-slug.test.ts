@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  parseStationSlugParam,
-  seedStationPageHistory,
-} from "../lib/station-slug";
+import { parseStationSlugParam, seedStationPageHistory } from "../lib/station-slug";
 
 describe("parseStationSlugParam", () => {
   it("accepts positive integer slugs", () => {

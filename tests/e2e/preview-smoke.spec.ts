@@ -86,11 +86,9 @@ async function readStationCards(page: Page): Promise<StationCardSummary[]> {
       const distanceMatch = /([\d.]+)\s*km/i.exec(text);
       return {
         name: element.dataset.stationName ?? "",
-        address:
-          element.querySelector('[data-testid="station-address"]')?.textContent ?? "",
+        address: element.querySelector('[data-testid="station-address"]')?.textContent ?? "",
         text,
-        distanceKm:
-          distanceMatch?.[1] != null ? Number.parseFloat(distanceMatch[1]) : null,
+        distanceKm: distanceMatch?.[1] != null ? Number.parseFloat(distanceMatch[1]) : null,
       };
     }),
   );
@@ -109,9 +107,9 @@ async function waitForApp(page: Page) {
   await expect(page.getByPlaceholder("Suburb or postcode")).toBeVisible({
     timeout: 30_000,
   });
-  await expect(
-    page.getByText(/Cheapest nearby|Loading prices|No stations/i).first(),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Cheapest nearby|Loading prices|No stations/i).first()).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.locator(".maplibregl-canvas")).toBeVisible({
     timeout: 20_000,
   });
@@ -167,9 +165,7 @@ async function waitForStableCamera(page: Page) {
 
 function isBenignCrossOriginConsole404(message: string) {
   // Chromium hides blocked/cross-origin URLs; map tiles occasionally 404 harmlessly.
-  return /^Failed to load resource: the server responded with a status of 404 \(\)$/.test(
-    message,
-  );
+  return /^Failed to load resource: the server responded with a status of 404 \(\)$/.test(message);
 }
 
 function attachFailureGuards(page: Page, appOrigin?: string) {
@@ -193,11 +189,7 @@ function attachFailureGuards(page: Page, appOrigin?: string) {
       serverErrors.push(`${status} ${response.url()}`);
       return;
     }
-    if (
-      status === 404 &&
-      appOrigin &&
-      new URL(response.url()).origin === appOrigin
-    ) {
+    if (status === 404 && appOrigin && new URL(response.url()).origin === appOrigin) {
       clientErrors.push(`${status} ${response.url()}`);
     }
   });
@@ -207,9 +199,7 @@ function attachFailureGuards(page: Page, appOrigin?: string) {
       const clientDetails = clientErrors.length
         ? `\nApp 404 responses:\n${clientErrors.join("\n")}`
         : "";
-      expect(consoleErrors, consoleErrors.join("\n") + clientDetails).toEqual(
-        [],
-      );
+      expect(consoleErrors, consoleErrors.join("\n") + clientDetails).toEqual([]);
       expect(pageErrors, pageErrors.join("\n")).toEqual([]);
       expect(serverErrors, serverErrors.join("\n")).toEqual([]);
       expect(clientErrors, clientErrors.join("\n")).toEqual([]);
@@ -265,28 +255,31 @@ test.describe("Preview deployment smoke", () => {
     guards.assertClean();
   });
 
-  test("searching Hornsby loads local stations with real prices", async ({
-    page,
-  }) => {
+  test("searching Hornsby loads local stations with real prices", async ({ page }) => {
     await page.goto(previewUrl("/"));
     await waitForApp(page);
     const input = page.getByPlaceholder("Suburb or postcode");
     await input.click();
     await input.fill("Hornsby");
     await expect(page.getByRole("option", { name: /Hornsby/i }).first()).toBeVisible();
-    await page.getByRole("option", { name: /Hornsby/i }).first().click();
+    await page
+      .getByRole("option", { name: /Hornsby/i })
+      .first()
+      .click();
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({
       timeout: 20_000,
     });
     await expect
-      .poll(async () => {
-        const camera = await readMapCamera(page);
-        if (!camera) return false;
-        return (
-          Math.abs(camera.lat - HORNSBY.lat) < 0.08 &&
-          Math.abs(camera.lng - HORNSBY.lng) < 0.08
-        );
-      }, { timeout: 20_000 })
+      .poll(
+        async () => {
+          const camera = await readMapCamera(page);
+          if (!camera) return false;
+          return (
+            Math.abs(camera.lat - HORNSBY.lat) < 0.08 && Math.abs(camera.lng - HORNSBY.lng) < 0.08
+          );
+        },
+        { timeout: 20_000 },
+      )
       .toBeTruthy();
     const priceText = await page.getByTestId("cheapest-nearby-price").innerText();
     const price = Number.parseFloat(priceText);
@@ -349,9 +342,7 @@ test.describe("Preview deployment smoke", () => {
     expect(Math.abs(after.lng - HORNSBY.lng)).toBeLessThan(0.08);
   });
 
-  test("price cycle sheet defaults to 90d and renders without overflow", async ({
-    page,
-  }) => {
+  test("price cycle sheet defaults to 90d and renders without overflow", async ({ page }) => {
     await page.goto(
       previewUrl(
         "/search?lat=-33.704&long=151.099&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Hornsby%20NSW%202077",

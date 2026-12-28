@@ -1,10 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { PriceCyclePoint } from "../../lib/price-cycle";
-import {
-  cycleFillVerdict,
-  priceVerdict,
-  summariseHistory,
-} from "../../lib/verdict";
+import { cycleFillVerdict, priceVerdict, summariseHistory } from "../../lib/verdict";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BONDI = { lat: -33.8930404, lng: 151.2765367 };
@@ -14,15 +10,11 @@ export const STALE_STATION_NAME = "Stale Cheap Servo";
 export const MIXED_STATION_NAME = "Mixed Age Metro";
 
 function isoDaysAgo(days: number, now = new Date()) {
-  return new Date(now.getTime() - days * DAY_MS)
-    .toISOString()
-    .replace(/\.\d{3}Z$/, "Z");
+  return new Date(now.getTime() - days * DAY_MS).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 function utcDay(offsetFromEnd: number, now = new Date()) {
-  const date = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
+  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   date.setUTCDate(date.getUTCDate() - offsetFromEnd);
   return date.toISOString().slice(0, 10);
 }
@@ -180,15 +172,9 @@ export function honestySnapshot(now = new Date()) {
   };
 }
 
-function trendsPayload(options: {
-  fuelType: string;
-  days: number;
-  now?: Date;
-}) {
+function trendsPayload(options: { fuelType: string; days: number; now?: Date }) {
   const now = options.now ?? new Date();
-  const series = seriesForFuel(options.fuelType, now).slice(
-    options.days === 30 ? -30 : -90,
-  );
+  const series = seriesForFuel(options.fuelType, now).slice(options.days === 30 ? -30 : -90);
   const statsRaw = summariseHistory(series);
   const stats = statsRaw
     ? {

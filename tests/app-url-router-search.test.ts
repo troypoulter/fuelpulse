@@ -37,7 +37,7 @@ describe("stringifyAppUrlLocationSearch", () => {
       fuel: "U91",
       range: 30,
     });
-  const params = new URLSearchParams(query.replace(/^\?/, ""));
+    const params = new URLSearchParams(query.replace(/^\?/, ""));
     expect(Object.fromEntries(params)).toEqual({
       tab: "trends",
       area: "greater-sydney",

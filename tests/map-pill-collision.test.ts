@@ -48,11 +48,7 @@ describe("map pill collision", () => {
   });
 
   it("leaves no overlapping full pills", () => {
-    const shown = visiblePillCandidates([
-      pill(1, 190, 0),
-      pill(2, 188, 40),
-      pill(3, 186, 80),
-    ]);
+    const shown = visiblePillCandidates([pill(1, 190, 0), pill(2, 188, 40), pill(3, 186, 80)]);
     expect(shown.length).toBeGreaterThan(0);
     expect(countOverlappingPairs(shown)).toBe(0);
   });

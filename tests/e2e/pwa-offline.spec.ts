@@ -24,11 +24,9 @@ async function ensureControllingServiceWorker(page: Page) {
     timeout: 15_000,
   });
   await page.mouse.click(12, 12);
-  await page.waitForFunction(
-    () => Boolean(navigator.serviceWorker?.controller),
-    undefined,
-    { timeout: 15_000 },
-  );
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), undefined, {
+    timeout: 15_000,
+  });
   await page.waitForLoadState("load");
 }
 
@@ -40,8 +38,7 @@ async function gotoAppShell(page: Page, url: string) {
     if (!isNavigationAborted(error)) throw error;
   }
   await page.waitForURL(
-    (href) =>
-      href.pathname === target.pathname && href.search === target.search,
+    (href) => href.pathname === target.pathname && href.search === target.search,
     { timeout: 10_000 },
   );
   await waitForBondiSearchReady(page);

@@ -4,11 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallPrompt } from "../src/components/install-prompt";
-import {
-  INSTALL_DISMISS_KEY,
-  INSTALL_DISMISS_MS,
-  IOS_INSTALL_HINT,
-} from "../lib/pwa-install";
+import { INSTALL_DISMISS_KEY, INSTALL_DISMISS_MS, IOS_INSTALL_HINT } from "../lib/pwa-install";
 
 function stubMatchMedia(standalone: boolean) {
   Object.defineProperty(window, "matchMedia", {
@@ -115,10 +111,7 @@ describe("InstallPrompt", () => {
     render(<InstallPrompt />);
     expect(screen.queryByTestId("install-prompt")).toBeNull();
 
-    window.localStorage.setItem(
-      INSTALL_DISMISS_KEY,
-      String(Date.now() - INSTALL_DISMISS_MS - 1),
-    );
+    window.localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now() - INSTALL_DISMISS_MS - 1));
     cleanup();
     render(<InstallPrompt />);
     expect(await screen.findByTestId("install-prompt")).toBeTruthy();

@@ -41,10 +41,7 @@ describe("map camera padding and pin stacking", () => {
 
   it("adds bottom padding when the station sheet covers the map on phones", () => {
     const closed = mapCameraPadding({ width: 390, height: 844 });
-    const open = mapCameraPadding(
-      { width: 390, height: 844 },
-      { stationSheetOpen: true },
-    );
+    const open = mapCameraPadding({ width: 390, height: 844 }, { stationSheetOpen: true });
     expect(open.bottom).toBeGreaterThan(600);
     expect(open.top).toBeLessThan(closed.top);
     expect(open.top + open.bottom).toBeLessThanOrEqual(844 - 96);
@@ -66,10 +63,7 @@ describe("map camera padding and pin stacking", () => {
   });
 
   it("reveals a station only when it falls outside the padded visible map", () => {
-    const padding = mapCameraPadding(
-      { width: 390, height: 844 },
-      { stationSheetOpen: true },
-    );
+    const padding = mapCameraPadding({ width: 390, height: 844 }, { stationSheetOpen: true });
     const rect = visibleMapRect(390, 844, padding);
     const project = (_lngLat: [number, number]) => ({
       x: rect.left + 10,
@@ -81,9 +75,7 @@ describe("map camera padding and pin stacking", () => {
       getBoundingClientRect: () => ({ top: 0, left: 0, right: 390, bottom: 844 }),
     } as HTMLElement;
     vi.spyOn(document, "querySelector").mockReturnValue(null);
-    expect(
-      stationPointNeedsReveal(project, container, padding, 151.1, -33.7),
-    ).toBe(true);
+    expect(stationPointNeedsReveal(project, container, padding, 151.1, -33.7)).toBe(true);
     const projectSafe = () => ({
       x: (rect.left + rect.right) / 2,
       y: rect.top + (rect.bottom - rect.top) * 0.25,
@@ -100,10 +92,7 @@ describe("map camera padding and pin stacking", () => {
   });
 
   it("shifts the camera the minimum amount to reveal a station above the sheet", () => {
-    const padding = mapCameraPadding(
-      { width: 390, height: 844 },
-      { stationSheetOpen: true },
-    );
+    const padding = mapCameraPadding({ width: 390, height: 844 }, { stationSheetOpen: true });
     const center = { lng: 151.0993, lat: -33.7047 };
     const map = {
       getCenter: () => center,
@@ -118,8 +107,7 @@ describe("map camera padding and pin stacking", () => {
         lng: center.lng + (point[0] - 195) / 40_000,
         lat: center.lat + (point[1] - 180) / 40_000,
       }),
-      getContainer: () =>
-        ({ clientWidth: 390, clientHeight: 844 }) as unknown as HTMLElement,
+      getContainer: () => ({ clientWidth: 390, clientHeight: 844 }) as unknown as HTMLElement,
     };
     const next = cameraCenterToRevealStation(map, 151.0993, -33.7047, padding);
     expect(Math.abs(next.lat - center.lat)).toBeGreaterThan(0);
@@ -138,13 +126,8 @@ describe("map camera padding and pin stacking", () => {
     expect(topChromeInsetPx(mapContainer, MAP_TOP_CHROME_MARGIN_PX)).toBe(
       118 + MAP_TOP_CHROME_MARGIN_PX,
     );
-    const base = mapCameraPadding(
-      { width: 390, height: 844 },
-      { stationSheetOpen: true },
-    );
-    expect(effectiveMapPadding(base, mapContainer).top).toBe(
-      118 + MAP_TOP_CHROME_MARGIN_PX,
-    );
+    const base = mapCameraPadding({ width: 390, height: 844 }, { stationSheetOpen: true });
+    expect(effectiveMapPadding(base, mapContainer).top).toBe(118 + MAP_TOP_CHROME_MARGIN_PX);
   });
 
   it("uses the laid-out sheet height for bottom padding when the station sheet is open", () => {
@@ -163,14 +146,11 @@ describe("map camera padding and pin stacking", () => {
     expect(sheetBottomInsetPx(mapContainer, MAP_TOP_CHROME_MARGIN_PX)).toBe(
       478 + MAP_TOP_CHROME_MARGIN_PX,
     );
-    const base = mapCameraPadding(
-      { width: 390, height: 844 },
-      { stationSheetOpen: true },
-    );
+    const base = mapCameraPadding({ width: 390, height: 844 }, { stationSheetOpen: true });
     expect(base.bottom).toBeGreaterThan(600);
-    expect(
-      effectiveMapPadding(base, mapContainer, { stationSheetOpen: true }).bottom,
-    ).toBe(478 + MAP_TOP_CHROME_MARGIN_PX);
+    expect(effectiveMapPadding(base, mapContainer, { stationSheetOpen: true }).bottom).toBe(
+      478 + MAP_TOP_CHROME_MARGIN_PX,
+    );
   });
 
   it("reloads the map style only when the theme URL changes", () => {

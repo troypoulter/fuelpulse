@@ -20,9 +20,7 @@ function point(date: string, median: number, spread = 4): PriceCyclePoint {
 }
 
 function seriesFromMedians(medians: number[], end = "2026-12-26"): PriceCyclePoint[] {
-  return medians.map((median, index) =>
-    point(day(medians.length - 1 - index, end), median),
-  );
+  return medians.map((median, index) => point(day(medians.length - 1 - index, end), median));
 }
 
 /** Greater Sydney E10 rebound: cheap early December, climbing into Boxing Day, 90d avg inflated by an October spike. */
@@ -46,8 +44,7 @@ function greaterSydneyE10Rebound(): PriceCyclePoint[] {
     points.push(point(date, Math.round(median * 10) / 10));
   }
 
-  const average =
-    points.reduce((sum, item) => sum + item.median, 0) / points.length;
+  const average = points.reduce((sum, item) => sum + item.median, 0) / points.length;
   const scaleTarget = 215.4;
   if (Math.abs(average - scaleTarget) > 0.05) {
     const early = points.filter((item) => (item.date ?? "") < "2026-12-01");
@@ -126,30 +123,8 @@ describe("honest petrol buying advice", () => {
 
   it("labels a falling cycle that has not reached the trough", () => {
     const medians = [
-      186.4,
-      187.1,
-      188.8,
-      191.2,
-      194.6,
-      198.1,
-      201.4,
-      204.2,
-      204.8,
-      204.1,
-      203.6,
-      203.1,
-      202.4,
-      201.8,
-      201.1,
-      200.4,
-      199.6,
-      198.8,
-      198.1,
-      197.4,
-      196.8,
-      196.2,
-      195.5,
-      194.9,
+      186.4, 187.1, 188.8, 191.2, 194.6, 198.1, 201.4, 204.2, 204.8, 204.1, 203.6, 203.1, 202.4,
+      201.8, 201.1, 200.4, 199.6, 198.8, 198.1, 197.4, 196.8, 196.2, 195.5, 194.9,
     ];
     const series = seriesFromMedians(medians);
     const advice = buyingAdvice({ price: 194.9, fuelType: "P95", series });
@@ -158,15 +133,7 @@ describe("honest petrol buying advice", () => {
   });
 
   it("labels a price near the recent high as high", () => {
-    const medians = [
-      ...Array.from({ length: 20 }, () => 186),
-      190,
-      194,
-      198,
-      202,
-      206,
-      209.4,
-    ];
+    const medians = [...Array.from({ length: 20 }, () => 186), 190, 194, 198, 202, 206, 209.4];
     const series = seriesFromMedians(medians);
     const advice = buyingAdvice({ price: 209.2, fuelType: "P98", series });
     expect(advice.badge).toBe("High");

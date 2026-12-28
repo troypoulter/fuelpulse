@@ -19,9 +19,7 @@ describe("trends database failures", () => {
     const trends = await import("../lib/trends");
     trends.resetTrendsCache();
 
-    vi.mocked(history.readDailyHistory).mockRejectedValueOnce(
-      new Error("SQLITE_BUSY"),
-    );
+    vi.mocked(history.readDailyHistory).mockRejectedValueOnce(new Error("SQLITE_BUSY"));
 
     await expect(
       trends.getPriceTrends({

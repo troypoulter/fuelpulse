@@ -1,9 +1,6 @@
 import { createClient, type Client } from "@libsql/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  createIsolatedExampleDb,
-  type IsolatedExampleDb,
-} from "./helpers/isolated-example-db";
+import { createIsolatedExampleDb, type IsolatedExampleDb } from "./helpers/isolated-example-db";
 
 describe("history write windows", () => {
   it("limits incremental rebuilds to the last three days", async () => {

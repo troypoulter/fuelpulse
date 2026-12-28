@@ -8,11 +8,7 @@ import {
 } from "../lib/local-price-context";
 import type { StationWithPricesAndDistance } from "../lib/db/schema";
 
-function stubStation(
-  id: number,
-  price: number,
-  daysAgo: number,
-): StationWithPricesAndDistance {
+function stubStation(id: number, price: number, daysAgo: number): StationWithPricesAndDistance {
   const stamp = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
   return {
     id,
@@ -72,9 +68,9 @@ describe("local price context", () => {
 
   it("describes the cheapest nearby station", () => {
     const stats = summariseLocalFuelPrices([192.9, 207.9, 199.5])!;
-    expect(
-      formatLocalPriceComparison({ stationPriceCents: 192.9, stats, tankLitres: 50 }),
-    ).toBe("Cheapest nearby · 7.2c below local avg");
+    expect(formatLocalPriceComparison({ stationPriceCents: 192.9, stats, tankLitres: 50 })).toBe(
+      "Cheapest nearby · 7.2c below local avg",
+    );
   });
 
   it("describes a dearer station with tank cost", () => {

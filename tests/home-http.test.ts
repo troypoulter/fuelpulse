@@ -28,21 +28,17 @@ describe("home route HTTP", () => {
     if (!existsSync(serverEntry)) {
       return;
     }
-    server = spawn(
-      process.execPath,
-      [serverEntry],
-      {
-        cwd: process.cwd(),
-        env: {
-          ...process.env,
-          HOST: host,
-          PORT: String(port),
-          SKIP_ENV_VALIDATION: "true",
-          DATABASE_URL: "file:./fuelpulse_example.db",
-        },
-        stdio: "ignore",
+    server = spawn(process.execPath, [serverEntry], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        HOST: host,
+        PORT: String(port),
+        SKIP_ENV_VALIDATION: "true",
+        DATABASE_URL: "file:./fuelpulse_example.db",
       },
-    );
+      stdio: "ignore",
+    });
     await waitForServerReady();
   }, 30_000);
 
@@ -60,9 +56,7 @@ describe("home route HTTP", () => {
     expect(res.status).toBe(200);
   });
 
-  it("GET / with trends params returns 200 without stuffing defaults", async ({
-    skip,
-  }) => {
+  it("GET / with trends params returns 200 without stuffing defaults", async ({ skip }) => {
     if (!existsSync(serverEntry)) {
       skip();
       return;

@@ -58,9 +58,7 @@ describe("service worker auto-update helpers", () => {
       location: { reload: vi.fn() },
     });
 
-    const { registerServiceWorkerAutoUpdate } = await import(
-      "../src/lib/sw-register"
-    );
+    const { registerServiceWorkerAutoUpdate } = await import("../src/lib/sw-register");
     registerServiceWorkerAutoUpdate();
 
     await Promise.resolve();

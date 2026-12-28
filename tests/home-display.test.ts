@@ -6,10 +6,7 @@ import {
   pickBestNearbySearchStation,
   stationFuelFreshness,
 } from "../lib/home-display";
-import {
-  closestHistoryRegion,
-  historyRegionOptions,
-} from "../lib/regions";
+import { closestHistoryRegion, historyRegionOptions } from "../lib/regions";
 import type { StationWithPricesAndDistance } from "../lib/db/schema";
 
 const NOW = new Date("2026-12-26T12:00:00.000Z");
@@ -61,10 +58,7 @@ function station(options: {
 describe("home display helpers", () => {
   it("picks a fresh nearby station over a cheaper stale price", () => {
     const picked = pickBestNearbySearchStation(
-      [
-        station({ id: 1, price: 170, daysAgo: 15 }),
-        station({ id: 2, price: 182, daysAgo: 1 }),
-      ],
+      [station({ id: 1, price: 170, daysAgo: 15 }), station({ id: 2, price: 182, daysAgo: 1 })],
       "E10",
       null,
       NOW,
@@ -74,10 +68,7 @@ describe("home display helpers", () => {
 
   it("falls back to a stale station only when every nearby price is stale", () => {
     const picked = pickBestNearbySearchStation(
-      [
-        station({ id: 1, price: 170, daysAgo: 15 }),
-        station({ id: 2, price: 182, daysAgo: 20 }),
-      ],
+      [station({ id: 1, price: 170, daysAgo: 15 }), station({ id: 2, price: 182, daysAgo: 20 })],
       "E10",
       null,
       NOW,
@@ -133,13 +124,13 @@ describe("home display helpers", () => {
 
 describe("history region hygiene", () => {
   it("hides cycle areas that do not have history", () => {
+    expect(historyRegionOptions(["sydney", "nsw", "perth"]).map((region) => region.key)).toEqual([
+      "sydney",
+      "perth",
+      "nsw",
+    ]);
     expect(
-      historyRegionOptions(["sydney", "nsw", "perth"]).map((region) => region.key),
-    ).toEqual(["sydney", "perth", "nsw"]);
-    expect(
-      historyRegionOptions(["sydney", "perth", "nsw"]).some(
-        (region) => region.key === "melbourne",
-      ),
+      historyRegionOptions(["sydney", "perth", "nsw"]).some((region) => region.key === "melbourne"),
     ).toBe(false);
   });
 
@@ -155,8 +146,6 @@ describe("history region hygiene", () => {
   });
 
   it("keeps Greater Sydney when that area already has history", () => {
-    expect(
-      closestHistoryRegion(-33.87, 151.21, ["sydney", "perth", "nsw"])?.key,
-    ).toBe("sydney");
+    expect(closestHistoryRegion(-33.87, 151.21, ["sydney", "perth", "nsw"])?.key).toBe("sydney");
   });
 });

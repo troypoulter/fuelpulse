@@ -7,12 +7,11 @@ import {
   openFilterPill,
   waitForApp,
   waitForMapFilters,
+  pickFuelType,
 } from "./helpers";
 
 test.describe("FuelPulse critical journeys", () => {
-  test("map-first load shows pins, list toggle, and fuel filter pill", async ({
-    page,
-  }) => {
+  test("map-first load shows pins, list toggle, and fuel filter pill", async ({ page }) => {
     await page.goto("/");
     await waitForApp(page);
     await expect(page.getByTestId("filter-pill-fuel")).toContainText("E10");
@@ -41,9 +40,7 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(page.getByTestId("station-card").first()).toBeVisible();
     const e10Order = await page
       .getByTestId("station-card")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLElement).dataset.stationName ?? ""),
-      );
+      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.stationName ?? ""));
     const e10Price = await page
       .getByTestId("station-card")
       .first()
@@ -70,9 +67,7 @@ test.describe("FuelPulse critical journeys", () => {
       .toBeTruthy();
   });
 
-  test("suburb search, clear button, and major-city quick picks", async ({
-    page,
-  }) => {
+  test("suburb search, clear button, and major-city quick picks", async ({ page }) => {
     await page.goto("/");
     await waitForApp(page);
     const input = page.getByPlaceholder("Suburb or postcode");
@@ -91,15 +86,16 @@ test.describe("FuelPulse critical journeys", () => {
     await input.click();
     await input.fill("Parramatta");
     await expect(page.getByRole("option", { name: /Parramatta/i }).first()).toBeVisible();
-    await page.getByRole("option", { name: /Parramatta/i }).first().click();
+    await page
+      .getByRole("option", { name: /Parramatta/i })
+      .first()
+      .click();
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "List" }).click();
     await expect(page.getByRole("heading", { name: "Coles Express Parramatta" })).toBeVisible();
   });
 
-  test("filter pills apply rewards discounts and brand filters", async ({
-    page,
-  }) => {
+  test("filter pills apply rewards discounts and brand filters", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BONDI_SEARCH, { waitUntil: "domcontentloaded" });
     await waitForMapFilters(page);
@@ -119,9 +115,7 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(page.getByTestId("filter-pill-brand-value")).toContainText("7-Eleven");
   });
 
-  test("trends tab is full-bleed with verdict, chart, and history stats", async ({
-    page,
-  }) => {
+  test("trends tab is full-bleed with verdict, chart, and history stats", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
@@ -141,9 +135,7 @@ test.describe("FuelPulse critical journeys", () => {
     expect(layout.scrollHeight).toBeLessThanOrEqual(layout.viewportHeight + 2);
   });
 
-  test("saved stations persist after favouriting from the station sheet", async ({
-    page,
-  }) => {
+  test("saved stations persist after favouriting from the station sheet", async ({ page }) => {
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
     await page.getByTestId("cheapest-nearby").click();
@@ -182,9 +174,7 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(details).toHaveAttribute("href", /\/stations\/\d+/);
   });
 
-  test("station sheet on desktop shows local comparison and fuel tiles", async ({
-    page,
-  }) => {
+  test("station sheet on desktop shows local comparison and fuel tiles", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(BONDI_SEARCH);
     await waitForApp(page);
@@ -196,9 +186,7 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(sheet.getByRole("link", { name: "Station details" })).toBeVisible();
   });
 
-  test("WA stations show tomorrow price pill on list and station sheet", async ({
-    page,
-  }) => {
+  test("WA stations show tomorrow price pill on list and station sheet", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const perth =
       "/search?lat=-31.9523&long=115.8613&fuelType=U91&radius=8&tankSize=50&sortBy=price&location=Perth%20WA%206000";
@@ -210,14 +198,10 @@ test.describe("FuelPulse critical journeys", () => {
     await expect(card.getByTestId("tomorrow-price")).toBeVisible();
     await card.click();
     const sheet = page.getByTestId("station-sheet");
-    await expect(sheet.getByTestId("tomorrow-price")).toContainText(
-      "From 6am tomorrow",
-    );
+    await expect(sheet.getByTestId("tomorrow-price")).toContainText("From 6am tomorrow");
   });
 
-  test("per-state snapshot API returns compact NSW payload and 304s", async ({
-    request,
-  }) => {
+  test("per-state snapshot API returns compact NSW payload and 304s", async ({ request }) => {
     const first = await request.get("/api/snapshot?state=NSW");
     expect(first.ok()).toBeTruthy();
     const etag = first.headers()["etag"];
@@ -230,5 +214,63 @@ test.describe("FuelPulse critical journeys", () => {
       headers: { "If-None-Match": etag ?? "" },
     });
     expect(second.status()).toBe(304);
+  });
+
+  test("fuel and tab URL changes survive reload", async ({ page }) => {
+    await page.goto("/");
+    await waitForApp(page);
+    await pickFuelType(page, "P98");
+    await expect(page).toHaveURL(/fuel=P98/, { timeout: 5_000 });
+    await page.getByTestId("tab-list").click();
+    await expect(page).toHaveURL(/tab=list/);
+    await expect(page.getByTestId("list-tab-panel")).toBeVisible();
+    const url = page.url();
+    await page.goto(url);
+    await waitForApp(page);
+    await expect(page.getByTestId("list-tab-panel")).toBeVisible();
+    await expect(page.getByTestId("filter-pill-fuel")).toContainText("P98");
+  });
+
+  test("closing station sheet keeps search coordinates and fuel in the URL", async ({ page }) => {
+    await page.goto("/search?lat=-33.8915&lng=151.2767&fuel=P95&q=Bondi");
+    await waitForApp(page);
+    await page.getByTestId("cheapest-nearby").click();
+    await expect(page).toHaveURL(/station=\d+/, { timeout: 5_000 });
+    await page.getByLabel("Close").click();
+    await expect(page.getByTestId("station-sheet")).toBeHidden({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/station=/);
+    await expect(page).toHaveURL(/fuel=P95/);
+    await expect(page).toHaveURL(/[?&]lat=-/);
+  });
+
+  test("platform 404 pages avoid the map shell", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/does-not-exist");
+    await expect(page.getByTestId("app-not-found")).toBeVisible();
+    await expect(page.locator(".fixed.inset-0")).toHaveCount(0);
+    await page.goto("/stations/abc");
+    await expect(page.getByTestId("station-not-found")).toBeVisible();
+    await expect(page.getByPlaceholder("Suburb or postcode")).toHaveCount(0);
+  });
+
+  test("bare /search redirects home after hydration", async ({ page }) => {
+    await page.goto("/search");
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await waitForApp(page);
+  });
+
+  test("browser back from cold station URL returns to search without sheet", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      "/stations/1?lat=-33.8915&lng=151.2767&q=Campbell%20Parade%2C%20Bondi%20Beach%20NSW%202026&fuel=E10",
+    );
+    await expect(page.getByTestId("station-sheet")).toBeVisible({
+      timeout: 45_000,
+    });
+    await page.waitForFunction(() => window.history.length >= 2);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/search/, { timeout: 15_000 });
+    await expect(page.getByTestId("app-sheet")).toBeHidden();
+    await waitForApp(page);
   });
 });

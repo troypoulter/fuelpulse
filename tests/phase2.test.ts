@@ -49,9 +49,12 @@ describe("cycle and hike watch", () => {
     const current = previous.map((price, index) => (index < 4 ? 198 : 181));
     const hike = detectHikeWatch(current, previous);
     expect(hike.detected).toBe(true);
-    expect(cycleVerdict(fixtureCycleSeries({ days: 30, median: 180, state: "NSW", fuelType: "E10" }), hike).label).toBe(
-      "Hike starting — fill today",
-    );
+    expect(
+      cycleVerdict(
+        fixtureCycleSeries({ days: 30, median: 180, state: "NSW", fuelType: "E10" }),
+        hike,
+      ).label,
+    ).toBe("Hike starting — fill today");
   });
 });
 

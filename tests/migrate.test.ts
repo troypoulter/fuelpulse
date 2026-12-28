@@ -76,10 +76,7 @@ describe("configureSqliteClient", () => {
       },
     };
 
-    await configureSqliteClient(
-      client as unknown as Client,
-      "libsql://example.turso.io",
-    );
+    await configureSqliteClient(client as unknown as Client, "libsql://example.turso.io");
 
     expect(executed).toEqual([]);
   });
@@ -93,15 +90,9 @@ describe("configureSqliteClient", () => {
       },
     };
 
-    await configureSqliteClient(
-      client as unknown as Client,
-      "file:/tmp/fuelpulse.db",
-    );
+    await configureSqliteClient(client as unknown as Client, "file:/tmp/fuelpulse.db");
 
-    expect(executed).toEqual([
-      "PRAGMA busy_timeout = 5000",
-      "PRAGMA journal_mode = WAL",
-    ]);
+    expect(executed).toEqual(["PRAGMA busy_timeout = 5000", "PRAGMA journal_mode = WAL"]);
   });
 });
 

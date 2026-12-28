@@ -4,6 +4,8 @@ import {
   cameraCenterToRevealStation,
   effectiveMapPadding,
   mapCameraPadding,
+  paddingProjectionOffset,
+  sheetBottomInsetPx,
   MAP_TOP_CHROME_MARGIN_PX,
   pinPriority,
   pinZIndex,
@@ -88,6 +90,15 @@ describe("map camera padding and pin stacking", () => {
     });
   });
 
+  it("moves a projected point by half the padding change", () => {
+    expect(
+      paddingProjectionOffset(
+        { top: 132, bottom: 152, left: 12, right: 12 },
+        { top: 120, bottom: 486, left: 12, right: 12 },
+      ),
+    ).toEqual({ x: 0, y: -173 });
+  });
+
   it("shifts the camera the minimum amount to reveal a station above the sheet", () => {
     const padding = mapCameraPadding(
       { width: 390, height: 844 },
@@ -134,6 +145,32 @@ describe("map camera padding and pin stacking", () => {
     expect(effectiveMapPadding(base, mapContainer).top).toBe(
       118 + MAP_TOP_CHROME_MARGIN_PX,
     );
+  });
+
+  it("uses the laid-out sheet height for bottom padding when the station sheet is open", () => {
+    const mapContainer = {
+      clientWidth: 390,
+      clientHeight: 844,
+      getBoundingClientRect: () => ({ top: 0, left: 0, right: 390, bottom: 844 }),
+    } as HTMLElement;
+    const sheet = {
+      offsetHeight: 478,
+    } as HTMLElement;
+    vi.spyOn(document, "querySelector").mockImplementation((sel) =>
+      sel === "[data-testid=app-sheet]" ? sheet : null,
+    );
+    vi.stubGlobal("innerHeight", 844);
+    expect(sheetBottomInsetPx(mapContainer, MAP_TOP_CHROME_MARGIN_PX)).toBe(
+      478 + MAP_TOP_CHROME_MARGIN_PX,
+    );
+    const base = mapCameraPadding(
+      { width: 390, height: 844 },
+      { stationSheetOpen: true },
+    );
+    expect(base.bottom).toBeGreaterThan(600);
+    expect(
+      effectiveMapPadding(base, mapContainer, { stationSheetOpen: true }).bottom,
+    ).toBe(478 + MAP_TOP_CHROME_MARGIN_PX);
   });
 
   it("reloads the map style only when the theme URL changes", () => {

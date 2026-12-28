@@ -238,6 +238,7 @@ export function FuelMapApp({
   const pendingSearchRef = useRef<{ lat: number; lng: number } | null>(null);
   const searchBoundsLockRef = useRef(false);
   const sheetPanelRef = useRef<HTMLElement | null>(null);
+  const sheetDragRef = useRef<{ startY: number; lastY: number } | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
   const bottomChromeRef = useRef<HTMLDivElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -1774,7 +1775,25 @@ export function FuelMapApp({
               sheetEntered && "is-open",
             )}
             style={{ bottom: "var(--fuel-bottom-chrome, 4.5rem)" }}
-            onClick={closeSheet}
+            onClick={(event) => {
+              const stack = document.elementsFromPoint(
+                event.clientX,
+                event.clientY,
+              );
+              for (const node of stack) {
+                if (!(node instanceof Element)) continue;
+                const pill = node.closest(".fuel-price-pill");
+                if (!pill) continue;
+                const id = Number(
+                  (pill as HTMLElement).dataset.stationId,
+                );
+                if (!Number.isFinite(id)) continue;
+                setSelectedId(id);
+                setSheet("station");
+                return;
+              }
+              closeSheet();
+            }}
           />
           <section
             ref={sheetPanelRef}
@@ -1787,7 +1806,29 @@ export function FuelMapApp({
               sheetEntered && "is-open",
             )}
           >
-            <div className="sticky top-0 z-20 shrink-0 bg-background px-3 pb-1 pt-2">
+            <div
+              className="sticky top-0 z-20 shrink-0 bg-background px-3 pb-1 pt-2"
+              onTouchStart={(event) => {
+                if ((event.target as HTMLElement).closest("button")) return;
+                const y = event.touches[0]?.clientY;
+                if (y == null) return;
+                sheetDragRef.current = { startY: y, lastY: y };
+              }}
+              onTouchMove={(event) => {
+                const drag = sheetDragRef.current;
+                const y = event.touches[0]?.clientY;
+                if (!drag || y == null) return;
+                drag.lastY = y;
+              }}
+              onTouchEnd={() => {
+                const drag = sheetDragRef.current;
+                sheetDragRef.current = null;
+                if (drag && drag.lastY - drag.startY >= 72) closeSheet();
+              }}
+              onTouchCancel={() => {
+                sheetDragRef.current = null;
+              }}
+            >
               <div className="flex justify-center md:hidden">
                 <span
                   className="h-0.5 w-8 rounded-full bg-border/80"

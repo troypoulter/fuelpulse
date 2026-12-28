@@ -21,6 +21,8 @@ import {
   cameraCenterToRevealStation,
   effectiveMapPadding,
   mapCameraPadding,
+  paddingProjectionOffset,
+  sheetBottomInsetPx,
   mapPaddingEquals,
   pinPriority,
   pinZIndex,
@@ -82,6 +84,7 @@ function applyMapPadding(
   const next = effectiveMapPadding(
     currentMapPadding(container, stationSheetOpen),
     container,
+    { stationSheetOpen },
   );
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
@@ -105,9 +108,12 @@ function syncMapForStationSheet(
   },
 ) {
   const container = map.getContainer();
+  const sheetLaidOut =
+    !options.stationSheetOpen || sheetBottomInsetPx(container) > 0;
   const nextPadding = effectiveMapPadding(
     currentMapPadding(container, options.stationSheetOpen),
     container,
+    { stationSheetOpen: options.stationSheetOpen },
   );
   const currentPadding = map.getPadding();
   const paddingChanged = !mapPaddingEquals(currentPadding, nextPadding);
@@ -118,15 +124,18 @@ function syncMapForStationSheet(
 
   let center: [number, number] | undefined;
   if (
+    sheetLaidOut &&
     options.panCameraOnSelect &&
     options.stationSheetOpen &&
     options.station &&
     container.clientWidth < 768
   ) {
-    const prevPadding = map.getPadding();
-    map.setPadding(nextPadding);
+    const offset = paddingProjectionOffset(map.getPadding(), nextPadding);
     const needsReveal = stationPointNeedsReveal(
-      (lngLat) => map.project(lngLat),
+      (lngLat) => {
+        const point = map.project(lngLat);
+        return { x: point.x + offset.x, y: point.y + offset.y };
+      },
       container,
       nextPadding,
       options.station.longitude,
@@ -140,7 +149,6 @@ function syncMapForStationSheet(
           nextPadding,
         )
       : null;
-    map.setPadding(prevPadding);
     if (nextCenter) {
       center = [nextCenter.lng, nextCenter.lat];
     }
@@ -1529,6 +1537,47 @@ export function StationMap({
       panCameraOnSelect: panCameraOnSelectRef.current,
     });
   }, [selectedId, stationSheetOpen, ready]);
+
+  useEffect(() => {
+    if (!ready || !stationSheetOpen) return;
+    const map = mapRef.current;
+    if (!map) return;
+    let lastInset = -1;
+    let resize: ResizeObserver | null = null;
+    const syncSheetCamera = () => {
+      const current = mapRef.current;
+      if (!current || !stationSheetOpenRef.current) return;
+      const inset = sheetBottomInsetPx(current.getContainer());
+      const sheet = document.querySelector("[data-testid=app-sheet]");
+      if (sheet && resize && sheet !== observedSheet) {
+        if (observedSheet) resize.unobserve(observedSheet);
+        resize.observe(sheet);
+        observedSheet = sheet;
+      }
+      if (inset === lastInset) return;
+      lastInset = inset;
+      if (inset <= 0) return;
+      const station =
+        selectedIdRef.current == null
+          ? null
+          : (stationsRef.current.find((row) => row.id === selectedIdRef.current) ??
+            null);
+      syncMapForStationSheet(current, {
+        stationSheetOpen: true,
+        station,
+        panCameraOnSelect: panCameraOnSelectRef.current,
+      });
+    };
+    let observedSheet: Element | null = null;
+    const observer = new MutationObserver(syncSheetCamera);
+    observer.observe(document.body, { childList: true, subtree: true });
+    resize = new ResizeObserver(syncSheetCamera);
+    syncSheetCamera();
+    return () => {
+      observer.disconnect();
+      resize?.disconnect();
+    };
+  }, [ready, stationSheetOpen, selectedId]);
 
   useEffect(() => {
     if (!ready || stations.length === 0) return;

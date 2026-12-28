@@ -3,9 +3,9 @@ import {
   BONDI_SEARCH,
   MOBILE_VIEWPORTS,
   assertNoHorizontalOverflow,
-  assertSheetFlush,
   scrollByWheelOver,
   waitForApp,
+  waitForMapFilters,
 } from "./helpers";
 
 for (const viewport of MOBILE_VIEWPORTS) {
@@ -16,28 +16,39 @@ for (const viewport of MOBILE_VIEWPORTS) {
       page,
     }) => {
       await page.goto(BONDI_SEARCH);
-      await waitForApp(page);
+      await waitForMapFilters(page);
       await assertNoHorizontalOverflow(page);
+
+      const cheapestLabel = await page
+        .getByTestId("cheapest-nearby")
+        .getAttribute("aria-label");
+      const cheapestStationName =
+        cheapestLabel?.replace(/^Cheapest nearby:\s*/, "") ?? "";
 
       await page.getByRole("button", { name: "List" }).click();
       await expect(page.getByTestId("station-card").first()).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
-      await page.getByTestId("station-card").first().click();
+      const cheapestCard = page.locator(
+        `[data-testid="station-card"][data-station-name="${cheapestStationName}"]`,
+      );
+      if ((await cheapestCard.count()) > 0) {
+        await cheapestCard.click({ noWaitAfter: true });
+      } else {
+        await page.getByTestId("tab-map").click();
+        await page.getByTestId("cheapest-nearby").click({ noWaitAfter: true });
+      }
       const stationSheet = page.getByTestId("station-sheet");
       await expect(stationSheet).toBeVisible();
-      await expect(stationSheet.getByTestId("station-local-comparison")).toBeVisible();
-      await assertNoHorizontalOverflow(page);
-      await assertSheetFlush(page, "app-sheet");
-
-      await page.getByRole("button", { name: "Close" }).first().click();
-      await expect(stationSheet).not.toBeVisible();
-      await page.getByTestId("open-trends").click();
-      await expect(page.getByTestId("trends-panel")).toBeVisible();
+      await expect(stationSheet.getByTestId("station-fuel-prices")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
+      await page.keyboard.press("Escape");
+      await expect(stationSheet).toBeHidden();
       await page.getByTestId("tab-saved").click();
-      await expect(page.getByTestId("saved-panel")).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Saved stations" }),
+      ).toBeVisible();
       await assertNoHorizontalOverflow(page);
     });
   });

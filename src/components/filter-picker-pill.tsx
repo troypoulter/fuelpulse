@@ -73,10 +73,7 @@ export function FilterPickerPill({
           {label}
         </span>
         <span className="mt-0.5 flex w-full min-w-0 items-center justify-center gap-px font-mono text-[10px] font-semibold tabular-nums leading-none">
-          <span
-            data-testid={`${testId}-value`}
-            className="whitespace-nowrap"
-          >
+          <span data-testid={`${testId}-value`} className="whitespace-nowrap">
             {value}
           </span>
           <ChevronDown

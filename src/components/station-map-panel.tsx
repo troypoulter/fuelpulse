@@ -16,9 +16,7 @@ function MapFallback() {
 
 function useDocumentDarkMode(explicitDark?: boolean): boolean {
   const [documentDark, setDocumentDark] = useState(
-    () =>
-      typeof document !== "undefined" &&
-      document.documentElement.classList.contains("dark"),
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
   );
 
   useEffect(() => {

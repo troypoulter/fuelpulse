@@ -1,10 +1,7 @@
 import { createClient, type Client } from "@libsql/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FeedSnapshot } from "../lib/fuelApi/types";
-import {
-  createIsolatedExampleDb,
-  type IsolatedExampleDb,
-} from "./helpers/isolated-example-db";
+import { createIsolatedExampleDb, type IsolatedExampleDb } from "./helpers/isolated-example-db";
 
 const STATION_CODE = "NSW-PRUNE-TEST";
 
@@ -88,15 +85,11 @@ describe("fuel prune guards and current_prices cleanup", () => {
 
   it("builds per-station fuel reports for batched prune", () => {
     const reports = persist.buildStationFuelReports(partialSnapshot);
-    expect(reports).toEqual([
-      { stationCode: "NSW-PRUNE-TEST", fuels: ["E10"] },
-    ]);
+    expect(reports).toEqual([{ stationCode: "NSW-PRUNE-TEST", fuels: ["E10"] }]);
   });
 
   it("identifies discontinued fuels that a complete refresh no longer reports", () => {
-    expect(
-      persist.fuelsMissingFromRefresh(["E10", "P95"], ["E10", "U91", "P95"]),
-    ).toEqual(["U91"]);
+    expect(persist.fuelsMissingFromRefresh(["E10", "P95"], ["E10", "U91", "P95"])).toEqual(["U91"]);
     expect(persist.fuelsMissingFromRefresh(["E10"], ["E10"])).toEqual([]);
   });
 
@@ -173,10 +166,7 @@ describe("fuel prune guards and current_prices cleanup", () => {
       sql: "SELECT fuelType FROM current_prices WHERE stationCode = ? ORDER BY fuelType",
       args: [STATION_CODE],
     });
-    expect(remaining.rows.map((row) => String(row.fuelType))).toEqual([
-      "E10",
-      "U91",
-    ]);
+    expect(remaining.rows.map((row) => String(row.fuelType))).toEqual(["E10", "U91"]);
   });
 
   it("prunes discontinued fuels through the batched report API", async () => {

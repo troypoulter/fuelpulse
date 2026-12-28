@@ -11,11 +11,7 @@ import {
 } from "./schema";
 import { isActiveWaTomorrowDate } from "../tomorrow";
 import { haversineDistance } from "../utils";
-import {
-  chunkArray,
-  MAX_CANDIDATE_STATIONS,
-  PRICE_QUERY_CHUNK_SIZE,
-} from "../chunk";
+import { chunkArray, MAX_CANDIDATE_STATIONS, PRICE_QUERY_CHUNK_SIZE } from "../chunk";
 import { filterLiveFuelPrices } from "../price-freshness";
 
 const KM_PER_DEGREE_LAT = 111.32;
@@ -80,9 +76,7 @@ export async function getStationById(id: number): Promise<Station | undefined> {
   return station;
 }
 
-async function getLatestPricesForStationChunk(
-  stationCodes: string[],
-): Promise<Price[]> {
+async function getLatestPricesForStationChunk(stationCodes: string[]): Promise<Price[]> {
   const current = await db
     .select()
     .from(currentPrices)
@@ -125,9 +119,7 @@ async function getLatestPricesForStationChunk(
     );
 }
 
-export async function getLatestPricesForStations(
-  stationCodes: string[],
-): Promise<Price[]> {
+export async function getLatestPricesForStations(stationCodes: string[]): Promise<Price[]> {
   if (stationCodes.length === 0) {
     return [];
   }
@@ -180,10 +172,7 @@ export async function getStationWithLatestPrices(id: number): Promise<
 
 function boundingBox(lat: number, lng: number, radiusKm: number) {
   const latDelta = radiusKm / KM_PER_DEGREE_LAT;
-  const lngDenom = Math.max(
-    Math.cos((lat * Math.PI) / 180) * KM_PER_DEGREE_LAT,
-    0.01,
-  );
+  const lngDenom = Math.max(Math.cos((lat * Math.PI) / 180) * KM_PER_DEGREE_LAT, 0.01);
   const lngDelta = radiusKm / lngDenom;
 
   return {
@@ -215,12 +204,7 @@ export async function searchNearbyStations(
   const nearby = candidates
     .map((station) => ({
       ...station,
-      distance: haversineDistance(
-        filters.lat,
-        filters.lng,
-        station.latitude,
-        station.longitude,
-      ),
+      distance: haversineDistance(filters.lat, filters.lng, station.latitude, station.longitude),
     }))
     .filter((station) => station.distance <= filters.radiusKm)
     .sort((a, b) => a.distance - b.distance)
@@ -230,9 +214,7 @@ export async function searchNearbyStations(
     return [];
   }
 
-  const latestPrices = await getLatestPricesForStations(
-    nearby.map((station) => station.code),
-  );
+  const latestPrices = await getLatestPricesForStations(nearby.map((station) => station.code));
   const pricesByStation = new Map<string, Price[]>();
   for (const price of latestPrices) {
     const list = pricesByStation.get(price.stationCode) ?? [];
@@ -245,19 +227,15 @@ export async function searchNearbyStations(
       ...station,
       prices: pricesByStation.get(station.code) ?? [],
     }))
-    .filter((station) =>
-      station.prices.some((price) => price.fuelType === filters.fuelType),
-    )
+    .filter((station) => station.prices.some((price) => price.fuelType === filters.fuelType))
     .sort((a, b) => {
       if (filters.sortBy === "distance") {
         return a.distance - b.distance;
       }
       const priceA =
-        a.prices.find((price) => price.fuelType === filters.fuelType)?.price ??
-        Infinity;
+        a.prices.find((price) => price.fuelType === filters.fuelType)?.price ?? Infinity;
       const priceB =
-        b.prices.find((price) => price.fuelType === filters.fuelType)?.price ??
-        Infinity;
+        b.prices.find((price) => price.fuelType === filters.fuelType)?.price ?? Infinity;
       return priceA - priceB;
     })
     .slice(0, 20);

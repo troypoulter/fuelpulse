@@ -1,10 +1,7 @@
 import { createClient, type Client } from "@libsql/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FeedPrice } from "../lib/fuelApi/types";
-import {
-  createIsolatedExampleDb,
-  type IsolatedExampleDb,
-} from "./helpers/isolated-example-db";
+import { createIsolatedExampleDb, type IsolatedExampleDb } from "./helpers/isolated-example-db";
 
 describe("persistPriceChanges", () => {
   let isolated: IsolatedExampleDb;
@@ -162,9 +159,7 @@ describe("safe batched pair deletes", () => {
 
       expect(result.pruned).toBe(totalBefore - 1);
       for (const call of batchSpy.mock.calls) {
-        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(
-          persist.PRUNE_PAIR_DELETE_BATCH_SIZE,
-        );
+        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(persist.PRUNE_PAIR_DELETE_BATCH_SIZE);
       }
     } finally {
       batchSpy.mockRestore();
@@ -187,18 +182,7 @@ describe("safe batched pair deletes", () => {
     const batchSpy = vi.spyOn(dbModule.db, "batch");
 
     const stationCode = "NSW-PAIR-DELETE-TEST";
-    const fuels = [
-      "U91",
-      "P95",
-      "P98",
-      "DL",
-      "PDL",
-      "LPG",
-      "E10",
-      "E85",
-      "B20",
-      "EV",
-    ] as const;
+    const fuels = ["U91", "P95", "P98", "DL", "PDL", "LPG", "E10", "E85", "B20", "EV"] as const;
 
     try {
       await client.execute({
@@ -225,9 +209,7 @@ describe("safe batched pair deletes", () => {
       expect(result.pruned).toBe(fuels.length - 1);
       expect(batchSpy.mock.calls.length).toBeGreaterThan(0);
       for (const call of batchSpy.mock.calls) {
-        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(
-          persist.PRUNE_PAIR_DELETE_BATCH_SIZE,
-        );
+        expect(call[0]?.length ?? 0).toBeLessThanOrEqual(persist.PRUNE_PAIR_DELETE_BATCH_SIZE);
       }
     } finally {
       batchSpy.mockRestore();

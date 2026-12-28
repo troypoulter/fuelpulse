@@ -58,10 +58,7 @@ async function resolveNtGeoRegionId(host: string, token: string): Promise<number
     }>(host, "/Subscriber/GetCountryGeographicRegions?countryId=21", token);
     const match = (payload.GeographicRegions ?? []).find((region) => {
       const name = `${region.Name ?? ""} ${region.Abbrev ?? ""}`.toUpperCase();
-      return (
-        region.GeoRegionLevel === 3 &&
-        (name.includes("NORTHERN") || name.includes("NT"))
-      );
+      return region.GeoRegionLevel === 3 && (name.includes("NORTHERN") || name.includes("NT"));
     });
     return match?.GeoRegionId ?? 7;
   } catch {
@@ -69,38 +66,32 @@ async function resolveNtGeoRegionId(host: string, token: string): Promise<number
   }
 }
 
-async function fetchRegion(
-  region: InformedSourcesRegion,
-  token: string,
-): Promise<FeedSnapshot> {
+async function fetchRegion(region: InformedSourcesRegion, token: string): Promise<FeedSnapshot> {
   const geoRegionId =
-    region.state === "NT"
-      ? await resolveNtGeoRegionId(region.host, token)
-      : region.geoRegionId;
+    region.state === "NT" ? await resolveNtGeoRegionId(region.host, token) : region.geoRegionId;
 
-  const [sitesPayload, pricesPayload, fuelsPayload, brandsPayload] =
-    await Promise.all([
-      fpdapiGet<{ S?: Array<Record<string, unknown>> }>(
-        region.host,
-        `/Subscriber/GetFullSiteDetails?countryId=21&geoRegionLevel=3&geoRegionId=${geoRegionId}`,
-        token,
-      ),
-      fpdapiGet<{ SitePrices?: Array<Record<string, unknown>> }>(
-        region.host,
-        `/Price/GetSitesPrices?countryId=21&geoRegionLevel=3&geoRegionId=${geoRegionId}`,
-        token,
-      ),
-      fpdapiGet<{ Fuels?: Array<{ FuelId?: number; Name?: string }> }>(
-        region.host,
-        "/Subscriber/GetCountryFuelTypes?countryId=21",
-        token,
-      ),
-      fpdapiGet<{ Brands?: Array<{ BrandId?: number; Name?: string }> }>(
-        region.host,
-        "/Subscriber/GetCountryBrands?countryId=21",
-        token,
-      ),
-    ]);
+  const [sitesPayload, pricesPayload, fuelsPayload, brandsPayload] = await Promise.all([
+    fpdapiGet<{ S?: Array<Record<string, unknown>> }>(
+      region.host,
+      `/Subscriber/GetFullSiteDetails?countryId=21&geoRegionLevel=3&geoRegionId=${geoRegionId}`,
+      token,
+    ),
+    fpdapiGet<{ SitePrices?: Array<Record<string, unknown>> }>(
+      region.host,
+      `/Price/GetSitesPrices?countryId=21&geoRegionLevel=3&geoRegionId=${geoRegionId}`,
+      token,
+    ),
+    fpdapiGet<{ Fuels?: Array<{ FuelId?: number; Name?: string }> }>(
+      region.host,
+      "/Subscriber/GetCountryFuelTypes?countryId=21",
+      token,
+    ),
+    fpdapiGet<{ Brands?: Array<{ BrandId?: number; Name?: string }> }>(
+      region.host,
+      "/Subscriber/GetCountryBrands?countryId=21",
+      token,
+    ),
+  ]);
 
   const fuelNames = new Map(
     (fuelsPayload.Fuels ?? []).map((fuel) => [fuel.FuelId, fuel.Name ?? ""]),

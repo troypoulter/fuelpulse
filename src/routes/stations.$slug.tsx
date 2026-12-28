@@ -1,11 +1,5 @@
 import { useEffect, useLayoutEffect } from "react";
-import {
-  createFileRoute,
-  Link,
-  notFound,
-  redirect,
-  useNavigate,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, MapPinOff } from "lucide-react";
 import { FuelMapApp } from "@/src/components/fuel-map-app";
 import { RouteErrorState } from "@/src/components/error-state";
@@ -18,10 +12,7 @@ import {
 } from "@/lib/app-url-router-search";
 import { filterLiveFuelPrices } from "@/lib/price-freshness";
 import { formatStationAddress, formatStationName } from "@/lib/brands";
-import {
-  parseStationSlugParam,
-  seedStationPageHistory,
-} from "@/lib/station-slug";
+import { parseStationSlugParam, seedStationPageHistory } from "@/lib/station-slug";
 import {
   serializeAppUrlSearch,
   parseAppUrlSearch,
@@ -51,9 +42,7 @@ export const Route = createFileRoute("/stations/$slug")({
       throw redirect({
         to: "/stations/$slug",
         params: { slug: canonicalSlug },
-        search: validateAppUrlSearch(
-          location.search as Record<string, unknown>,
-        ),
+        search: validateAppUrlSearch(location.search as Record<string, unknown>),
         statusCode: 301,
       });
     }
@@ -122,9 +111,7 @@ function parentSearchHref(
 
 function parentSearchFromHref(parentHref: string): AppUrlState {
   const parentUrl = new URL(parentHref, "http://local");
-  return parseAppUrlSearch(
-    Object.fromEntries(parentUrl.searchParams.entries()),
-  );
+  return parseAppUrlSearch(Object.fromEntries(parentUrl.searchParams.entries()));
 }
 
 function StationPage() {

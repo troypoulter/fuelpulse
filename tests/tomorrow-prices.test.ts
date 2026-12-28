@@ -1,13 +1,7 @@
 import { createClient, type Client } from "@libsql/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  isActiveWaTomorrowDate,
-  perthDateKey,
-} from "../lib/tomorrow";
-import {
-  createIsolatedExampleDb,
-  type IsolatedExampleDb,
-} from "./helpers/isolated-example-db";
+import { isActiveWaTomorrowDate, perthDateKey } from "../lib/tomorrow";
+import { createIsolatedExampleDb, type IsolatedExampleDb } from "./helpers/isolated-example-db";
 
 describe("WA tomorrow effective dates", () => {
   it("treats Perth calendar dates on or after today as active", () => {
@@ -92,9 +86,7 @@ describe("WA tomorrow persistence pruning", () => {
     const remaining = await client.execute(
       "SELECT stationCode, fuelType, effectiveDate, price FROM tomorrow_prices WHERE state = 'WA'",
     );
-    const expired = remaining.rows.filter(
-      (row) => String(row.effectiveDate) < perthDateKey(),
-    );
+    const expired = remaining.rows.filter((row) => String(row.effectiveDate) < perthDateKey());
     expect(expired).toHaveLength(0);
     expect(
       remaining.rows.some(
@@ -102,9 +94,7 @@ describe("WA tomorrow persistence pruning", () => {
       ),
     ).toBe(true);
     if (second !== first) {
-      expect(
-        remaining.rows.some((row) => String(row.stationCode) === second),
-      ).toBe(false);
+      expect(remaining.rows.some((row) => String(row.stationCode) === second)).toBe(false);
     }
   });
 });

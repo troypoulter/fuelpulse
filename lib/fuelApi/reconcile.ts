@@ -5,21 +5,13 @@ import {
   maybePruneRemovedFuels,
 } from "./persist";
 import { fuelAdapters } from "./adapters";
-import {
-  PROVIDER_ADAPTER_IDS,
-  PROVIDER_STATES,
-  type IngestProvider,
-} from "./providers";
+import { PROVIDER_ADAPTER_IDS, PROVIDER_STATES, type IngestProvider } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
 import { isAuState } from "../states";
 import { errorMessage } from "../retry";
 import { captureException } from "../sentry";
-import {
-  type ReconcileStep,
-  SAFETY_THRESHOLDS,
-  providerForState,
-} from "./reconcile-shared";
+import { type ReconcileStep, SAFETY_THRESHOLDS, providerForState } from "./reconcile-shared";
 
 export {
   RECONCILE_STEPS,
@@ -40,8 +32,7 @@ export async function reconcileStations(
   },
 ) {
   const step = options?.step ?? "all";
-  const state =
-    options?.state && isAuState(options.state) ? options.state : null;
+  const state = options?.state && isAuState(options.state) ? options.state : null;
   const resolvedProvider = state ? providerForState(state) : provider;
   const targetStates = state ? [state] : PROVIDER_STATES[resolvedProvider];
   const results = [];
@@ -63,8 +54,7 @@ export async function reconcileStations(
           continue;
         }
 
-        const source =
-          adapter.id === "nsw_fuelcheck" ? "nsw_fuelcheck" : snapshot.source;
+        const source = adapter.id === "nsw_fuelcheck" ? "nsw_fuelcheck" : snapshot.source;
         const existingActive = await countActiveStationsForSource(source);
         await persistFeed(snapshot);
         const prune = await maybePruneRemovedFuels(snapshot, existingActive);
@@ -95,8 +85,7 @@ export async function reconcileStations(
   }
 
   const shouldRebuildSnapshots =
-    step === "snapshots" ||
-    (!options?.skipSnapshots && (step === "all" || step === "reconcile"));
+    step === "snapshots" || (!options?.skipSnapshots && (step === "all" || step === "reconcile"));
 
   let rebuilt: Awaited<ReturnType<typeof rebuildSnapshotsForStates>> = [];
   if (shouldRebuildSnapshots) {

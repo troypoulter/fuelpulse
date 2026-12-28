@@ -56,10 +56,7 @@ describe("snapshot client helpers", () => {
 
   it("hydrates the last stored state from localStorage", () => {
     const storage = installMemoryStorage();
-    storage.setItem(
-      PREFS_STORAGE_KEY,
-      JSON.stringify({ lastState: "TAS" }),
-    );
+    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ lastState: "TAS" }));
     storage.setItem(
       "fuelpulse:snapshot:TAS",
       JSON.stringify({
@@ -125,14 +122,12 @@ describe("snapshot client helpers", () => {
       updated: { U91: "2026-12-26T00:00:00.000Z" },
       hours: "=0500-2200",
     });
-    expect(expanded.hours).toContain("\"mon\"");
+    expect(expanded.hours).toContain('"mon"');
     expect(expanded.hours).toContain("05:00");
   });
 
   it("formats a compact freshness label", () => {
-    expect(formatFreshness(undefined, new Date().toISOString())).toBe(
-      "Checked just now",
-    );
+    expect(formatFreshness(undefined, new Date().toISOString())).toBe("Checked just now");
   });
 });
 

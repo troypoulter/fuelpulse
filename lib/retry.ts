@@ -22,7 +22,12 @@ export function isTransientError(error: unknown): boolean {
     if (extra.code) parts.push(extra.code);
     if (extra.cause) parts.push(errorMessage(extra.cause));
   } else if (typeof error === "object") {
-    const extra = error as { status?: number; statusCode?: number; code?: string; message?: string };
+    const extra = error as {
+      status?: number;
+      statusCode?: number;
+      code?: string;
+      message?: string;
+    };
     if (extra.message) parts.push(extra.message);
     if (extra.status != null) parts.push(String(extra.status));
     if (extra.statusCode != null) parts.push(String(extra.statusCode));

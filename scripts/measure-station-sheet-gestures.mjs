@@ -14,15 +14,10 @@
 import { chromium, devices } from "@playwright/test";
 import fs from "node:fs";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const SNAPSHOT_ORIGIN = (process.env.FUEL_SNAPSHOT_ORIGIN ?? "").replace(/\/$/, "");
 const LABEL = process.argv[2] ?? "run";
-const OUT_PATH =
-  process.argv[3] ??
-  `/opt/cursor/artifacts/hornsby-sheet-gestures-${LABEL}.json`;
+const OUT_PATH = process.argv[3] ?? `/opt/cursor/artifacts/hornsby-sheet-gestures-${LABEL}.json`;
 const HORNSBY =
   "/search?lat=-33.7047&long=151.0993&fuelType=E10&radius=8&sortBy=price&location=Hornsby%20NSW%202077";
 const SETTLE_STABLE_MS = 400;
@@ -59,9 +54,7 @@ async function sampleMap(page, stationId, anchor) {
       const chrome = document.querySelector("[data-testid=top-chrome]");
       const sheet = document.querySelector('[data-testid="station-sheet"]');
       const chromeBottom =
-        chrome && mapRect
-          ? chrome.getBoundingClientRect().bottom - mapRect.top
-          : padding.top;
+        chrome && mapRect ? chrome.getBoundingClientRect().bottom - mapRect.top : padding.top;
       const projected =
         anchorLng != null && anchorLat != null
           ? map.project([anchorLng, anchorLat])
@@ -70,9 +63,7 @@ async function sampleMap(page, stationId, anchor) {
       let pillVisible = null;
       let pillWouldHide = null;
       if (id != null) {
-        const el = document.querySelector(
-          `.fuel-price-pill[data-station-id="${id}"]`,
-        );
+        const el = document.querySelector(`.fuel-price-pill[data-station-id="${id}"]`);
         if (el) {
           const rect = el.getBoundingClientRect();
           const top = rect.top - mapRect.top;
@@ -118,8 +109,7 @@ function lngLatToWorldPx(lng, lat, zoom) {
   const scale = 512 * 2 ** zoom;
   const x = ((lng + 180) / 360) * scale;
   const sin = Math.sin((lat * Math.PI) / 180);
-  const y =
-    (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale;
+  const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale;
   return { x, y };
 }
 
@@ -150,7 +140,10 @@ async function waitCameraSettled(page) {
 }
 
 async function sheetOpen(page) {
-  return page.getByTestId("station-sheet").isVisible().catch(() => false);
+  return page
+    .getByTestId("station-sheet")
+    .isVisible()
+    .catch(() => false);
 }
 
 async function waitSheet(page, open) {
@@ -191,9 +184,7 @@ async function tapStationById(page, stationId) {
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
     const stack = document.elementsFromPoint(x, y);
-    const pillUnder = stack
-      .map((node) => node.closest?.(".fuel-price-pill"))
-      .find(Boolean);
+    const pillUnder = stack.map((node) => node.closest?.(".fuel-price-pill")).find(Boolean);
     return {
       x,
       y,
@@ -244,17 +235,13 @@ async function recordGesture(page, name, action, options) {
         const chrome = document.querySelector("[data-testid=top-chrome]");
         const sheet = document.querySelector('[data-testid="station-sheet"]');
         const chromeBottom =
-          chrome && mapRect
-            ? chrome.getBoundingClientRect().bottom - mapRect.top
-            : padding.top;
+          chrome && mapRect ? chrome.getBoundingClientRect().bottom - mapRect.top : padding.top;
         const projected = map.project([anchorLng, anchorLat]);
         let pill = null;
         let pillVisible = null;
         let pillWouldHide = null;
         if (id != null) {
-          const el = document.querySelector(
-            `.fuel-price-pill[data-station-id="${id}"]`,
-          );
+          const el = document.querySelector(`.fuel-price-pill[data-station-id="${id}"]`);
           if (el) {
             const rect = el.getBoundingClientRect();
             const top = rect.top - mapRect.top;
@@ -272,8 +259,7 @@ async function recordGesture(page, name, action, options) {
             const laidOutSheetTop =
               sheetEl && sheetEl.offsetHeight > 0
                 ? window.innerHeight - sheetEl.offsetHeight - mapRect.top
-                : mapRect.height -
-                  Math.max(padding.bottom ?? 0, Math.round(mapRect.height * 0.82));
+                : mapRect.height - Math.max(padding.bottom ?? 0, Math.round(mapRect.height * 0.82));
             pillWouldHide = !clearTop || bottom > laidOutSheetTop - 4;
           }
         }
@@ -388,9 +374,7 @@ async function recordGesture(page, name, action, options) {
       return Math.hypot(px.x - startPxLog.x, px.y - startPxLog.y);
     }),
   );
-  console.error(
-    `${name} shift=${shiftLog.toFixed(1)} sheet=${sheetAtEnd ? "open" : "closed"}`,
-  );
+  console.error(`${name} shift=${shiftLog.toFixed(1)} sheet=${sheetAtEnd ? "open" : "closed"}`);
   const startPx = lngLatToWorldPx(start.lng, start.lat, start.zoom);
   const maxCenterShiftPx = Math.max(
     ...frames.map((frame) => {
@@ -401,10 +385,7 @@ async function recordGesture(page, name, action, options) {
   const recordedStart = frames[0];
   const maxProjectedAnchorShiftPx = Math.max(
     ...frames.map((frame) =>
-      Math.hypot(
-        frame.anchorX - recordedStart.anchorX,
-        frame.anchorY - recordedStart.anchorY,
-      ),
+      Math.hypot(frame.anchorX - recordedStart.anchorX, frame.anchorY - recordedStart.anchorY),
     ),
   );
   const sheetElTop = await page.evaluate(() => {
@@ -461,9 +442,7 @@ async function firstVisiblePillId(page) {
     const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
     const mapRect = map.getContainer().getBoundingClientRect();
     const chrome = document.querySelector("[data-testid=top-chrome]");
-    const chromeBottom = chrome
-      ? chrome.getBoundingClientRect().bottom
-      : mapRect.top;
+    const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : mapRect.top;
     for (const el of document.querySelectorAll(
       ".fuel-price-pill-visible:not(.fuel-price-pill-leaving):not(.fuel-price-pill-collision-dot)",
     )) {
@@ -471,10 +450,7 @@ async function firstVisiblePillId(page) {
       if (rect.top < chromeBottom + 4) continue;
       if (rect.bottom > mapRect.bottom - 80) continue;
       const id = Number(el.dataset.stationId);
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2,
-      );
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       if (Number.isFinite(id) && hit?.closest?.(".fuel-price-pill") === el) return id;
     }
     return null;
@@ -495,10 +471,7 @@ async function topEdgePillId(page) {
       if (!Number.isFinite(id)) continue;
       const rect = el.getBoundingClientRect();
       const top = rect.top - mapRect.top;
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2,
-      );
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       if (hit?.closest?.(".fuel-price-pill") !== el) continue;
       if (!best || top < best.top) best = { id, top };
     }
@@ -511,9 +484,7 @@ async function visibleDotId(page) {
     const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
     const mapRect = map.getContainer().getBoundingClientRect();
     const chrome = document.querySelector("[data-testid=top-chrome]");
-    const chromeBottom = chrome
-      ? chrome.getBoundingClientRect().bottom
-      : mapRect.top;
+    const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : mapRect.top;
     for (const el of document.querySelectorAll(
       ".fuel-price-pill-collision-dot.fuel-price-pill-visible",
     )) {
@@ -521,10 +492,7 @@ async function visibleDotId(page) {
       if (rect.top < chromeBottom + 4) continue;
       if (rect.bottom > mapRect.bottom - 80) continue;
       const id = Number(el.dataset.stationId);
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2,
-      );
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       if (Number.isFinite(id) && hit?.closest?.(".fuel-price-pill") === el) return id;
     }
     return null;
@@ -538,9 +506,7 @@ async function secondVisiblePillId(page, skip) {
     const sheet = document.querySelector('[data-testid="station-sheet"]');
     const sheetTop = sheet?.getBoundingClientRect().top ?? mapRect.bottom;
     const chrome = document.querySelector("[data-testid=top-chrome]");
-    const chromeBottom = chrome
-      ? chrome.getBoundingClientRect().bottom
-      : mapRect.top;
+    const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : mapRect.top;
     for (const el of document.querySelectorAll(
       ".fuel-price-pill-visible:not(.fuel-price-pill-leaving)",
     )) {
@@ -553,9 +519,7 @@ async function secondVisiblePillId(page, skip) {
         rect.left + rect.width / 2,
         rect.top + rect.height / 2,
       );
-      const pillUnder = stack
-        .map((node) => node.closest?.(".fuel-price-pill"))
-        .find(Boolean);
+      const pillUnder = stack.map((node) => node.closest?.(".fuel-price-pill")).find(Boolean);
       if (pillUnder !== el) continue;
       return id;
     }

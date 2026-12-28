@@ -1,10 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { haversineDistance } from "../lib/utils";
 import { PRICE_QUERY_CHUNK_SIZE, chunkArray } from "../lib/chunk";
-import {
-  createIsolatedExampleDb,
-  type IsolatedExampleDb,
-} from "./helpers/isolated-example-db";
+import { createIsolatedExampleDb, type IsolatedExampleDb } from "./helpers/isolated-example-db";
 
 describe("haversineDistance", () => {
   it("returns ~0 for the same point", () => {
@@ -58,9 +55,7 @@ describe("search queries", () => {
 
     expect(results.length).toBeGreaterThan(0);
     expect(results.length).toBeLessThanOrEqual(20);
-    expect(results[0]?.prices.some((price) => price.fuelType === "E10")).toBe(
-      true,
-    );
+    expect(results[0]?.prices.some((price) => price.fuelType === "E10")).toBe(true);
 
     for (const station of results) {
       const fuelTypes = station.prices.map((price) => price.fuelType);
@@ -68,9 +63,7 @@ describe("search queries", () => {
     }
 
     const prices = results.map(
-      (station) =>
-        station.prices.find((price) => price.fuelType === "E10")?.price ??
-        Infinity,
+      (station) => station.prices.find((price) => price.fuelType === "E10")?.price ?? Infinity,
     );
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
   });

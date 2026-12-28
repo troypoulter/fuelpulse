@@ -5,9 +5,7 @@ const SPARSE_STATION_FLOOR = 3;
 const REPRESENTATIVE_STATION_FLOOR = 5;
 const MIN_REGION_STATIONS = 8;
 
-export function representativeStationFloor(
-  series: Array<{ stationCount?: number }>,
-): number {
+export function representativeStationFloor(series: Array<{ stationCount?: number }>): number {
   const counts = series
     .map((point) => point.stationCount)
     .filter((count): count is number => typeof count === "number" && count > 0);
@@ -23,9 +21,7 @@ export function representativeStationFloor(
   return 0;
 }
 
-export function filterRepresentativeHistory<T extends { stationCount?: number }>(
-  series: T[],
-): T[] {
+export function filterRepresentativeHistory<T extends { stationCount?: number }>(series: T[]): T[] {
   const floor = representativeStationFloor(series);
   if (floor <= 0) return series;
   const filtered = series.filter(

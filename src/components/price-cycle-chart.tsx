@@ -129,9 +129,7 @@ export function PriceCycleChart({
   });
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
-  const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(
-    null,
-  );
+  const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const scrubbingRef = useRef(false);
   const scrollingRef = useRef(false);
   const scrollIdleTimer = useRef<number | null>(null);
@@ -172,8 +170,7 @@ export function PriceCycleChart({
     if (!node) return;
     const onWheel = () => quietChartForScroll();
     node.addEventListener("wheel", onWheel, { passive: true });
-    const scrollParent =
-      node.closest(".overflow-y-auto") ?? node.parentElement;
+    const scrollParent = node.closest(".overflow-y-auto") ?? node.parentElement;
     const onScroll = () => quietChartForScroll();
     scrollParent?.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -221,9 +218,7 @@ export function PriceCycleChart({
       return { value, y: yAt(value) };
     });
     const avg =
-      medians.length === 0
-        ? 0
-        : medians.reduce((sum, value) => sum + value, 0) / medians.length;
+      medians.length === 0 ? 0 : medians.reduce((sum, value) => sum + value, 0) / medians.length;
     const lowIndex = lows.reduce(
       (best, value, index) => (value < (lows[best] ?? value) ? index : best),
       0,
@@ -453,12 +448,7 @@ export function PriceCycleChart({
               y2={tick.y}
               className="price-cycle-grid"
             />
-            <text
-              x={layout.padL - 6}
-              y={tick.y + 3}
-              textAnchor="end"
-              className="price-cycle-axis"
-            >
+            <text x={layout.padL - 6} y={tick.y + 3} textAnchor="end" className="price-cycle-axis">
               {tick.value.toFixed(0)}
             </text>
           </g>
@@ -524,8 +514,7 @@ export function PriceCycleChart({
                 dotY: layout.yAt(lowPoint.p10),
                 padT: layout.padT,
                 baseline: layout.baseline,
-                prefer:
-                  layout.yAt(lowPoint.p10) > layout.baseline - 22 ? "above" : "below",
+                prefer: layout.yAt(lowPoint.p10) > layout.baseline - 22 ? "above" : "below",
               })}
               textAnchor="middle"
               className="price-cycle-marker-label"
@@ -626,12 +615,7 @@ export function PriceCycleChart({
               y2={layout.baseline}
               className="price-cycle-crosshair"
             />
-            <circle
-              cx={activeX}
-              cy={activeY}
-              r="11"
-              className="price-cycle-active-glow"
-            />
+            <circle cx={activeX} cy={activeY} r="11" className="price-cycle-active-glow" />
             <circle cx={activeX} cy={activeY} r="5.2" className="price-cycle-active-dot" />
           </>
         ) : null}

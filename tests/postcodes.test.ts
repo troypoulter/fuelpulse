@@ -24,13 +24,7 @@ describe("Australian postcode data", () => {
     expect(postcodeRows.length).toBeGreaterThan(10_000);
     for (const row of postcodeRows.slice(0, 50)) {
       expect(row).toHaveLength(5);
-      const [postcode, suburb, state, lat, lng] = row as [
-        string,
-        string,
-        string,
-        number,
-        number,
-      ];
+      const [postcode, suburb, state, lat, lng] = row as [string, string, string, number, number];
       expect(postcode).toMatch(/^\d{4}$/);
       expect(suburb.length).toBeGreaterThan(0);
       expect(state.length).toBeGreaterThan(1);
@@ -114,14 +108,13 @@ describe("Australian postcode data", () => {
       getAllPostcodes()
         .map((row) => ({
           row,
-          score:
-            numeric
-              ? row.postcode.startsWith(trimmed)
-                ? 1
-                : -1
-              : row.suburb.toLowerCase().includes(normalized)
-                ? 1
-                : -1,
+          score: numeric
+            ? row.postcode.startsWith(trimmed)
+              ? 1
+              : -1
+            : row.suburb.toLowerCase().includes(normalized)
+              ? 1
+              : -1,
         }))
         .filter((entry) => entry.score >= 0)
         .slice(0, 8);

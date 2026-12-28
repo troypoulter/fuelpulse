@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  offlineBannerMessage,
-  readLatestCachedUpdatedAt,
-} from "@/lib/offline-status";
+import { offlineBannerMessage, readLatestCachedUpdatedAt } from "@/lib/offline-status";
 
 export function OfflineBanner() {
   const [offline, setOffline] = useState(false);

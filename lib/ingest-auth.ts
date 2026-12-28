@@ -11,10 +11,7 @@ export async function authorizeIngestRequest(
 
   if (provided) {
     if (!expected) {
-      return Response.json(
-        { error: "RECONCILE_API_TOKEN is not configured" },
-        { status: 503 },
-      );
+      return Response.json({ error: "RECONCILE_API_TOKEN is not configured" }, { status: 503 });
     }
     if (!timingSafeEqualString(provided, expected)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -36,19 +33,13 @@ export async function authorizeIngestRequest(
   }
 
   if (!expected) {
-    return Response.json(
-      { error: "RECONCILE_API_TOKEN is not configured" },
-      { status: 503 },
-    );
+    return Response.json({ error: "RECONCILE_API_TOKEN is not configured" }, { status: 503 });
   }
 
   return Response.json({ error: "Unauthorized" }, { status: 401 });
 }
 
-export function readProviderParam(
-  request: Request,
-  body: string,
-): string | null {
+export function readProviderParam(request: Request, body: string): string | null {
   const url = new URL(request.url);
   const fromQuery = url.searchParams.get("provider");
   if (fromQuery) return fromQuery;

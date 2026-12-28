@@ -99,17 +99,12 @@ export function registerServiceWorkerAutoUpdate(): void {
         });
 
         navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (
-            shouldReloadForFirstControl(hadController, userInteracted, reloading)
-          ) {
+          if (shouldReloadForFirstControl(hadController, userInteracted, reloading)) {
             reloading = true;
             window.location.reload();
             return;
           }
-          if (
-            shouldReloadOnControllerChange(hadController, reloading) &&
-            applyingUpdate
-          ) {
+          if (shouldReloadOnControllerChange(hadController, reloading) && applyingUpdate) {
             reloading = true;
             applyingUpdate = false;
             window.location.reload();

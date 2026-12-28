@@ -1,12 +1,7 @@
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db";
-import {
-  currentPrices,
-  prices,
-  stations,
-  tomorrowPrices,
-} from "../db/schema";
+import { currentPrices, prices, stations, tomorrowPrices } from "../db/schema";
 import { chunkArray } from "../chunk";
 import { perthDateKey } from "../tomorrow";
 import type { FeedPrice, FeedSnapshot, FeedStation } from "./types";
@@ -56,12 +51,9 @@ async function batchDeleteStationFuelPairs(
   for (const group of chunkArray(pairs, PRUNE_PAIR_DELETE_BATCH_SIZE)) {
     if (group.length === 0) continue;
     const statements = group.map((row) =>
-      db.delete(table).where(
-        and(
-          eq(table.stationCode, row.stationCode),
-          eq(table.fuelType, row.fuelType),
-        ),
-      ),
+      db
+        .delete(table)
+        .where(and(eq(table.stationCode, row.stationCode), eq(table.fuelType, row.fuelType))),
     );
     if (statements.length === 1) {
       const result = await statements[0]!;
@@ -78,9 +70,7 @@ async function batchDeleteStationFuelPairs(
   return pruned;
 }
 
-export async function countActiveStationsForSource(
-  source: string,
-): Promise<number> {
+export async function countActiveStationsForSource(source: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)` })
     .from(stations)
@@ -106,8 +96,7 @@ export async function upsertStations(rows: FeedStation[]) {
           isActive: true,
           priceDelayHours: station.priceDelayHours,
           openingHours: station.openingHours ?? null,
-          is24Hours:
-            station.is24Hours == null ? null : station.is24Hours ? 1 : 0,
+          is24Hours: station.is24Hours == null ? null : station.is24Hours ? 1 : 0,
         })),
       )
       .onConflictDoUpdate({
@@ -155,15 +144,9 @@ async function loadCurrentPriceMap(codes: string[]) {
   return map;
 }
 
-function priceRowChanged(
-  row: FeedPrice,
-  previous: CurrentPriceSnapshot | undefined,
-): boolean {
+function priceRowChanged(row: FeedPrice, previous: CurrentPriceSnapshot | undefined): boolean {
   if (!previous) return true;
-  return (
-    previous.price !== row.price ||
-    previous.lastUpdatedUTC !== row.lastUpdatedUTC
-  );
+  return previous.price !== row.price || previous.lastUpdatedUTC !== row.lastUpdatedUTC;
 }
 
 export async function persistPriceChanges(rows: FeedPrice[]) {
@@ -196,30 +179,29 @@ export async function persistPriceChanges(rows: FeedPrice[]) {
   );
   await runStatementBatches(historyStatements);
 
-  const currentStatements = chunkArray(currentUpserts, BATCH_SIZE).map(
-    (batch) =>
-      db
-        .insert(currentPrices)
-        .values(
-          batch.map((price) => ({
-            stationCode: price.stationCode,
-            fuelType: price.fuelType,
-            price: price.price,
-            state: price.state,
-            lastUpdatedRaw: price.lastUpdatedRaw,
-            lastUpdatedUTC: price.lastUpdatedUTC,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [currentPrices.stationCode, currentPrices.fuelType],
-          set: {
-            price: sql`excluded.price`,
-            state: sql`excluded.state`,
-            lastUpdatedRaw: sql`excluded.lastUpdatedRaw`,
-            lastUpdatedUTC: sql`excluded.lastUpdatedUTC`,
-            updatedAt: sql`CURRENT_TIMESTAMP`,
-          },
-        }),
+  const currentStatements = chunkArray(currentUpserts, BATCH_SIZE).map((batch) =>
+    db
+      .insert(currentPrices)
+      .values(
+        batch.map((price) => ({
+          stationCode: price.stationCode,
+          fuelType: price.fuelType,
+          price: price.price,
+          state: price.state,
+          lastUpdatedRaw: price.lastUpdatedRaw,
+          lastUpdatedUTC: price.lastUpdatedUTC,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [currentPrices.stationCode, currentPrices.fuelType],
+        set: {
+          price: sql`excluded.price`,
+          state: sql`excluded.state`,
+          lastUpdatedRaw: sql`excluded.lastUpdatedRaw`,
+          lastUpdatedUTC: sql`excluded.lastUpdatedUTC`,
+          updatedAt: sql`CURRENT_TIMESTAMP`,
+        },
+      }),
   );
   await runStatementBatches(currentStatements);
 
@@ -265,9 +247,7 @@ export async function pruneExpiredTomorrowPrices(
   const today = perthDateKey(now);
   const result = await db
     .delete(tomorrowPrices)
-    .where(
-      and(eq(tomorrowPrices.state, state), lt(tomorrowPrices.effectiveDate, today)),
-    );
+    .where(and(eq(tomorrowPrices.state, state), lt(tomorrowPrices.effectiveDate, today)));
   return { pruned: Number(result.rowsAffected ?? 0) };
 }
 
@@ -284,9 +264,7 @@ export async function pruneWithdrawnTomorrowPrices(
     .from(tomorrowPrices)
     .where(eq(tomorrowPrices.state, state));
 
-  const toDelete = existing.filter(
-    (row) => !keep.has(`${row.stationCode}|${row.fuelType}`),
-  );
+  const toDelete = existing.filter((row) => !keep.has(`${row.stationCode}|${row.fuelType}`));
 
   const pruned = await batchDeleteStationFuelPairs(toDelete, tomorrowPrices);
   return { pruned };
@@ -326,15 +304,10 @@ export async function deactivateMissingStations(
     .where(and(eq(stations.source, source), eq(stations.isActive, true)));
 
   const active = new Set(activeCodes);
-  const missing = existing
-    .map((row) => row.code)
-    .filter((code) => !active.has(code));
+  const missing = existing.map((row) => row.code).filter((code) => !active.has(code));
 
   const statements = chunkArray(missing, BATCH_SIZE).map((batch) =>
-    db
-      .update(stations)
-      .set({ isActive: false })
-      .where(inArray(stations.code, batch)),
+    db.update(stations).set({ isActive: false }).where(inArray(stations.code, batch)),
   );
   await runStatementBatches(statements);
 

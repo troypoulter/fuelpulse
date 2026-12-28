@@ -44,9 +44,7 @@ export const env = {
   },
   get VERCEL_GIT_COMMIT_SHA() {
     return (
-      process.env.VERCEL_GIT_COMMIT_SHA ??
-      process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ??
-      "local"
+      process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "local"
     );
   },
   get SENTRY_DSN() {

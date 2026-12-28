@@ -5,10 +5,7 @@
  */
 import { chromium } from "@playwright/test";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const LABEL = process.argv[2] ?? "run";
 const BONDI =
   "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&tankSize=50&sortBy=price&location=Bondi%20NSW%202026";
@@ -68,11 +65,7 @@ function analyze(samples) {
     paddingSwing: Math.round(paddingSwing * 10) / 10,
     maxPixelJump: Math.round(maxPixelJump * 10) / 10,
     totalReversals:
-      reversalsX +
-      reversalsY +
-      reversalsPadding +
-      reversalsFocalLng +
-      reversalsFocalLat,
+      reversalsX + reversalsY + reversalsPadding + reversalsFocalLng + reversalsFocalLat,
   };
 }
 

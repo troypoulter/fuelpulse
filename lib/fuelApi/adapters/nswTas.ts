@@ -1,8 +1,5 @@
 import { fuelApiClient } from "../fuelApiClient";
-import {
-  namespacedStationCode,
-  normalizeFuelType,
-} from "../normalize";
+import { namespacedStationCode, normalizeFuelType } from "../normalize";
 import { fuelCheckTimestampToUtc } from "../time";
 import { parseProviderHours } from "../../hours";
 import type { FeedSnapshot, FuelAdapter } from "../types";
@@ -37,7 +34,11 @@ function toSnapshot(
   const prices = payload.prices.flatMap((price) => {
     const fuelType = normalizeFuelType(price.fueltype, "nsw");
     if (!fuelType) return [];
-    const state = (price.state || stationState.get(String(price.stationcode)) || "NSW").toUpperCase();
+    const state = (
+      price.state ||
+      stationState.get(String(price.stationcode)) ||
+      "NSW"
+    ).toUpperCase();
     const externalId = String(price.stationcode);
     return [
       {

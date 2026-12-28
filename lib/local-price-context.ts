@@ -1,10 +1,6 @@
 import type { StationWithPricesAndDistance } from "./db/schema";
 import type { DiscountSettings } from "./discounts";
-import {
-  getFuelFreshness,
-  isPreferredFreshness,
-  type FuelFreshnessTier,
-} from "./fuel-freshness";
+import { getFuelFreshness, isPreferredFreshness, type FuelFreshnessTier } from "./fuel-freshness";
 import { stationNetPrice } from "./search-local";
 
 export type LocalFuelStats = {
@@ -36,9 +32,7 @@ export function freshAwareNearbyNetPrices(
   });
   if (priced.length === 0) return [];
 
-  const preferred = priced.filter((entry) =>
-    isPreferredFreshness(entry.tier as FuelFreshnessTier),
-  );
+  const preferred = priced.filter((entry) => isPreferredFreshness(entry.tier as FuelFreshnessTier));
   const pool = preferred.length > 0 ? preferred : priced;
   return pool.map((entry) => entry.net);
 }
@@ -90,9 +84,7 @@ export function formatLocalPriceComparison(options: {
 
   const moreForTank = (vsLow / 100) * tankLitres;
   const tankBit =
-    moreForTank >= 0.05
-      ? ` · ~$${moreForTank.toFixed(2)} more for ${tankLitres}L`
-      : "";
+    moreForTank >= 0.05 ? ` · ~$${moreForTank.toFixed(2)} more for ${tankLitres}L` : "";
   const avgBit =
     Math.abs(vsAvg) >= 0.05
       ? ` · ${Math.abs(vsAvg).toFixed(1)}c ${vsAvg < 0 ? "below" : "above"} local avg`
@@ -100,11 +92,7 @@ export function formatLocalPriceComparison(options: {
   return `${vsLow.toFixed(1)}c above cheapest nearby (${stats.low.toFixed(1)}c)${tankBit}${avgBit}`;
 }
 
-export function markerPercentOnRange(
-  value: number,
-  low: number,
-  high: number,
-): number {
+export function markerPercentOnRange(value: number, low: number, high: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(low) || !Number.isFinite(high)) {
     return 50;
   }

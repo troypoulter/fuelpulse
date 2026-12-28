@@ -14,18 +14,12 @@ describe("sanitized error handling", () => {
 
     expect(isUnsafeErrorMessage(drizzleError.message)).toBe(true);
     expect(getSafeErrorMessage(drizzleError)).toBe(USER_FACING_FUEL_ERROR);
-    expect(toUserFacingFuelError(drizzleError).message).toBe(
-      USER_FACING_FUEL_ERROR,
-    );
-    expect(toUserFacingFuelError(drizzleError).message).not.toMatch(
-      /Failed query|select /i,
-    );
+    expect(toUserFacingFuelError(drizzleError).message).toBe(USER_FACING_FUEL_ERROR);
+    expect(toUserFacingFuelError(drizzleError).message).not.toMatch(/Failed query|select /i);
   });
 
   it("uses the same friendly message for unexpected errors", () => {
-    expect(getSafeErrorMessage(new Error("ECONNREFUSED"))).toBe(
-      USER_FACING_FUEL_ERROR,
-    );
+    expect(getSafeErrorMessage(new Error("ECONNREFUSED"))).toBe(USER_FACING_FUEL_ERROR);
     expect(getSafeErrorMessage("boom")).toBe(USER_FACING_FUEL_ERROR);
   });
 });

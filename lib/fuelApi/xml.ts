@@ -21,7 +21,5 @@ export function readXmlTag(block: string, tag: string): string {
 }
 
 export function splitXmlItems(xml: string): string[] {
-  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(
-    (match) => match[1] ?? "",
-  );
+  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((match) => match[1] ?? "");
 }

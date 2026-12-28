@@ -5,8 +5,7 @@ import { isoToUtc } from "../time";
 import { parseProviderHours } from "../../hours";
 import type { FeedSnapshot, FuelAdapter } from "../types";
 
-const VIC_PRICES_URL =
-  "https://api.fuel.service.vic.gov.au/open-data/v1/fuel/prices";
+const VIC_PRICES_URL = "https://api.fuel.service.vic.gov.au/open-data/v1/fuel/prices";
 
 type VicPrice = {
   fuelType?: string;

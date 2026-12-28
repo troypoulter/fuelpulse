@@ -1,8 +1,4 @@
-import {
-  MANIFEST_STORAGE_KEY,
-  SNAPSHOT_STORAGE_PREFIX,
-  readPrefs,
-} from "./prefs";
+import { MANIFEST_STORAGE_KEY, SNAPSHOT_STORAGE_PREFIX, readPrefs } from "./prefs";
 import { idbReadSnapshot, idbWriteSnapshot } from "./snapshot-idb";
 import {
   ACTIVE_STATES,
@@ -35,8 +31,7 @@ function storage(): Storage | null {
 
 function connection(): NetworkInformationLike | undefined {
   if (typeof navigator === "undefined") return undefined;
-  return (navigator as Navigator & { connection?: NetworkInformationLike })
-    .connection;
+  return (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
 }
 
 export function saveDataEnabled(): boolean {
@@ -57,9 +52,7 @@ export function resolveInitialState(geoState?: AuState | null): AuState {
   return "NSW";
 }
 
-export function hydrateInitialSnapshot(
-  geoState?: AuState | null,
-): CachedStateSnapshot | null {
+export function hydrateInitialSnapshot(geoState?: AuState | null): CachedStateSnapshot | null {
   return readCachedState(resolveInitialState(geoState));
 }
 
@@ -73,10 +66,7 @@ export function afterFirstPaint(task: () => void) {
     window.requestAnimationFrame(() => {
       const idle = (
         window as Window & {
-          requestIdleCallback?: (
-            callback: () => void,
-            options?: { timeout: number },
-          ) => number;
+          requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
         }
       ).requestIdleCallback;
       if (idle) {
@@ -88,9 +78,7 @@ export function afterFirstPaint(task: () => void) {
   });
 }
 
-export async function detectGeoState(
-  timeoutMs = 2500,
-): Promise<AuState | null> {
+export async function detectGeoState(timeoutMs = 2500): Promise<AuState | null> {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     return null;
   }
@@ -100,12 +88,7 @@ export async function detectGeoState(
     navigator.geolocation.getCurrentPosition(
       (position) => {
         window.clearTimeout(timer);
-        resolve(
-          stateFromLatLng(
-            position.coords.latitude,
-            position.coords.longitude,
-          ),
-        );
+        resolve(stateFromLatLng(position.coords.latitude, position.coords.longitude));
       },
       () => {
         window.clearTimeout(timer);
@@ -116,9 +99,7 @@ export async function detectGeoState(
   });
 }
 
-export function expandSnapshotStationHours(
-  station: SnapshotStation,
-): SnapshotStation {
+export function expandSnapshotStationHours(station: SnapshotStation): SnapshotStation {
   if (!station.hours) return station;
   const hours = expandHoursFromSnapshot(station.hours);
   return hours && hours !== station.hours ? { ...station, hours } : station;
@@ -147,10 +128,7 @@ export function readCachedState(state: AuState): CachedStateSnapshot | null {
 export function writeCachedState(snapshot: CachedStateSnapshot) {
   const store = storage();
   if (!store) return;
-  store.setItem(
-    `${SNAPSHOT_STORAGE_PREFIX}${snapshot.state}`,
-    JSON.stringify(snapshot),
-  );
+  store.setItem(`${SNAPSHOT_STORAGE_PREFIX}${snapshot.state}`, JSON.stringify(snapshot));
   if (typeof window !== "undefined") {
     afterFirstPaint(() => {
       void idbWriteSnapshot(snapshot).catch(() => undefined);
@@ -158,9 +136,7 @@ export function writeCachedState(snapshot: CachedStateSnapshot) {
   }
 }
 
-export async function readCachedStateAsync(
-  state: AuState,
-): Promise<CachedStateSnapshot | null> {
+export async function readCachedStateAsync(state: AuState): Promise<CachedStateSnapshot | null> {
   const fromLocal = readCachedState(state);
   if (fromLocal) return fromLocal;
   const fromIdb = await idbReadSnapshot(state);
@@ -254,10 +230,7 @@ export async function loadManifest(): Promise<SnapshotManifest | null> {
     const store = storage();
     const cached = readCachedManifest();
     const cachedEtag = store?.getItem(MANIFEST_ETAG_KEY) ?? undefined;
-    const result = await fetchWithEtag<SnapshotManifest>(
-      "/api/snapshot/manifest",
-      cachedEtag,
-    );
+    const result = await fetchWithEtag<SnapshotManifest>("/api/snapshot/manifest", cachedEtag);
     if (result.status === 304) {
       return cached;
     }
@@ -303,10 +276,9 @@ export async function prefetchRemainingActiveStates(
   const activeFromManifest = (manifest?.states ?? [])
     .filter((row) => row.stationCount > 0)
     .map((row) => row.state);
-  const queue = (activeFromManifest.length > 0
-    ? activeFromManifest
-    : ACTIVE_STATES
-  ).filter((state) => state !== currentState);
+  const queue = (activeFromManifest.length > 0 ? activeFromManifest : ACTIVE_STATES).filter(
+    (state) => state !== currentState,
+  );
 
   for (const state of queue) {
     try {
@@ -335,10 +307,7 @@ export function shouldPrefetchNeighbours(): boolean {
   return connection()?.effectiveType === "4g";
 }
 
-export function formatFreshness(
-  updatedAt?: string,
-  lastCheckedAt?: string,
-): string {
+export function formatFreshness(updatedAt?: string, lastCheckedAt?: string): string {
   const stamp = lastCheckedAt ?? updatedAt;
   if (!stamp) return "Checking prices";
   const deltaMs = Date.now() - new Date(stamp).getTime();

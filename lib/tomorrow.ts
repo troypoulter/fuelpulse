@@ -56,10 +56,7 @@ export function perthDateKey(now = new Date()): string {
   }).format(now);
 }
 
-export function isActiveWaTomorrowDate(
-  effectiveDate: string,
-  now = new Date(),
-): boolean {
+export function isActiveWaTomorrowDate(effectiveDate: string, now = new Date()): boolean {
   const day = effectiveDate.trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   return day >= perthDateKey(now);

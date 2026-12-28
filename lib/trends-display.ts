@@ -5,9 +5,7 @@ export type CheapestHistoryDay = {
   median: number;
 };
 
-export function cheapestHistoryDay(
-  series: DailyHistoryPoint[],
-): CheapestHistoryDay | null {
+export function cheapestHistoryDay(series: DailyHistoryPoint[]): CheapestHistoryDay | null {
   if (series.length < 7) return null;
   return series.reduce<CheapestHistoryDay | null>((best, point) => {
     if (!best || point.median < best.median) {

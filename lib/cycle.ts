@@ -63,10 +63,7 @@ export function detectHikeWatch(
   };
 }
 
-export function cycleVerdict(
-  series: CyclePoint[],
-  hike: HikeWatch,
-): CycleVerdict {
+export function cycleVerdict(series: CyclePoint[], hike: HikeWatch): CycleVerdict {
   if (hike.detected) {
     return { id: "hike", label: "Hike starting — fill today" };
   }

@@ -24,9 +24,7 @@ function openDb(): Promise<IDBDatabase | null> {
   });
 }
 
-export async function idbReadSnapshot(
-  state: AuState,
-): Promise<CachedStateSnapshot | null> {
+export async function idbReadSnapshot(state: AuState): Promise<CachedStateSnapshot | null> {
   const db = await openDb();
   if (!db) return null;
   return new Promise((resolve) => {

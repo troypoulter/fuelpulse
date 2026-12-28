@@ -23,23 +23,10 @@ export function seedStationPageHistory(parentHref: string): void {
   const current = `${window.location.pathname}${window.location.search}`;
   if (current === parentHref) return;
   const state =
-    typeof window.history.state === "object" && window.history.state
-      ? window.history.state
-      : {};
-  if (
-    (state as { fuelpulseStationHistorySeeded?: boolean })
-      .fuelpulseStationHistorySeeded
-  ) {
+    typeof window.history.state === "object" && window.history.state ? window.history.state : {};
+  if ((state as { fuelpulseStationHistorySeeded?: boolean }).fuelpulseStationHistorySeeded) {
     return;
   }
-  window.history.replaceState(
-    { ...state, fuelpulseStationHistorySeeded: true },
-    "",
-    parentHref,
-  );
-  window.history.pushState(
-    { fuelpulseStationHistorySeeded: true },
-    "",
-    current,
-  );
+  window.history.replaceState({ ...state, fuelpulseStationHistorySeeded: true }, "", parentHref);
+  window.history.pushState({ fuelpulseStationHistorySeeded: true }, "", current);
 }

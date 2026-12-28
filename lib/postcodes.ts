@@ -127,7 +127,9 @@ function scheduleIdlePrefetch(): void {
 
 scheduleIdlePrefetch();
 
-export function formatLocationLabel(match: Pick<PostcodeMatch, "suburb" | "state" | "postcode">): string {
+export function formatLocationLabel(
+  match: Pick<PostcodeMatch, "suburb" | "state" | "postcode">,
+): string {
   return `${match.suburb} ${match.state} ${match.postcode}`;
 }
 
@@ -236,9 +238,7 @@ export function searchPostcodes(query: string, limit = 8): PostcodeMatch[] {
 
   const indices = candidateIndices(trimmed, numeric);
   const pool =
-    indices === null
-      ? rowMatches
-      : uniqueIndices(indices).map((index) => rowMatches[index]!);
+    indices === null ? rowMatches : uniqueIndices(indices).map((index) => rowMatches[index]!);
 
   const entries = pool
     .map((row) => ({
@@ -259,11 +259,7 @@ export type GeoBounds = {
 
 const MIN_AREA_PAD_DEG = 0.025;
 
-export function boundsAroundPoint(
-  lat: number,
-  lng: number,
-  padDeg = 0.04,
-): GeoBounds {
+export function boundsAroundPoint(lat: number, lng: number, padDeg = 0.04): GeoBounds {
   return {
     minLat: lat - padDeg,
     maxLat: lat + padDeg,
@@ -305,12 +301,14 @@ export function findPostcodeByLabel(label: string): PostcodeMatch | undefined {
 
 export function resolvePopularSearch(query: string): PostcodeMatch | undefined {
   const [suburb, postcode] = query.split(" ");
-  return searchPostcodes(postcode ?? query, 20).find(
-    (row) =>
-      row.state === "NSW" &&
-      row.postcode === postcode &&
-      row.suburb.toLowerCase() === (suburb ?? "").toLowerCase(),
-  ) ?? searchPostcodes(query, 1)[0];
+  return (
+    searchPostcodes(postcode ?? query, 20).find(
+      (row) =>
+        row.state === "NSW" &&
+        row.postcode === postcode &&
+        row.suburb.toLowerCase() === (suburb ?? "").toLowerCase(),
+    ) ?? searchPostcodes(query, 1)[0]
+  );
 }
 
 /** Measure search throughput for perf regressions (loads data if needed). */

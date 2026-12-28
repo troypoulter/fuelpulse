@@ -28,8 +28,7 @@ export function CycleSparkline({
     const padY = 4;
     const xAt = (index: number) =>
       series.length <= 1 ? width / 2 : (index / (series.length - 1)) * width;
-    const yAt = (value: number) =>
-      padY + (1 - (value - min) / span) * (height - padY * 2);
+    const yAt = (value: number) => padY + (1 - (value - min) / span) * (height - padY * 2);
     const points = series
       .map((point, index) => `${xAt(index).toFixed(1)},${yAt(point.median).toFixed(1)}`)
       .join(" ");
@@ -48,18 +47,13 @@ export function CycleSparkline({
 
   if (!layout) {
     return (
-      <div
-        data-testid="cycle-sparkline"
-        className={cn("h-9 rounded-xl bg-muted/60", className)}
-      />
+      <div data-testid="cycle-sparkline" className={cn("h-9 rounded-xl bg-muted/60", className)} />
     );
   }
 
   const range = Math.max(1, layout.high - layout.low);
   const cheapestPos =
-    cheapestPrice != null
-      ? clamp(((cheapestPrice - layout.low) / range) * 100, 4, 96)
-      : null;
+    cheapestPrice != null ? clamp(((cheapestPrice - layout.low) / range) * 100, 4, 96) : null;
 
   return (
     <div data-testid="cycle-sparkline" className={cn("space-y-2", className)}>

@@ -25,10 +25,9 @@ async function waitForServerReady(timeoutMs = 20_000) {
 }
 
 function pickMeta(html: string, name: string): string | null {
-  const direct = new RegExp(
-    `<meta[^>]+name=["']${name}["'][^>]+content=["']([^"']*)`,
-    "i",
-  ).exec(html);
+  const direct = new RegExp(`<meta[^>]+name=["']${name}["'][^>]+content=["']([^"']*)`, "i").exec(
+    html,
+  );
   if (direct) return direct[1] ?? null;
   const reverse = new RegExp(
     `<meta[^>]+content=["']([^"']*)["'][^>]+name=["']${name}["']`,
@@ -112,10 +111,9 @@ describe("platform HTTP routing and SEO", () => {
       skip();
       return;
     }
-    const res = await fetch(
-      `${base}/search?long=151.27&lat=-33.89&fuelType=E10&location=Bondi`,
-      { redirect: "manual" },
-    );
+    const res = await fetch(`${base}/search?long=151.27&lat=-33.89&fuelType=E10&location=Bondi`, {
+      redirect: "manual",
+    });
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("Cheapest E10 fuel near Bondi");

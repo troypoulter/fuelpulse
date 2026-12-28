@@ -1,7 +1,4 @@
-import {
-  stripSearchParams,
-  type SearchMiddleware,
-} from "@tanstack/react-router";
+import { stripSearchParams, type SearchMiddleware } from "@tanstack/react-router";
 import {
   DEFAULT_APP_URL_STATE,
   parseAppUrlSearch,
@@ -9,8 +6,7 @@ import {
   type AppUrlState,
 } from "./url-state";
 
-const stripAppUrlDefaults: SearchMiddleware<AppUrlState> =
-  stripSearchParams(DEFAULT_APP_URL_STATE);
+const stripAppUrlDefaults: SearchMiddleware<AppUrlState> = stripSearchParams(DEFAULT_APP_URL_STATE);
 
 /** Drops unknown keys and normalises aliases to canonical param names. */
 const normalizeAppUrlSearch: SearchMiddleware<AppUrlState> = ({ search, next }) => {
@@ -20,13 +16,9 @@ const normalizeAppUrlSearch: SearchMiddleware<AppUrlState> = ({ search, next }) 
 };
 
 /** Validated search for the router (canonical keys only; drops invalid viewport). */
-export function validateAppUrlSearch(
-  search: Record<string, unknown>,
-): AppUrlState {
+export function validateAppUrlSearch(search: Record<string, unknown>): AppUrlState {
   const parsed = parseAppUrlSearch(search);
-  return parseAppUrlSearch(
-    appUrlStateToNavigateSearch(parsed) as Record<string, unknown>,
-  );
+  return parseAppUrlSearch(appUrlStateToNavigateSearch(parsed) as Record<string, unknown>);
 }
 
 /** TanStack Router search options shared by `/`, `/search`, and `/stations/$slug`. */
@@ -37,9 +29,7 @@ export const appUrlRouteSearchConfig = {
   },
 };
 
-export function stringifyAppUrlLocationSearch(
-  search: Record<string, unknown>,
-): string {
+export function stringifyAppUrlLocationSearch(search: Record<string, unknown>): string {
   const state = parseAppUrlSearch(search);
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(serializeAppUrlSearch(state))) {
@@ -57,11 +47,7 @@ export function appUrlStateToNavigateSearch(
   for (const [key, value] of Object.entries(serializeAppUrlSearch(state))) {
     if (value !== undefined) out[key] = value;
   }
-  if (
-    options?.preserveViewport &&
-    state.lat !== undefined &&
-    state.lng !== undefined
-  ) {
+  if (options?.preserveViewport && state.lat !== undefined && state.lng !== undefined) {
     out.lat = state.lat;
     out.lng = state.lng;
     if (state.z !== undefined) out.z = state.z;
@@ -75,10 +61,7 @@ export function canonicalAppSearch(
   return appUrlStateToNavigateSearch(parseAppUrlSearch(search));
 }
 
-export function shareUrlForPath(
-  pathname: string,
-  search: Record<string, unknown>,
-): string {
+export function shareUrlForPath(pathname: string, search: Record<string, unknown>): string {
   if (typeof window === "undefined") return pathname;
   const qs = stringifyAppUrlLocationSearch(search);
   return `${window.location.origin}${pathname}${qs}`;

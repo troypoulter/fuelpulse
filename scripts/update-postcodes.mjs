@@ -175,9 +175,7 @@ export function buildPostcodeRows(csvText) {
 
 export function validatePostcodeRows(rows) {
   if (!Array.isArray(rows) || rows.length <= 10_000) {
-    throw new Error(
-      `Expected more than 10,000 postcode rows, received ${rows?.length ?? 0}`,
-    );
+    throw new Error(`Expected more than 10,000 postcode rows, received ${rows?.length ?? 0}`);
   }
 
   for (const row of rows) {
@@ -212,7 +210,8 @@ async function main() {
   console.log(`Wrote ${rows.length} localities to ${OUTPUT_PATH}`);
 }
 
-const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+const isDirectRun =
+  process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (isDirectRun) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : error);

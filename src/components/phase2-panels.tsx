@@ -1,20 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Filter, TrendingUp } from "lucide-react";
-import {
-  FilterPickerOption,
-  FilterPickerPill,
-} from "@/src/components/filter-picker-pill";
+import { FilterPickerOption, FilterPickerPill } from "@/src/components/filter-picker-pill";
 import { DISCOUNT_PRESETS, type DiscountPresetId, type DiscountSettings } from "@/lib/discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filters";
 import type { BrandId } from "@/lib/brands";
 import type { DailyHistoryPoint } from "@/lib/history";
 import type { PriceVerdict } from "@/lib/verdict";
-import {
-  classifyRegion,
-  historyRegionOptions,
-  regionByKey,
-  type PriceRegion,
-} from "@/lib/regions";
+import { classifyRegion, historyRegionOptions, regionByKey, type PriceRegion } from "@/lib/regions";
 import { MIN_REPRESENTATIVE_HISTORY_DAYS } from "@/lib/history-quality";
 import { DEFAULT_HISTORY_DAYS } from "@/lib/verdict";
 import {
@@ -158,9 +150,7 @@ export function FilterPanel({
             data-testid="discount-enabled"
             type="checkbox"
             checked={discounts.enabled}
-            onChange={(event) =>
-              onDiscountsChange({ ...discounts, enabled: event.target.checked })
-            }
+            onChange={(event) => onDiscountsChange({ ...discounts, enabled: event.target.checked })}
           />
         </label>
         <div className="space-y-1.5">
@@ -235,16 +225,12 @@ export function PriceCycleSheet({
   const [error, setError] = useState<string | null>(null);
   const [chartKey, setChartKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
-  const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(
-    null,
-  );
+  const [availableRegions, setAvailableRegions] = useState<PriceRegion[] | null>(null);
   const [openTrendsPill, setOpenTrendsPill] = useState<string | null>(null);
   const selectedRegion = regionByKey(regionKey);
   const viewportRegion = classifyRegion(lat, lng);
   const regionOptions = useMemo(() => {
-    const listed = historyRegionOptions(
-      availableRegions?.map((region) => region.key),
-    );
+    const listed = historyRegionOptions(availableRegions?.map((region) => region.key));
     if (!selectedRegion) return listed;
     if (listed.some((region) => region.key === selectedRegion.key)) return listed;
     return [selectedRegion, ...listed];
@@ -252,11 +238,9 @@ export function PriceCycleSheet({
   const loading = !payload && !error;
   const empty = Boolean(payload && payload.series.length === 0);
   const sparseHistory =
-    Boolean(payload?.series.length) &&
-    payload!.series.length < MIN_REPRESENTATIVE_HISTORY_DAYS;
+    Boolean(payload?.series.length) && payload!.series.length < MIN_REPRESENTATIVE_HISTORY_DAYS;
   const showFillAdvice =
-    Boolean(payload?.series.length) &&
-    (areaPinned || payload?.state === viewportRegion.state);
+    Boolean(payload?.series.length) && (areaPinned || payload?.state === viewportRegion.state);
   const weekDelta = payload?.series ? weeklyAverageDelta(payload.series) : null;
   const todayAvg = payload?.series.at(-1)?.median ?? payload?.stats?.average ?? null;
   const pageLayout = layout === "page";
@@ -286,9 +270,7 @@ export function PriceCycleSheet({
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { regions?: Array<{ key: string }> } | null) => {
         if (cancelled || !body?.regions) return;
-        setAvailableRegions(
-          historyRegionOptions(body.regions.map((region) => region.key)),
-        );
+        setAvailableRegions(historyRegionOptions(body.regions.map((region) => region.key)));
       })
       .catch(() => undefined);
     return () => {
@@ -323,8 +305,7 @@ export function PriceCycleSheet({
     };
   }, [days, fuelType, lat, lng, regionKey, reloadKey]);
 
-  const regionLabel =
-    payload?.regionLabel ?? selectedRegion?.label ?? "Local";
+  const regionLabel = payload?.regionLabel ?? selectedRegion?.label ?? "Local";
   const shortRegionLabel = regionLabel
     .replace(/^Greater\s+/i, "")
     .replace(/\s+NSW$/i, "")
@@ -336,9 +317,7 @@ export function PriceCycleSheet({
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <p className="truncate text-sm font-medium">
             {pageLayout ? "Trends" : "Price cycle"}
-            <span className="ml-1.5 font-normal text-muted-foreground">
-              · {regionLabel}
-            </span>
+            <span className="ml-1.5 font-normal text-muted-foreground">· {regionLabel}</span>
           </p>
           {pageLayout ? (
             <ShareLinkButton testId="trends-share-link" className="h-8 shrink-0 px-2 text-xs" />
@@ -359,9 +338,7 @@ export function PriceCycleSheet({
               label="Fuel"
               value={fuelType}
               open={openTrendsPill === "fuel"}
-              onOpenChange={(open) =>
-                setOpenTrendsPill(open ? "fuel" : null)
-              }
+              onOpenChange={(open) => setOpenTrendsPill(open ? "fuel" : null)}
             >
               {TRENDS_FUEL_PILLS.map((code) => (
                 <FilterPickerOption
@@ -480,22 +457,21 @@ export function PriceCycleSheet({
           value={regionKey}
           onChange={(event) => onRegionChange(event.target.value)}
         >
-          {(regionOptions.length > 0
-            ? regionOptions
-            : selectedRegion
-              ? [selectedRegion]
-              : []
-          ).map((region) => (
-            <option key={region.key} value={region.key}>
-              {region.label}
-            </option>
-          ))}
+          {(regionOptions.length > 0 ? regionOptions : selectedRegion ? [selectedRegion] : []).map(
+            (region) => (
+              <option key={region.key} value={region.key}>
+                {region.label}
+              </option>
+            ),
+          )}
         </select>
       </div>
       <div
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 touch-pan-y",
-          pageLayout ? "overflow-hidden pb-1 pt-1.5" : "pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
+          pageLayout
+            ? "overflow-hidden pb-1 pt-1.5"
+            : "pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
         )}
       >
         {loading ? (
@@ -546,10 +522,7 @@ export function PriceCycleSheet({
           </p>
         ) : null}
         {pageLayout ? (
-          <div
-            data-testid="history-stats"
-            className="mb-1.5 grid grid-cols-3 gap-1.5 text-center"
-          >
+          <div data-testid="history-stats" className="mb-1.5 grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-xl border border-border bg-background px-2 py-2">
               <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Today</p>
               <p className="font-mono text-lg font-semibold tabular-nums">
@@ -575,11 +548,7 @@ export function PriceCycleSheet({
         ) : null}
         {payload?.series.length ? (
           <div key={chartKey} className="price-cycle-swap">
-            <PriceCycleChart
-              series={payload.series}
-              days={days}
-              compact={pageLayout}
-            />
+            <PriceCycleChart series={payload.series} days={days} compact={pageLayout} />
           </div>
         ) : null}
         {tankSummary && showFillAdvice && !pageLayout ? (
@@ -600,13 +569,8 @@ export function PriceCycleSheet({
           </p>
         ) : null}
         {pageLayout && cheapestStations.length > 0 ? (
-          <div
-            data-testid="trends-cheapest-card"
-            className="hidden"
-          >
-            <p className="text-sm font-medium">
-              Cheapest in {areaLabel} right now
-            </p>
+          <div data-testid="trends-cheapest-card" className="hidden">
+            <p className="text-sm font-medium">Cheapest in {areaLabel} right now</p>
             <ul className="mt-2 divide-y divide-border">
               {cheapestStations.map((station) => {
                 const freshness = stationFuelFreshness(station, fuelType);
@@ -644,16 +608,15 @@ export function PriceCycleSheet({
           </div>
         ) : null}
         {payload?.stats && !pageLayout ? (
-          <div
-            data-testid="history-stats"
-            className="mt-2 grid grid-cols-3 gap-2 text-center"
-          >
+          <div data-testid="history-stats" className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl border border-border px-2 py-2">
               <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Low</p>
               <p className="font-mono text-sm tabular-nums">{payload.stats.low.toFixed(1)}c</p>
             </div>
             <div className="rounded-xl border border-border px-2 py-2">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Average</p>
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                Average
+              </p>
               <p className="font-mono text-sm tabular-nums">{payload.stats.average.toFixed(1)}c</p>
             </div>
             <div className="rounded-xl border border-border px-2 py-2">

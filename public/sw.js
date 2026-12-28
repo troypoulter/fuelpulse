@@ -50,11 +50,7 @@ const OFFLINE_UNAVAILABLE_HTML =
   '<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fafafa"><title>Not available offline</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafafa;color:#0a0a0a;display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:1.5rem;text-align:center}main{max-width:22rem}.brand{font-weight:600;font-size:1.1rem;margin-bottom:.5rem}p{color:#525252;font-size:.9rem;line-height:1.45;margin:0 0 1rem}a{color:#0a0a0a;font-weight:500}</style></head><body><main><p class="brand">FuelPulse</p><p>This page is not available offline. Reconnect or open the map from your home screen.</p><p><a href="/">Back to map</a></p></main></body></html>';
 
 function isAppShellPath(pathname) {
-  return (
-    pathname === "/" ||
-    pathname === "/search" ||
-    pathname.startsWith("/stations/")
-  );
+  return pathname === "/" || pathname === "/search" || pathname.startsWith("/stations/");
 }
 
 function shellDocumentRequest(origin) {
@@ -101,10 +97,7 @@ async function mapCacheFirst(request) {
 
 async function cachedShellDocument(origin) {
   const cache = await caches.open(CACHE);
-  return (
-    (await cache.match(shellDocumentRequest(origin))) ??
-    (await cache.match("/"))
-  );
+  return (await cache.match(shellDocumentRequest(origin))) ?? (await cache.match("/"));
 }
 
 self.addEventListener("activate", (event) => {
@@ -113,9 +106,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys
-            .filter((key) => key !== CACHE && key !== MAP_CACHE)
-            .map((key) => caches.delete(key)),
+          keys.filter((key) => key !== CACHE && key !== MAP_CACHE).map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -159,16 +150,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          event.waitUntil(
-            caches.open(CACHE).then((cache) => putDocument(cache, url, response)),
-          );
+          event.waitUntil(caches.open(CACHE).then((cache) => putDocument(cache, url, response)));
           return response;
         })
         .catch(async () => {
           const cache = await caches.open(CACHE);
-          const cached =
-            (await cache.match(request)) ??
-            (await cache.match(new Request(url.href)));
+          const cached = (await cache.match(request)) ?? (await cache.match(new Request(url.href)));
           if (cached) return cached;
           if (isAppShellPath(url.pathname)) {
             const shell = await cachedShellDocument(url.origin);

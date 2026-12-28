@@ -2,12 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import { currentPrices, snapshotCache, stations, tomorrowPrices } from "./db/schema";
-import {
-  AU_STATES,
-  SNAPSHOT_STATES,
-  type AuState,
-  isAuState,
-} from "./states";
+import { AU_STATES, SNAPSHOT_STATES, type AuState, isAuState } from "./states";
 import { sanitizeSnapshotStations } from "./price-freshness";
 import { isActiveWaTomorrowDate } from "./tomorrow";
 import { compactHoursForSnapshot } from "./hours";
@@ -95,9 +90,7 @@ function compactStation(row: {
   return station;
 }
 
-export function compactSnapshotStationHours(
-  stationsPayload: SnapshotStation[],
-): SnapshotStation[] {
+export function compactSnapshotStationHours(stationsPayload: SnapshotStation[]): SnapshotStation[] {
   return stationsPayload.map((station) => {
     if (!station.hours) return station;
     const hours = compactHoursForSnapshot(station.hours);
@@ -111,10 +104,7 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
     .from(stations)
     .where(and(eq(stations.state, state), eq(stations.isActive, true)));
 
-  const priceRows = await db
-    .select()
-    .from(currentPrices)
-    .where(eq(currentPrices.state, state));
+  const priceRows = await db.select().from(currentPrices).where(eq(currentPrices.state, state));
 
   const tomorrowRows = await db
     .select()
@@ -243,9 +233,7 @@ export async function rebuildSnapshotsForStates(targetStates: AuState[]) {
   const existing = cachedManifest
     ? (JSON.parse(cachedManifest.payloadJson) as SnapshotManifest)
     : null;
-  const byState = new Map(
-    (existing?.states ?? []).map((row) => [row.state, row]),
-  );
+  const byState = new Map((existing?.states ?? []).map((row) => [row.state, row]));
   for (const row of rebuilt) {
     byState.set(row.state, row);
   }

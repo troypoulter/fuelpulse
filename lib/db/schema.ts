@@ -70,11 +70,7 @@ export const prices = sqliteTable(
       t.lastUpdatedUTC,
     ),
     index("prices_stationCode_id_idx").on(t.stationCode, t.id),
-    index("prices_state_fuel_updated_idx").on(
-      t.state,
-      t.fuelType,
-      t.lastUpdatedUTC,
-    ),
+    index("prices_state_fuel_updated_idx").on(t.state, t.fuelType, t.lastUpdatedUTC),
     index("prices_state_updated_idx").on(t.state, t.lastUpdatedUTC),
   ],
 );

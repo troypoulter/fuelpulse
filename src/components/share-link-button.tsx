@@ -19,9 +19,7 @@ export function ShareLinkButton({
 
   const onShare = useCallback(async () => {
     setFeedback(null);
-    const url = resolveShareUrl
-      ? await resolveShareUrl()
-      : window.location.href;
+    const url = resolveShareUrl ? await resolveShareUrl() : window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({ title, text, url });

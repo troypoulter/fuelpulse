@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseHoursText,
-  parseProviderHours,
-  stationHoursStatus,
-} from "../lib/hours";
+import { parseHoursText, parseProviderHours, stationHoursStatus } from "../lib/hours";
 
 describe("opening hours parsing", () => {
   it("parses WA FuelWatch site features", () => {

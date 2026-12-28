@@ -8,10 +8,7 @@ import { writeFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").replace(/\/$/, "");
 const LABEL = process.argv[2] ?? "run";
 const ARTIFACT_DIR = process.env.FUEL_FLICKER_DIR ?? "/opt/cursor/artifacts";
 
@@ -35,8 +32,8 @@ async function sampleCanvasWhiteness(page) {
     const h = canvas.height;
     const pixels = new Uint8Array(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  const stepX = Math.max(4, Math.floor(w / 48));
-  const stepY = Math.max(4, Math.floor(h / 48));
+    const stepX = Math.max(4, Math.floor(w / 48));
+    const stepY = Math.max(4, Math.floor(h / 48));
     let white = 0;
     let total = 0;
     let sum = 0;
@@ -133,9 +130,7 @@ async function measure() {
     await page.mouse.wheel(0, step.deltaY);
     await sampleLoop;
 
-    const whiteFrames = frames.filter(
-      (row) => row.whiteRatio > 0.62 || row.mean > 248,
-    ).length;
+    const whiteFrames = frames.filter((row) => row.whiteRatio > 0.62 || row.mean > 248).length;
     const maxWhite = Math.max(...frames.map((row) => row.whiteRatio), 0);
     metrics.whiteFlashFrames += whiteFrames;
     metrics.sampledFrames += frames.length;

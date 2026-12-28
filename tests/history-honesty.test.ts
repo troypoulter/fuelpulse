@@ -32,12 +32,8 @@ function point(
 describe("representative regional history", () => {
   it("drops Hobart-style single-station days once representative coverage exists", () => {
     const series = [
-      ...Array.from({ length: 47 }, (_, index) =>
-        point(day(89 - index, "2026-12-26"), 259.9, 1),
-      ),
-      ...Array.from({ length: 43 }, (_, index) =>
-        point(day(42 - index, "2026-12-26"), 188.4, 18),
-      ),
+      ...Array.from({ length: 47 }, (_, index) => point(day(89 - index, "2026-12-26"), 259.9, 1)),
+      ...Array.from({ length: 43 }, (_, index) => point(day(42 - index, "2026-12-26"), 188.4, 18)),
     ];
 
     expect(representativeStationFloor(series)).toBe(5);
@@ -46,7 +42,9 @@ describe("representative regional history", () => {
     expect(filtered.every((item) => item.stationCount >= 5)).toBe(true);
     expect(filtered[0]?.median).toBe(188.4);
 
-    const inflated = summariseHistory(series.map(({ stationCount: _stationCount, ...rest }) => rest));
+    const inflated = summariseHistory(
+      series.map(({ stationCount: _stationCount, ...rest }) => rest),
+    );
     const honest = summariseHistory(series);
     expect(inflated?.average).toBeGreaterThan(220);
     expect(honest?.average).toBeCloseTo(188.4, 1);
@@ -54,9 +52,7 @@ describe("representative regional history", () => {
   });
 
   it("keeps low-sample days when the whole region is tiny", () => {
-    const series = Array.from({ length: 10 }, (_, index) =>
-      point(day(9 - index), 191.2, 2),
-    );
+    const series = Array.from({ length: 10 }, (_, index) => point(day(9 - index), 191.2, 2));
     expect(representativeStationFloor(series)).toBe(0);
     expect(filterRepresentativeHistory(series)).toHaveLength(10);
   });
@@ -98,9 +94,7 @@ describe("insufficient buying verdicts", () => {
   });
 
   it("still issues a typical verdict once a full representative week exists", () => {
-    const series = Array.from({ length: 7 }, (_, index) =>
-      point(day(6 - index), 192.4, 30),
-    );
+    const series = Array.from({ length: 7 }, (_, index) => point(day(6 - index), 192.4, 30));
     const advice = buyingAdvice({ price: 192.5, fuelType: "E10", series });
     expect(advice.kind).toBe("typical");
     expect(advice.badge).toBe("Typical");

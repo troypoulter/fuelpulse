@@ -46,11 +46,7 @@ export const analytics = {
       ...(options.state ? { state: options.state } : {}),
     });
   },
-  stationSelected(options: {
-    brand: string;
-    fuel_type: string;
-    is_open?: boolean;
-  }) {
+  stationSelected(options: { brand: string; fuel_type: string; is_open?: boolean }) {
     capture("station_selected", {
       brand: options.brand,
       fuel_type: options.fuel_type,

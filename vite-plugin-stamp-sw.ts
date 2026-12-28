@@ -4,12 +4,7 @@ import type { Plugin } from "vite";
 
 export const SW_CACHE_PLACEHOLDER = "__FUELPULSE_SW_CACHE_VERSION__";
 
-const OUTPUT_SW_PATHS = [
-  "public/sw.js",
-  "dist/client/sw.js",
-  ".output/public/sw.js",
-  "dist/sw.js",
-];
+const OUTPUT_SW_PATHS = ["public/sw.js", "dist/client/sw.js", ".output/public/sw.js", "dist/sw.js"];
 
 export function stampServiceWorkerCache(): Plugin {
   return {

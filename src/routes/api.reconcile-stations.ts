@@ -2,10 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { start } from "workflow/api";
 import { env } from "@/lib/env";
 import { bearerToken, timingSafeEqualString } from "@/lib/auth";
-import {
-  parseReconcileStep,
-  parseSkipSnapshots,
-} from "@/lib/fuelApi/reconcile";
+import { parseReconcileStep, parseSkipSnapshots } from "@/lib/fuelApi/reconcile";
 import { parseIngestProvider } from "@/lib/fuelApi/providers";
 import { readProviderParam } from "@/lib/ingest-auth";
 import { isAuState } from "@/lib/states";
@@ -23,10 +20,7 @@ function unauthorized() {
 function reconcileAuth(request: Request): Response | null {
   const expected = env.RECONCILE_API_TOKEN;
   if (!expected) {
-    return Response.json(
-      { error: "RECONCILE_API_TOKEN is not configured" },
-      { status: 503 },
-    );
+    return Response.json({ error: "RECONCILE_API_TOKEN is not configured" }, { status: 503 });
   }
 
   const provided = bearerToken(request);
@@ -39,14 +33,11 @@ function reconcileAuth(request: Request): Response | null {
 
 function parseReconcileRequest(request: Request, body: string) {
   const url = new URL(request.url);
-  const provider =
-    parseIngestProvider(readProviderParam(request, body)) ?? "all";
+  const provider = parseIngestProvider(readProviderParam(request, body)) ?? "all";
   const step = parseReconcileStep(url.searchParams.get("step"));
   const stateRaw = url.searchParams.get("state")?.trim().toUpperCase() ?? "";
   const state = isAuState(stateRaw) ? stateRaw : null;
-  const skipSnapshots = parseSkipSnapshots(
-    url.searchParams.get("skipSnapshots"),
-  );
+  const skipSnapshots = parseSkipSnapshots(url.searchParams.get("skipSnapshots"));
   return buildReconcileWorkflowParams({
     provider,
     step,
@@ -64,10 +55,7 @@ export const Route = createFileRoute("/api/reconcile-stations")({
 
         const runId = new URL(request.url).searchParams.get("runId")?.trim();
         if (!runId) {
-          return Response.json(
-            { error: "runId query parameter is required" },
-            { status: 400 },
-          );
+          return Response.json({ error: "runId query parameter is required" }, { status: 400 });
         }
 
         const result = await readReconcileWorkflowRunStatus(runId);

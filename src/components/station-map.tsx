@@ -55,24 +55,13 @@ const MAX_DOM_MARKERS = 80;
 const MAX_MAP_FEATURES = 900;
 const TEST_PRESERVE_DRAW =
   typeof window !== "undefined" &&
-  Boolean(
-    (window as Window & { __FUEL_TEST_PRESERVE_DRAW?: boolean })
-      .__FUEL_TEST_PRESERVE_DRAW,
-  );
-function currentMapPadding(
-  container?: HTMLElement | null,
-  stationSheetOpen?: boolean,
-) {
+  Boolean((window as Window & { __FUEL_TEST_PRESERVE_DRAW?: boolean }).__FUEL_TEST_PRESERVE_DRAW);
+function currentMapPadding(container?: HTMLElement | null, stationSheetOpen?: boolean) {
   const width =
-    container?.clientWidth ||
-    (typeof window !== "undefined" ? window.innerWidth : 1024);
+    container?.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1024);
   const height =
-    container?.clientHeight ||
-    (typeof window !== "undefined" ? window.innerHeight : 800);
-  return mapCameraPadding(
-    { width, height },
-    { stationSheetOpen },
-  );
+    container?.clientHeight || (typeof window !== "undefined" ? window.innerHeight : 800);
+  return mapCameraPadding({ width, height }, { stationSheetOpen });
 }
 
 function applyMapPadding(
@@ -81,17 +70,14 @@ function applyMapPadding(
   options?: { animate?: boolean },
 ) {
   const container = map.getContainer();
-  const next = effectiveMapPadding(
-    currentMapPadding(container, stationSheetOpen),
-    container,
-    { stationSheetOpen },
-  );
+  const next = effectiveMapPadding(currentMapPadding(container, stationSheetOpen), container, {
+    stationSheetOpen,
+  });
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
   const bottomDelta = next.bottom - (current.bottom ?? 0);
   const animate =
-    options?.animate !== false &&
-    shouldAnimateMapPadding(container.clientWidth, bottomDelta);
+    options?.animate !== false && shouldAnimateMapPadding(container.clientWidth, bottomDelta);
   if (animate) {
     map.easeTo({ padding: next, duration: 320, essential: true });
     return;
@@ -108,8 +94,7 @@ function syncMapForStationSheet(
   },
 ) {
   const container = map.getContainer();
-  const sheetLaidOut =
-    !options.stationSheetOpen || sheetBottomInsetPx(container) > 0;
+  const sheetLaidOut = !options.stationSheetOpen || sheetBottomInsetPx(container) > 0;
   const nextPadding = effectiveMapPadding(
     currentMapPadding(container, options.stationSheetOpen),
     container,
@@ -119,8 +104,7 @@ function syncMapForStationSheet(
   const paddingChanged = !mapPaddingEquals(currentPadding, nextPadding);
   const bottomDelta = nextPadding.bottom - (currentPadding.bottom ?? 0);
   const animate =
-    shouldAnimateMapPadding(container.clientWidth, bottomDelta) ||
-    container.clientWidth < 768;
+    shouldAnimateMapPadding(container.clientWidth, bottomDelta) || container.clientWidth < 768;
 
   let center: [number, number] | undefined;
   if (
@@ -438,10 +422,8 @@ function stationsForMapView(map: MapLibreMap, stations: MapStation[]) {
   return filtered
     .slice()
     .sort((left, right) => {
-      const leftDelta =
-        (left.latitude - centre.lat) ** 2 + (left.longitude - centre.lng) ** 2;
-      const rightDelta =
-        (right.latitude - centre.lat) ** 2 + (right.longitude - centre.lng) ** 2;
+      const leftDelta = (left.latitude - centre.lat) ** 2 + (left.longitude - centre.lng) ** 2;
+      const rightDelta = (right.latitude - centre.lat) ** 2 + (right.longitude - centre.lng) ** 2;
       return leftDelta - rightDelta;
     })
     .slice(0, MAX_MAP_FEATURES);
@@ -469,10 +451,7 @@ function clusterToneColor(thresholds: { q1: number; median: number }): Expressio
   ] as ExpressionSpecification;
 }
 
-function applyClusterVisuals(
-  map: MapLibreMap,
-  thresholds: { q1: number; median: number },
-) {
+function applyClusterVisuals(map: MapLibreMap, thresholds: { q1: number; median: number }) {
   try {
     if (!map.getLayer("clusters")) return;
     map.setPaintProperty("clusters", "circle-color", clusterToneColor(thresholds));
@@ -485,10 +464,7 @@ function createClusterBadge(minPrice: number, count: number) {
   const el = document.createElement("button");
   el.type = "button";
   el.className = "fuel-cluster-badge";
-  el.setAttribute(
-    "aria-label",
-    `Cluster of ${count} stations from ${Math.round(minPrice)} cents`,
-  );
+  el.setAttribute("aria-label", `Cluster of ${count} stations from ${Math.round(minPrice)} cents`);
   const priceLine = document.createElement("span");
   priceLine.className = "fuel-cluster-badge-price";
   priceLine.textContent = `${Math.round(minPrice)}c`;
@@ -568,11 +544,7 @@ function installStationOverlays(
     id: "clusters",
     type: "circle",
     source: "stations",
-    filter: [
-      "all",
-      ["has", "point_count"],
-      ["<", ["zoom"], MAP_PILL_ZOOM],
-    ],
+    filter: ["all", ["has", "point_count"], ["<", ["zoom"], MAP_PILL_ZOOM]],
     paint: {
       "circle-color": "#475569",
       "circle-radius": [
@@ -597,11 +569,7 @@ function installStationOverlays(
     id: "unclustered",
     type: "circle",
     source: "stations",
-    filter: [
-      "all",
-      ["!", ["has", "point_count"]],
-      ["<", ["zoom"], MAP_PILL_ZOOM],
-    ],
+    filter: ["all", ["!", ["has", "point_count"]], ["<", ["zoom"], MAP_PILL_ZOOM]],
     layout: {
       "circle-sort-key": ["get", "priority"],
     },
@@ -623,15 +591,7 @@ function installStationOverlays(
         "#94a3b8",
         ["==", ["get", "freshness"], "expired"],
         "#94a3b8",
-        [
-          "match",
-          ["get", "tone"],
-          "cheap",
-          "#059669",
-          "high",
-          "#d97706",
-          "#475569",
-        ],
+        ["match", ["get", "tone"], "cheap", "#059669", "high", "#d97706", "#475569"],
       ],
       "circle-opacity": [
         "case",
@@ -643,18 +603,8 @@ function installStationOverlays(
         0.45,
         1,
       ],
-      "circle-stroke-width": [
-        "case",
-        ["==", ["get", "freshness"], "aging"],
-        3,
-        2,
-      ],
-      "circle-stroke-color": [
-        "case",
-        ["==", ["get", "freshness"], "aging"],
-        "#f59e0b",
-        "#ffffff",
-      ],
+      "circle-stroke-width": ["case", ["==", ["get", "freshness"], "aging"], 3, 2],
+      "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
     },
   });
 }
@@ -754,9 +704,7 @@ export function StationMap({
   const stationSheetOpenRef = useRef(stationSheetOpen);
   const originRef = useRef(origin);
   const [documentDark, setDocumentDark] = useState(
-    () =>
-      typeof document !== "undefined" &&
-      document.documentElement.classList.contains("dark"),
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
   );
   const resolvedDark = dark || documentDark;
   const darkRef = useRef(resolvedDark);
@@ -771,9 +719,7 @@ export function StationMap({
   const pillDisplayModesRef = useRef<Map<number, PillDisplayMode>>(new Map());
   const pillCollisionZoomRef = useRef<number | null>(null);
   const bootZoomRef = useRef(initialZoom);
-  const commitMapLayersRef = useRef<
-    (map: MapLibreMap, force?: boolean) => void
-  >(() => undefined);
+  const commitMapLayersRef = useRef<(map: MapLibreMap, force?: boolean) => void>(() => undefined);
   const appliedOriginKeyRef = useRef("");
   const mapInstanceIdRef = useRef(0);
   const markerPresentationRef = useRef<MapMarkerPresentation | null>(null);
@@ -880,14 +826,11 @@ export function StationMap({
     const visibleStations = currentStations.filter((station) =>
       bounds.contains([station.longitude, station.latitude]),
     );
-    const thresholds = priceToneThresholds(
-      visibleStations.map((station) => station.price),
-    );
+    const thresholds = priceToneThresholds(visibleStations.map((station) => station.price));
     for (const [stationId, record] of markersRef.current) {
       const station = currentStations.find((row) => row.id === stationId);
       if (!station) continue;
-      const selected =
-        station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
+      const selected = station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
       const cheapest = station.id === cheapestIdRef.current;
       const tone = toneFromThresholds(station.price, thresholds);
       applyMarkerChrome(
@@ -907,8 +850,7 @@ export function StationMap({
   const applyPillCollisions = (map: MapLibreMap) => {
     if (
       typeof window !== "undefined" &&
-      (window as Window & { __FUEL_DISABLE_PILL_COLLISION?: boolean })
-        .__FUEL_DISABLE_PILL_COLLISION
+      (window as Window & { __FUEL_DISABLE_PILL_COLLISION?: boolean }).__FUEL_DISABLE_PILL_COLLISION
     ) {
       return;
     }
@@ -932,18 +874,11 @@ export function StationMap({
     const previousZoom = pillCollisionZoomRef.current;
     const zoomDelta = previousZoom == null ? 1 : zoom - previousZoom;
     pillCollisionZoomRef.current = zoom;
-    const modes = resolvePillDisplayModes(
-      candidates,
-      pillDisplayModesRef.current,
-      zoomDelta,
-    );
+    const modes = resolvePillDisplayModes(candidates, pillDisplayModesRef.current, zoomDelta);
     pillDisplayModesRef.current = modes;
     for (const [stationId, record] of markersRef.current) {
       const mode = modes.get(stationId) ?? "full";
-      record.element.classList.toggle(
-        "fuel-price-pill-collision-dot",
-        mode === "dot",
-      );
+      record.element.classList.toggle("fuel-price-pill-collision-dot", mode === "dot");
       record.element.classList.remove("fuel-price-pill-collision-hidden");
     }
     const collisionMs = performance.now() - collisionT0;
@@ -984,11 +919,7 @@ export function StationMap({
     const existing = markersRef.current;
     const showPills = showDomPricePills(zoom);
 
-    map.setLayoutProperty(
-      "unclustered",
-      "visibility",
-      showPills ? "none" : "visible",
-    );
+    map.setLayoutProperty("unclustered", "visibility", showPills ? "none" : "visible");
 
     if (!showPills) {
       for (const record of existing.values()) {
@@ -1011,8 +942,7 @@ export function StationMap({
     scheduleLeavingPillCleanup(map);
 
     for (const station of visible) {
-      const selected =
-        station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
+      const selected = station.id === selectedIdRef.current || station.id === hoveredIdRef.current;
       const cheapest = station.id === cheapestIdRef.current;
       const tone = toneFromThresholds(station.price, thresholds);
       const freshnessTier = station.freshnessTier ?? "";
@@ -1095,8 +1025,8 @@ export function StationMap({
       return;
     }
 
-  const byClusterId = new Map<number, (typeof features)[number]>();
-  for (const feature of features) {
+    const byClusterId = new Map<number, (typeof features)[number]>();
+    for (const feature of features) {
       const clusterId = feature.properties?.cluster_id;
       if (clusterId == null || feature.geometry.type !== "Point") continue;
       if (!byClusterId.has(clusterId)) byClusterId.set(clusterId, feature);
@@ -1119,8 +1049,7 @@ export function StationMap({
         current.marker.setLngLat(coords);
         current.element.querySelector(".fuel-cluster-badge-price")!.textContent =
           `${Math.round(minPrice)}c`;
-        current.element.querySelector(".fuel-cluster-badge-count")!.textContent =
-          String(count);
+        current.element.querySelector(".fuel-cluster-badge-count")!.textContent = String(count);
         continue;
       }
 
@@ -1137,71 +1066,64 @@ export function StationMap({
           });
         });
       });
-      const marker = new Marker({ element, anchor: "center" })
-        .setLngLat(coords)
-        .addTo(map);
+      const marker = new Marker({ element, anchor: "center" }).setLngLat(coords).addTo(map);
       existing.set(clusterId, { marker, element, clusterId });
     }
   };
 
-  const refreshStationData = useCallback(
-    (map: MapLibreMap, force = false) => {
-      const zoom = map.getZoom();
-      const pillMode = showDomPricePills(zoom);
-      const inView = stationsForMapView(map, stationsRef.current);
-      const stationKey = stationsDataKey(inView);
-      const key = pillMode
-        ? `pill:${stationKey}`
-        : `${mapBoundsKey(map)}|${stationKey}`;
-      const prices = inView.map((station) => station.price);
-      const thresholds = priceToneThresholds(prices);
-      const source = getStationsSource(map);
-      if (force || key !== stationsDataKeyRef.current) {
-        stationsDataKeyRef.current = key;
-        const nextData = toGeoJson(inView, thresholds, {
-          selectedId: selectedIdRef.current,
-          cheapestId: cheapestIdRef.current,
-        });
-        if (source) {
-          source.setData(nextData);
-          applyClusterVisuals(map, thresholds);
-          const expected = nextData.features.length;
-          if (expected > 0) {
-            const payload = nextData;
-            window.requestAnimationFrame(() => {
-              const live = mapRef.current;
-              if (!live || getStationsSource(live) !== source) return;
-              if (geoJsonFeatureCount(live) === 0) {
-                stationsDataKeyRef.current = "";
-                source.setData(payload);
-                applyClusterVisuals(live, thresholds);
-                commitMapLayersRef.current(live, true);
-              }
-            });
-          }
+  const refreshStationData = useCallback((map: MapLibreMap, force = false) => {
+    const zoom = map.getZoom();
+    const pillMode = showDomPricePills(zoom);
+    const inView = stationsForMapView(map, stationsRef.current);
+    const stationKey = stationsDataKey(inView);
+    const key = pillMode ? `pill:${stationKey}` : `${mapBoundsKey(map)}|${stationKey}`;
+    const prices = inView.map((station) => station.price);
+    const thresholds = priceToneThresholds(prices);
+    const source = getStationsSource(map);
+    if (force || key !== stationsDataKeyRef.current) {
+      stationsDataKeyRef.current = key;
+      const nextData = toGeoJson(inView, thresholds, {
+        selectedId: selectedIdRef.current,
+        cheapestId: cheapestIdRef.current,
+      });
+      if (source) {
+        source.setData(nextData);
+        applyClusterVisuals(map, thresholds);
+        const expected = nextData.features.length;
+        if (expected > 0) {
+          const payload = nextData;
+          window.requestAnimationFrame(() => {
+            const live = mapRef.current;
+            if (!live || getStationsSource(live) !== source) return;
+            if (geoJsonFeatureCount(live) === 0) {
+              stationsDataKeyRef.current = "";
+              source.setData(payload);
+              applyClusterVisuals(live, thresholds);
+              commitMapLayersRef.current(live, true);
+            }
+          });
         }
       }
-      const originKey = `${originRef.current.lat.toFixed(5)}:${originRef.current.lng.toFixed(5)}:${darkRef.current ? "d" : "l"}`;
-      if (originKey !== appliedOriginKeyRef.current) {
-        appliedOriginKeyRef.current = originKey;
-        const originSource = map.getSource("origin") as GeoJSONSource | undefined;
-        originSource?.setData({
-          type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              geometry: {
-                type: "Point",
-                coordinates: [originRef.current.lng, originRef.current.lat],
-              },
-              properties: {},
+    }
+    const originKey = `${originRef.current.lat.toFixed(5)}:${originRef.current.lng.toFixed(5)}:${darkRef.current ? "d" : "l"}`;
+    if (originKey !== appliedOriginKeyRef.current) {
+      appliedOriginKeyRef.current = originKey;
+      const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+      originSource?.setData({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: {
+              type: "Point",
+              coordinates: [originRef.current.lng, originRef.current.lat],
             },
-          ],
-        });
-      }
-    },
-    [],
-  );
+            properties: {},
+          },
+        ],
+      });
+    }
+  }, []);
 
   const commitMapLayers = useCallback(
     (map: MapLibreMap, force = false) => {
@@ -1336,8 +1258,7 @@ export function StationMap({
           preserveDrawingBuffer: TEST_PRESERVE_DRAW,
         },
       });
-      (map as MapLibreMap & { __fuelFlickerId?: number }).__fuelFlickerId =
-        mapInstanceId;
+      (map as MapLibreMap & { __fuelFlickerId?: number }).__fuelFlickerId = mapInstanceId;
       styleUrlRef.current = mapStyleUrl(darkRef.current);
       if (window.matchMedia("(min-width: 768px)").matches) {
         map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
@@ -1560,8 +1481,7 @@ export function StationMap({
       const station =
         selectedIdRef.current == null
           ? null
-          : (stationsRef.current.find((row) => row.id === selectedIdRef.current) ??
-            null);
+          : (stationsRef.current.find((row) => row.id === selectedIdRef.current) ?? null);
       syncMapForStationSheet(current, {
         stationSheetOpen: true,
         station,
@@ -1654,8 +1574,8 @@ export function StationMap({
           className,
         )}
       >
-        The map could not be loaded on this device. You can still browse the
-        station list and open directions from each card.
+        The map could not be loaded on this device. You can still browse the station list and open
+        directions from each card.
       </div>
     );
   }

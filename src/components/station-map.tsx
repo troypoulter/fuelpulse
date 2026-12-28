@@ -68,21 +68,21 @@ function currentMapPadding(
   );
 }
 
-function applyMapPadding(
-  map: MapLibreMap,
-  stationSheetOpen?: boolean,
-  options?: { animate?: boolean },
-) {
+function applyMapPadding(map: MapLibreMap, stationSheetOpen?: boolean) {
   const container = map.getContainer();
   const next = currentMapPadding(container, stationSheetOpen);
   const current = map.getPadding();
   if (mapPaddingEquals(current, next)) return;
   const bottomDelta = next.bottom - (current.bottom ?? 0);
-  if (
-    options?.animate &&
-    shouldAnimateMapPadding(container.clientWidth, bottomDelta)
-  ) {
-    map.easeTo({ padding: next, duration: 320 });
+  if (shouldAnimateMapPadding(container.clientWidth, bottomDelta)) {
+    const anchor = map.getCenter();
+    const beforeScreen = map.project(anchor);
+    map.setPadding(next);
+    const afterScreen = map.project(anchor);
+    map.panBy(
+      [beforeScreen.x - afterScreen.x, beforeScreen.y - afterScreen.y],
+      { duration: 0 },
+    );
     return;
   }
   map.setPadding(next);
@@ -816,6 +816,13 @@ export function StationMap({
   };
 
   const applyPillCollisions = (map: MapLibreMap) => {
+    if (
+      typeof window !== "undefined" &&
+      (window as Window & { __FUEL_DISABLE_PILL_COLLISION?: boolean })
+        .__FUEL_DISABLE_PILL_COLLISION
+    ) {
+      return;
+    }
     if (!showDomPricePills(map.getZoom())) return;
     const selectedId = selectedIdRef.current;
     const hoveredId = hoveredIdRef.current;
@@ -861,7 +868,9 @@ export function StationMap({
       pillCollisionRafRef.current = null;
       const current = mapRef.current;
       if (!current || current !== map) return;
-      applyPillCollisions(current);
+      window.requestAnimationFrame(() => {
+        applyPillCollisions(current);
+      });
     });
   };
 
@@ -1397,14 +1406,25 @@ export function StationMap({
     });
   }, [selectedId, ready, panCameraOnSelect]);
 
-  const prevStationSheetOpenRef = useRef(stationSheetOpen);
+  useEffect(() => {
+    if (!ready) return;
+    const host = hostRef.current as
+      | (HTMLDivElement & { __fuelRerunPillCollisions?: () => void })
+      | null;
+    if (!host) return;
+    host.__fuelRerunPillCollisions = () => {
+      const map = mapRef.current;
+      if (map) applyPillCollisions(map);
+    };
+    return () => {
+      delete host.__fuelRerunPillCollisions;
+    };
+  }, [ready]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const wasOpen = prevStationSheetOpenRef.current;
-    prevStationSheetOpenRef.current = stationSheetOpen;
-    const closing = wasOpen && !stationSheetOpen;
-    applyMapPadding(map, stationSheetOpen, { animate: closing });
+    applyMapPadding(map, stationSheetOpen);
     if (
       stationSheetOpen &&
       selectedId != null &&

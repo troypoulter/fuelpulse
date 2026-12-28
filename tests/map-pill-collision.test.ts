@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countOverlappingPairs,
   pickVisiblePillIds,
+  rectsIntersect,
   visiblePillCandidates,
   type PillCollisionCandidate,
 } from "../lib/map-pill-collision";
@@ -48,6 +49,15 @@ describe("map pill collision", () => {
     const visible = pickVisiblePillIds(candidates);
     expect(visible.has(2)).toBe(true);
     expect(visible.has(1)).toBe(false);
+  });
+
+  it("counts touching pills as overlapping with the 4px clearance gap", () => {
+    const a = pill(1, 177, 0, 0, 70, 30);
+    const b = pill(2, 190, 65, 0, 70, 30);
+    expect(rectsIntersect(a.rect, b.rect)).toBe(true);
+    const visible = pickVisiblePillIds([a, b]);
+    expect(visible.size).toBe(1);
+    expect(countOverlappingPairs(visiblePillCandidates([a, b]))).toBe(0);
   });
 
   it("produces zero overlapping visible pairs in a chain", () => {

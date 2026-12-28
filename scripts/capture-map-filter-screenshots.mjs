@@ -41,8 +41,18 @@ async function jumpToZoom(page, zoom) {
     const center = map.getCenter();
     map.jumpTo({ zoom: z, center, duration: 0 });
     await new Promise((resolve) => map.once("idle", resolve));
+    map.panBy([0.5, 0.5], { duration: 0 });
+    await new Promise((resolve) => map.once("idle", resolve));
   }, zoom);
-  await page.waitForTimeout(500);
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(
+        ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)",
+      ).length > 0,
+    undefined,
+    { timeout: 45_000 },
+  );
+  await page.waitForTimeout(400);
 }
 
 async function run() {

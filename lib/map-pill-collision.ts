@@ -1,3 +1,6 @@
+/** Minimum clear space between pill boxes (screen px). */
+export const PILL_COLLISION_GAP_PX = 4;
+
 export type ScreenRect = {
   left: number;
   top: number;
@@ -13,7 +16,11 @@ export type PillCollisionCandidate = {
   rect: ScreenRect;
 };
 
-export function rectsIntersect(a: ScreenRect, b: ScreenRect, gap = 1): boolean {
+export function rectsIntersect(
+  a: ScreenRect,
+  b: ScreenRect,
+  gap = PILL_COLLISION_GAP_PX,
+): boolean {
   return !(
     a.right <= b.left + gap ||
     a.left >= b.right - gap ||

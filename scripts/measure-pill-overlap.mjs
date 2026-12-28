@@ -1,7 +1,9 @@
 /* eslint-disable no-undef */
 /**
  * Count overlapping visible price-pill pairs and moveend long-task cost.
- * Usage: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 node scripts/measure-pill-overlap.mjs <label>
+ * Usage:
+ *   node scripts/measure-pill-overlap.mjs <label>           # with collision pass
+ *   node scripts/measure-pill-overlap.mjs <label> --raw      # collision disabled (before)
  */
 import { chromium } from "@playwright/test";
 
@@ -11,6 +13,7 @@ const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").re
 );
 const LABEL = process.argv[2] ?? "run";
 const RAW_OVERLAPS = process.argv.includes("--raw");
+const GAP_PX = 4;
 const SCENES = [
   {
     name: "bondi",
@@ -24,15 +27,6 @@ const SCENES = [
   },
 ];
 
-function intersects(a, b, gap = 1) {
-  return !(
-    a.right <= b.left + gap ||
-    a.left >= b.right - gap ||
-    a.bottom <= b.top + gap ||
-    a.top >= b.bottom - gap
-  );
-}
-
 async function waitForMapHost(page) {
   await page.waitForFunction(
     () => {
@@ -44,76 +38,107 @@ async function waitForMapHost(page) {
   );
 }
 
-async function measureOverlapAtZoom(page, zoom) {
+async function waitForDomPillsAtZoom(page, zoom) {
   await page.evaluate(async (z) => {
     const host = document.querySelector("[data-testid=station-map]");
     const map = host?.__fuelMap;
     if (!map) return;
     const center = map.getCenter();
     map.jumpTo({ zoom: z, center, duration: 0 });
+    map.setZoom(z);
     await new Promise((resolve) => {
-      if (!map.isMoving()) {
-        resolve();
-        return;
-      }
-      map.once("idle", () => resolve());
+      if (!map.isMoving()) resolve();
+      else map.once("idle", () => resolve());
     });
-    await new Promise((resolve) =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
-    );
+    map.panBy([0.5, 0.5], { duration: 0 });
+    await new Promise((resolve) => {
+      if (!map.isMoving()) resolve();
+      else map.once("idle", () => resolve());
+    });
   }, zoom);
-  await page
-    .waitForFunction(
-      () => document.querySelectorAll(".fuel-price-pill-visible").length > 0,
-      undefined,
-      { timeout: 20_000 },
-    )
-    .catch(() => undefined);
-  await page.waitForTimeout(200);
 
-  return page.evaluate((rawOverlaps) => {
-    if (rawOverlaps) {
-      for (const el of document.querySelectorAll(".fuel-price-pill-collision-hidden")) {
-        el.classList.remove("fuel-price-pill-collision-hidden");
-      }
+  await page.waitForFunction(
+    (z) => {
+      const host = document.querySelector("[data-testid=station-map]");
+      const map = host?.__fuelMap;
+      if (!map || Math.abs(map.getZoom() - z) > 0.02) return false;
+      const pills = document.querySelectorAll(
+        ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)",
+      );
+      return pills.length > 0;
+    },
+    zoom,
+    { timeout: 45_000 },
+  );
+
+  await page.waitForTimeout(350);
+}
+
+async function measureOverlapAtZoom(page, zoom, options) {
+  await waitForDomPillsAtZoom(page, zoom);
+  if (!options?.raw) {
+    for (let pass = 0; pass < 10; pass += 1) {
+      await page.evaluate(() => {
+        const host = document.querySelector("[data-testid=station-map]");
+        host?.__fuelRerunPillCollisions?.();
+      });
+      await page.waitForTimeout(100);
     }
-    const pills = [
-      ...document.querySelectorAll(
-        rawOverlaps
-          ? ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)"
-          : ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving):not(.fuel-price-pill-collision-hidden)",
-      ),
-    ];
-    const rects = pills
-      .map((el) => el.getBoundingClientRect())
-      .filter((rect) => rect.width > 0 && rect.height > 0);
-    let pairs = 0;
-    for (let i = 0; i < rects.length; i += 1) {
-      for (let j = i + 1; j < rects.length; j += 1) {
-        const a = rects[i];
-        const b = rects[j];
-        if (
-          !(
-            a.right <= b.left + 1 ||
-            a.left >= b.right - 1 ||
-            a.bottom <= b.top + 1 ||
-            a.top >= b.bottom - 1
-          )
-        ) {
-          pairs += 1;
+    await page.waitForTimeout(200);
+  }
+
+  return page.evaluate(
+    ({ rawOverlaps, gap }) => {
+      if (rawOverlaps) {
+        for (const el of document.querySelectorAll(".fuel-price-pill-collision-hidden")) {
+          el.classList.remove("fuel-price-pill-collision-hidden");
         }
       }
-    }
-    const host = document.querySelector("[data-testid=station-map]");
-    const map = host?.__fuelMap;
-    return {
-      zoom: map?.getZoom() ?? null,
-      pillCount: rects.length,
-      overlapPairs: pairs,
-    };
-  }, RAW_OVERLAPS);
+      const selector = rawOverlaps
+        ? ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving)"
+        : ".fuel-price-pill.fuel-price-pill-visible:not(.fuel-price-pill-leaving):not(.fuel-price-pill-collision-hidden)";
+      const pills = [...document.querySelectorAll(selector)];
+      const rects = pills
+        .map((el) => el.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.height > 0);
+      let pairs = 0;
+      for (let i = 0; i < rects.length; i += 1) {
+        for (let j = i + 1; j < rects.length; j += 1) {
+          const a = rects[i];
+          const b = rects[j];
+          if (
+            !(
+              a.right <= b.left + gap ||
+              a.left >= b.right - gap ||
+              a.bottom <= b.top + gap ||
+              a.top >= b.bottom - gap
+            )
+          ) {
+            pairs += 1;
+          }
+        }
+      }
+      const host = document.querySelector("[data-testid=station-map]");
+      const map = host?.__fuelMap;
+      let inBounds = 0;
+      if (map?.queryRenderedFeatures) {
+        try {
+          inBounds = map.queryRenderedFeatures(undefined, {
+            layers: ["unclustered"],
+          }).length;
+        } catch {
+          inBounds = 0;
+        }
+      }
+      return {
+        zoom: map?.getZoom() ?? null,
+        pillCount: rects.length,
+        inBoundsFeatures: inBounds,
+        overlapPairs: pairs,
+      };
+    },
+    { rawOverlaps: RAW_OVERLAPS, gap: GAP_PX },
+  );
 }
 
 async function measureMoveEndLongTasks(page) {
@@ -152,6 +177,11 @@ async function measureMoveEndLongTasks(page) {
 async function run() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  if (RAW_OVERLAPS) {
+    await page.addInitScript(() => {
+      window.__FUEL_DISABLE_PILL_COLLISION = true;
+    });
+  }
   await page.addInitScript(() => {
     window.__fuelOverlapPerf = { longTaskMs: 0, longTaskCount: 0 };
     try {
@@ -172,22 +202,42 @@ async function run() {
   let longTasks = null;
 
   for (const scene of SCENES) {
-    await page.goto(`${BASE_URL}${scene.path}`);
-    await page.getByPlaceholder("Suburb or postcode").waitFor({ timeout: 60_000 });
-    await page.locator(".maplibregl-canvas").waitFor({ timeout: 60_000 });
-    await page.getByTestId("cheapest-nearby").waitFor({ timeout: 60_000 });
-    await waitForMapHost(page);
     for (const zoom of scene.zooms) {
-      const sample = await measureOverlapAtZoom(page, zoom);
-      rows.push({ scene: scene.name, label: LABEL, ...sample });
-    }
-    if (scene.name === "bondi" && longTasks == null) {
-      longTasks = await measureMoveEndLongTasks(page);
+      const path = scene.path.includes("&z=")
+        ? scene.path.replace(/&z=\d+/, `&z=${zoom}`)
+        : `${scene.path}&z=${zoom}`;
+      await page.goto(`${BASE_URL}${path}`);
+      await page.getByPlaceholder("Suburb or postcode").waitFor({ timeout: 60_000 });
+      await page.locator(".maplibregl-canvas").waitFor({ timeout: 60_000 });
+      await page.getByTestId("cheapest-nearby").waitFor({ timeout: 60_000 });
+      await waitForMapHost(page);
+      const sample = await measureOverlapAtZoom(page, zoom, { raw: RAW_OVERLAPS });
+      if (sample.pillCount < 1) {
+        throw new Error(
+          `No DOM pills at ${scene.name} z${zoom} (inBoundsFeatures=${sample.inBoundsFeatures})`,
+        );
+      }
+      rows.push({ scene: scene.name, label: LABEL, targetZoom: zoom, ...sample });
+      if (scene.name === "bondi" && zoom === scene.zooms[0] && longTasks == null) {
+        longTasks = await measureMoveEndLongTasks(page);
+      }
     }
   }
 
   await browser.close();
-  console.log(JSON.stringify({ label: LABEL, rows, moveEndLongTasks: longTasks }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        label: LABEL,
+        raw: RAW_OVERLAPS,
+        gapPx: GAP_PX,
+        rows,
+        moveEndLongTasks: longTasks,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 run().catch((error) => {

@@ -387,7 +387,7 @@ test.describe("Preview deployment smoke", () => {
     const priceText = await sheet.getByTestId("station-hero-price").innerText();
     const price = Number.parseFloat(priceText);
     expect(price).toBeGreaterThan(0);
-    await expect(sheet.getByTestId("station-local-price-bar")).toBeVisible();
+    await expect(sheet.getByTestId("station-local-comparison")).toBeVisible();
     await assertNoHorizontalOverflow(page);
     guards.assertClean();
   });

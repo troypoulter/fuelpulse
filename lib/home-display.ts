@@ -16,10 +16,7 @@ export function stationFuelStamp(
   station: StationWithPricesAndDistance,
   fuelType: string,
 ): string | null {
-  return (
-    station.prices.find((price) => price.fuelType === fuelType)?.lastUpdatedUTC ??
-    null
-  );
+  return station.prices.find((price) => price.fuelType === fuelType)?.lastUpdatedUTC ?? null;
 }
 
 export function stationFuelFreshness(
@@ -59,10 +56,7 @@ export function pickBestNearbySearchStation(
   return stations.find((station) => station.id === picked.id) ?? null;
 }
 
-export function extraDetourKm(
-  stationDistanceKm: number,
-  closestDistanceKm: number,
-): number {
+export function extraDetourKm(stationDistanceKm: number, closestDistanceKm: number): number {
   if (!Number.isFinite(stationDistanceKm) || !Number.isFinite(closestDistanceKm)) {
     return 0;
   }
@@ -76,10 +70,7 @@ export function formatNearbyTankSavings(options: {
   tankLitres?: number;
   litresPer100Km?: number;
 }): string | null {
-  if (
-    !Number.isFinite(options.stationPriceCents) ||
-    !Number.isFinite(options.areaAverageCents)
-  ) {
+  if (!Number.isFinite(options.stationPriceCents) || !Number.isFinite(options.areaAverageCents)) {
     return null;
   }
   const tankLitres = options.tankLitres ?? 50;
@@ -100,8 +91,6 @@ export function mapPinFreshnessClass(tier: FuelFreshnessTier | null | undefined)
   return "";
 }
 
-export function isPreferredFreshnessTier(
-  tier: FuelFreshnessTier | null | undefined,
-): boolean {
+export function isPreferredFreshnessTier(tier: FuelFreshnessTier | null | undefined): boolean {
   return tier === "fresh" || tier === "aging";
 }

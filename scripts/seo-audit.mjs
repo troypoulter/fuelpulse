@@ -5,13 +5,7 @@
  */
 const base = (process.argv[2] ?? "http://127.0.0.1:3456").replace(/\/$/, "");
 
-const routes = [
-  "/",
-  "/search",
-  "/stations/1",
-  "/sitemap.xml",
-  "/robots.txt",
-];
+const routes = ["/", "/search", "/stations/1", "/sitemap.xml", "/robots.txt"];
 
 function stripHtmlComments(text) {
   let out = text;
@@ -57,13 +51,17 @@ function metaContent(html, key, attr = "name") {
 function auditHtml(path, html) {
   const title = pick(html, /<title[^>]*>([^<]*)<\/title>/i);
   const description = metaContent(html, "description");
-  const canonical = pick(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)
-    ?? pick(html, /<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
+  const canonical =
+    pick(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ??
+    pick(html, /<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
   const h1s = pickAll(html, /<h1[^>]*>([\s\S]*?)<\/h1>/gi)
     .map((text) => stripHtmlComments(text).replace(/\s+/g, " ").trim())
     .filter(Boolean);
   const lang = pick(html, /<html[^>]+lang=["']([^"']+)["']/i);
-  const jsonLd = pickAll(html, /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+  const jsonLd = pickAll(
+    html,
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  );
   const og = {
     type: metaContent(html, "og:type", "property"),
     site_name: metaContent(html, "og:site_name", "property"),
@@ -157,8 +155,7 @@ async function main() {
     results.push({ ...auditHtml(path, text), httpStatus: status });
   }
 
-  const ogImageUrl = results.find((r) => r.og?.image)?.og?.image
-    ?? `${base}/og-image.png`;
+  const ogImageUrl = results.find((r) => r.og?.image)?.og?.image ?? `${base}/og-image.png`;
   const ogImageStatus = await headStatus(ogImageUrl);
   const staticOgStatus = await headStatus(`${base}/og-image.png`);
 

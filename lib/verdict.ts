@@ -1,9 +1,5 @@
 import { filterRepresentativeHistory } from "./history-quality";
-import {
-  buyingAdvice,
-  type BuyingAdvice,
-  type PriceCyclePoint,
-} from "./price-cycle";
+import { buyingAdvice, type BuyingAdvice, type PriceCyclePoint } from "./price-cycle";
 
 export type PriceVerdictId =
   | "great"
@@ -171,9 +167,7 @@ export function cycleFillVerdict(
 ): CycleFillVerdict {
   if (!stats) {
     return {
-      label: regionLabel
-        ? `No price history yet for ${regionLabel}`
-        : "No price history yet",
+      label: regionLabel ? `No price history yet for ${regionLabel}` : "No price history yet",
       detail: "",
       badge: "",
       guidance: "",

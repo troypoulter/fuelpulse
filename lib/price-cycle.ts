@@ -1,7 +1,4 @@
-import {
-  filterRepresentativeHistory,
-  MIN_REPRESENTATIVE_HISTORY_DAYS,
-} from "./history-quality";
+import { filterRepresentativeHistory, MIN_REPRESENTATIVE_HISTORY_DAYS } from "./history-quality";
 import { median } from "./search-local";
 
 export const PETROL_CYCLE_FUELS = ["E10", "U91", "P95", "P98"] as const;
@@ -220,20 +217,15 @@ function petrolAdvice(options: {
 }): BuyingAdvice {
   const { price, latestMedian, window30, window90, delta3d, delta7d, trough14d, hasSeries } =
     options;
-  const vsTrough14d =
-    hasSeries && trough14d != null ? round1(latestMedian - trough14d) : null;
+  const vsTrough14d = hasSeries && trough14d != null ? round1(latestMedian - trough14d) : null;
   const nearLow =
     window30 != null &&
     (hasMeaningfulSpan(window30)
       ? price <= window30.min + NEAR_LOW_CENTS
       : price <= window30.min + 0.6);
   const nearHigh =
-    (hasMeaningfulSpan(window30) &&
-      window30 != null &&
-      price >= window30.max - NEAR_HIGH_CENTS) ||
-    (hasMeaningfulSpan(window90) &&
-      window90 != null &&
-      price >= window90.max - NEAR_HIGH_CENTS);
+    (hasMeaningfulSpan(window30) && window30 != null && price >= window30.max - NEAR_HIGH_CENTS) ||
+    (hasMeaningfulSpan(window90) && window90 != null && price >= window90.max - NEAR_HIGH_CENTS);
   const rising =
     hasSeries &&
     ((vsTrough14d != null && vsTrough14d >= RISING_CENTS) ||
@@ -269,10 +261,7 @@ function petrolAdvice(options: {
     const weekMove = delta7d != null && delta7d >= RISING_CENTS ? delta7d : vsTrough14d;
     const climb =
       weekMove != null && weekMove >= RISING_CENTS ? weekMove : (delta3d ?? RISING_CENTS);
-    const period =
-      delta7d != null && delta7d >= RISING_CENTS
-        ? "this week"
-        : "from the recent low";
+    const period = delta7d != null && delta7d >= RISING_CENTS ? "this week" : "from the recent low";
     return {
       ...base,
       kind: "rising",
@@ -317,10 +306,7 @@ export function insufficientHistoryDetail(dayCount: number): string {
   return `Only ${days} ${noun} of price history so far — check back once a full week is recorded`;
 }
 
-function insufficientAdvice(options: {
-  fuelClass: FuelClass;
-  dayCount: number;
-}): BuyingAdvice {
+function insufficientAdvice(options: { fuelClass: FuelClass; dayCount: number }): BuyingAdvice {
   return {
     kind: "insufficient",
     badge: "Building history",

@@ -45,7 +45,7 @@ const VIC_CODES: Record<string, CanonicalFuelType> = {
 const WA_CODES: Record<string, CanonicalFuelType> = {
   ULP: "U91",
   "UNLEADED PETROL": "U91",
-  "UNLEADED": "U91",
+  UNLEADED: "U91",
   PULP: "P95",
   "PREMIUM UNLEADED": "P95",
   "98 RON": "P98",
@@ -98,7 +98,7 @@ const NAME_ALIASES: Record<string, CanonicalFuelType> = {
   "PREMIUM UNLEADED 95": "P95",
   "PREMIUM 98": "P98",
   "PREMIUM UNLEADED 98": "P98",
-  "DIESEL": "DL",
+  DIESEL: "DL",
   "PREMIUM DIESEL": "PDL",
   "BRAND DIESEL": "PDL",
   LPG: "LPG",
@@ -164,10 +164,7 @@ export function centsPrice(rawPrice: number): number | null {
   return rawPrice;
 }
 
-export function namespacedStationCode(
-  state: string,
-  externalId: string,
-): string {
+export function namespacedStationCode(state: string, externalId: string): string {
   const normalizedState = state.trim().toUpperCase();
   if (normalizedState === "NSW" || normalizedState === "ACT") {
     return externalId;

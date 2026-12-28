@@ -22,9 +22,7 @@ export const STATE_PROVIDER: Record<AuState, IngestProvider> = {
   NT: "qld_sa_nt",
 };
 
-export function parseReconcileStep(
-  value: string | null | undefined,
-): ReconcileStep {
+export function parseReconcileStep(value: string | null | undefined): ReconcileStep {
   if (!value) return "all";
   const normalized = value.trim().toLowerCase();
   return (RECONCILE_STEPS as readonly string[]).includes(normalized)

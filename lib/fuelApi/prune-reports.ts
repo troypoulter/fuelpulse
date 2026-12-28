@@ -14,8 +14,7 @@ export function isCompleteProviderRefresh(options: {
   if (options.fetchedStationCount <= 0) return false;
   if (options.existingActiveStationCount <= 0) return true;
   return (
-    options.fetchedStationCount >=
-    options.existingActiveStationCount * COMPLETE_REFRESH_MIN_RATIO
+    options.fetchedStationCount >= options.existingActiveStationCount * COMPLETE_REFRESH_MIN_RATIO
   );
 }
 
@@ -27,9 +26,7 @@ export function fuelsMissingFromRefresh(
   return [...existingFuels].filter((fuel) => !reported.has(fuel));
 }
 
-export function buildStationFuelReports(
-  snapshot: FeedSnapshot,
-): StationReportedFuels[] {
+export function buildStationFuelReports(snapshot: FeedSnapshot): StationReportedFuels[] {
   const reported = new Map<string, Set<string>>();
   for (const price of snapshot.prices) {
     const fuels = reported.get(price.stationCode) ?? new Set<string>();

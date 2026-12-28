@@ -190,7 +190,10 @@ function formatStationToken(token: string, index: number): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-function formatNameParts(value: string, rewriteToken: (token: string, index: number) => string): string {
+function formatNameParts(
+  value: string,
+  rewriteToken: (token: string, index: number) => string,
+): string {
   return value
     .split(/(\s+|\/)/)
     .map((part, index) => {
@@ -219,10 +222,7 @@ export function formatStationName(name: string | null | undefined): string {
   );
 }
 
-const ADDRESS_PRESERVED = new Set([
-  ...STATION_NAME_ACRONYMS,
-  "CNR",
-]);
+const ADDRESS_PRESERVED = new Set([...STATION_NAME_ACRONYMS, "CNR"]);
 
 function formatAddressToken(token: string): string {
   if (!token) return token;

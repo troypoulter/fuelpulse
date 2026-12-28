@@ -2,15 +2,8 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { DISCOUNT_PRESETS, type DiscountSettings } from "@/lib/discounts";
 import { MAJOR_FILTER_BRANDS, type StationFilterState } from "@/lib/station-filters";
-import {
-  brandFilterLabel,
-  hoursFilterLabel,
-  rewardsFilterLabel,
-} from "@/lib/filter-labels";
-import {
-  FilterPickerOption,
-  FilterPickerPill,
-} from "@/src/components/filter-picker-pill";
+import { brandFilterLabel, hoursFilterLabel, rewardsFilterLabel } from "@/lib/filter-labels";
+import { FilterPickerOption, FilterPickerPill } from "@/src/components/filter-picker-pill";
 
 const MAP_FUEL_CODES = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 
@@ -134,18 +127,14 @@ export function MapFilterRow({
         <FilterPickerOption
           testId="filter-open-now"
           selected={filters.openNow}
-          onSelect={() =>
-            onFiltersChange({ ...filters, openNow: !filters.openNow })
-          }
+          onSelect={() => onFiltersChange({ ...filters, openNow: !filters.openNow })}
         >
           Open now
         </FilterPickerOption>
         <FilterPickerOption
           testId="filter-24h"
           selected={filters.only24h}
-          onSelect={() =>
-            onFiltersChange({ ...filters, only24h: !filters.only24h })
-          }
+          onSelect={() => onFiltersChange({ ...filters, only24h: !filters.only24h })}
         >
           24 hours
         </FilterPickerOption>

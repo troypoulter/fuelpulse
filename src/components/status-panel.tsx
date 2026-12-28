@@ -33,9 +33,7 @@ export function StatusPanel({
         <div className="text-sm text-muted-foreground">{description}</div>
       </div>
       {children ? (
-        <div className="flex w-full flex-wrap items-center justify-center gap-2">
-          {children}
-        </div>
+        <div className="flex w-full flex-wrap items-center justify-center gap-2">{children}</div>
       ) : null}
     </div>
   );

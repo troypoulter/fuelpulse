@@ -2,10 +2,7 @@
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const OUT_DIR = "/opt/cursor/artifacts";
 const BONDI =
   "/search?lat=-33.8930404&long=151.2765367&fuelType=E10&radius=5&sortBy=price&location=Bondi%20NSW%202026";
@@ -57,9 +54,7 @@ async function run() {
     path: `${OUT_DIR}/map-filter-row-light-390x844.png`,
   });
   await setTheme(page, "dark");
-  const isDark = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  );
+  const isDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
   if (!isDark) throw new Error("dark theme did not apply");
   await page.getByTestId("map-filter-row").screenshot({
     path: `${OUT_DIR}/map-filter-row-dark-390x844.png`,

@@ -14,18 +14,14 @@ export async function fetchWrapper(url: string, options: RequestInit = {}) {
     const response = await fetch(url, options);
     if (!response.ok) {
       const errorBody = await response.text();
-      throw new Error(
-        `HTTP error! URL: ${url}, Status: ${response.status}, Body: ${errorBody}`,
-      );
+      throw new Error(`HTTP error! URL: ${url}, Status: ${response.status}, Body: ${errorBody}`);
     }
     return response;
   } catch (error) {
     if (error instanceof Error) {
       return Promise.reject(error);
     }
-    return Promise.reject(
-      new Error("An unknown error occurred during fetch"),
-    );
+    return Promise.reject(new Error("An unknown error occurred during fetch"));
   }
 }
 
@@ -50,12 +46,7 @@ export async function fetchAndValidate<T>(
   }
 }
 
-export function haversineDistance(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
+export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;

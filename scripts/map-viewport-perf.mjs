@@ -5,15 +5,10 @@
  */
 import { chromium } from "@playwright/test";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3456").replace(/\/$/, "");
 const REPEAT_VISIT = process.argv.includes("--repeat");
 const LABEL =
-  process.argv
-    .slice(2)
-    .find((arg) => !arg.startsWith("-") && !arg.includes("/")) ?? "run";
+  process.argv.slice(2).find((arg) => !arg.startsWith("-") && !arg.includes("/")) ?? "run";
 
 const PAN_STEPS = [
   { dx: 120, dy: 0, label: "pan-east" },

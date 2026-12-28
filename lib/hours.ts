@@ -87,7 +87,9 @@ export function formatClock(minutes: number): string {
   const minute = normalised % 60;
   const suffix = hour24 >= 12 ? "pm" : "am";
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return minute === 0 ? `${hour12}${suffix}` : `${hour12}:${String(minute).padStart(2, "0")}${suffix}`;
+  return minute === 0
+    ? `${hour12}${suffix}`
+    : `${hour12}:${String(minute).padStart(2, "0")}${suffix}`;
 }
 
 function padClock(minutes: number): string {
@@ -98,10 +100,24 @@ function padClock(minutes: number): string {
 }
 
 function truthyFlag(value: unknown): boolean | null {
-  if (value === true || value === 1 || value === "1" || value === "true" || value === "Y" || value === "yes") {
+  if (
+    value === true ||
+    value === 1 ||
+    value === "1" ||
+    value === "true" ||
+    value === "Y" ||
+    value === "yes"
+  ) {
     return true;
   }
-  if (value === false || value === 0 || value === "0" || value === "false" || value === "N" || value === "no") {
+  if (
+    value === false ||
+    value === 0 ||
+    value === "0" ||
+    value === "false" ||
+    value === "N" ||
+    value === "no"
+  ) {
     return false;
   }
   return null;
@@ -155,9 +171,7 @@ export function isCompactSnapshotHours(value: string): boolean {
   return parts.length === WEEKDAYS.length && parts.every((part) => COMPACT_SLOT.test(part));
 }
 
-export function compactHoursForSnapshot(
-  value: string | null | undefined,
-): string | undefined {
+export function compactHoursForSnapshot(value: string | null | undefined): string | undefined {
   if (!value) return undefined;
   if (isCompactSnapshotHours(value)) return value.trim();
   const hours = parseStoredHours(value);
@@ -168,9 +182,7 @@ export function compactHoursForSnapshot(
   return tokens.join("|");
 }
 
-export function expandHoursFromSnapshot(
-  value: string | null | undefined,
-): string | null {
+export function expandHoursFromSnapshot(value: string | null | undefined): string | null {
   if (!value) return null;
   const text = value.trim();
   if (!text) return null;
@@ -274,9 +286,14 @@ function hoursFromUnknown(value: unknown): OpeningHours | null {
         weekdayFromUnknown(record.weekday) ??
         weekdayFromUnknown(record.name);
       if (!day) continue;
-      const open = parseClock(String(record.open ?? record.Open ?? record.from ?? record.start ?? ""));
-      const close = parseClock(String(record.close ?? record.Close ?? record.to ?? record.end ?? ""));
-      hours[day] = open == null || close == null ? null : { open: padClock(open), close: padClock(close) };
+      const open = parseClock(
+        String(record.open ?? record.Open ?? record.from ?? record.start ?? ""),
+      );
+      const close = parseClock(
+        String(record.close ?? record.Close ?? record.to ?? record.end ?? ""),
+      );
+      hours[day] =
+        open == null || close == null ? null : { open: padClock(open), close: padClock(close) };
     }
     return Object.keys(hours).length > 0 ? hours : null;
   }
@@ -311,7 +328,8 @@ function hoursFromUnknown(value: unknown): OpeningHours | null {
         }
         const open = parseClock(String(row.open ?? row.Open ?? row.from ?? ""));
         const close = parseClock(String(row.close ?? row.Close ?? row.to ?? ""));
-        hours[day] = open == null || close == null ? null : { open: padClock(open), close: padClock(close) };
+        hours[day] =
+          open == null || close == null ? null : { open: padClock(open), close: padClock(close) };
       }
     }
     return Object.keys(hours).length > 0 ? hours : null;
@@ -344,10 +362,11 @@ export function parseProviderHours(input: Record<string, unknown> | null | undef
 
   const parsedText = typeof rawHours === "string" ? parseHoursText(rawHours) : null;
   const hours = parsedText?.hours ?? hoursFromUnknown(rawHours);
-  const is24Hours = flag ?? parsedText?.is24Hours ?? (isAlwaysOpen(hours) ? true : hours ? false : null);
+  const is24Hours =
+    flag ?? parsedText?.is24Hours ?? (isAlwaysOpen(hours) ? true : hours ? false : null);
 
   return {
-    openingHours: serializeHours(is24Hours ? hours ?? allDayHours() : hours),
+    openingHours: serializeHours(is24Hours ? (hours ?? allDayHours()) : hours),
     is24Hours,
   };
 }
@@ -374,7 +393,11 @@ function previousDay(day: Weekday): Weekday {
   return WEEKDAYS[(index + 6) % 7]!;
 }
 
-function isOpenAt(slot: DayHours | null | undefined, minutes: number, fromPrevious = false): boolean {
+function isOpenAt(
+  slot: DayHours | null | undefined,
+  minutes: number,
+  fromPrevious = false,
+): boolean {
   if (!slot) return false;
   const open = parseClock(slot.open);
   const close = parseClock(slot.close);

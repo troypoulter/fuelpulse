@@ -1,12 +1,6 @@
 import type { AuState } from "../states";
 
-export const INGEST_PROVIDERS = [
-  "nsw_tas",
-  "wa",
-  "vic",
-  "qld_sa_nt",
-  "all",
-] as const;
+export const INGEST_PROVIDERS = ["nsw_tas", "wa", "vic", "qld_sa_nt", "all"] as const;
 
 export type IngestProvider = (typeof INGEST_PROVIDERS)[number];
 
@@ -26,9 +20,7 @@ export const PROVIDER_STATES: Record<IngestProvider, AuState[]> = {
   all: ["NSW", "ACT", "TAS", "WA", "VIC", "QLD", "SA", "NT"],
 };
 
-export function parseIngestProvider(
-  value: string | null | undefined,
-): IngestProvider | null {
+export function parseIngestProvider(value: string | null | undefined): IngestProvider | null {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
   return (INGEST_PROVIDERS as readonly string[]).includes(normalized)

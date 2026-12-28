@@ -2,32 +2,23 @@ import { compareBestNetSavings, DEFAULT_CONSUMPTION } from "./best-sort";
 import { haversineDistance } from "./utils";
 import type { SnapshotStation, StateSnapshot } from "./snapshot";
 import type { StationWithPricesAndDistance, Price } from "./db/schema";
-import {
-  discountsActive,
-  netPriceForStation,
-  type DiscountSettings,
-} from "./discounts";
-import {
-  stationMatchesFilters,
-  type StationFilterState,
-} from "./station-filters";
+import { discountsActive, netPriceForStation, type DiscountSettings } from "./discounts";
+import { stationMatchesFilters, type StationFilterState } from "./station-filters";
 
 export function snapshotStationToSearchResult(
   station: SnapshotStation,
   origin: { lat: number; lng: number },
 ): StationWithPricesAndDistance {
-  const prices: Price[] = Object.entries(station.prices).map(
-    ([fuelType, price]) => ({
-      id: 0,
-      stationCode: station.code,
-      fuelType,
-      price,
-      state: station.state,
-      lastUpdatedRaw: station.updated[fuelType] ?? "",
-      lastUpdatedUTC: station.updated[fuelType] ?? "",
-      createdAt: station.updated[fuelType] ?? null,
-    }),
-  );
+  const prices: Price[] = Object.entries(station.prices).map(([fuelType, price]) => ({
+    id: 0,
+    stationCode: station.code,
+    fuelType,
+    price,
+    state: station.state,
+    lastUpdatedRaw: station.updated[fuelType] ?? "",
+    lastUpdatedUTC: station.updated[fuelType] ?? "",
+    createdAt: station.updated[fuelType] ?? null,
+  }));
 
   return {
     id: station.id,
@@ -101,9 +92,7 @@ export function filterSnapshotStations(
           station.longitude <= filters.bounds.maxLng
         : station.distance <= filters.radiusKm,
     )
-    .filter((station) =>
-      filters.favouritesOnly ? favouriteIds.has(station.id) : true,
-    )
+    .filter((station) => (filters.favouritesOnly ? favouriteIds.has(station.id) : true))
     .filter((station) =>
       filters.stationFilters
         ? stationMatchesFilters(station, filters.stationFilters, filters.now)
@@ -111,11 +100,7 @@ export function filterSnapshotStations(
     );
 
   const sortMode =
-    filters.sortBy === "distance"
-      ? "distance"
-      : filters.sortBy === "best"
-        ? "best"
-        : "price";
+    filters.sortBy === "distance" ? "distance" : filters.sortBy === "best" ? "best" : "price";
   const tankSize = filters.tankSize ?? 50;
   const consumption = filters.consumption ?? DEFAULT_CONSUMPTION;
 
@@ -182,18 +167,11 @@ export function toneFromThresholds(
   return "high";
 }
 
-export function quartileTone(
-  price: number,
-  prices: number[],
-): "cheap" | "mid" | "high" {
+export function quartileTone(price: number, prices: number[]): "cheap" | "mid" | "high" {
   if (prices.length === 0) return "mid";
   return toneFromThresholds(price, priceToneThresholds(prices));
 }
 
-export function tankSavings(
-  price: number,
-  baseline: number,
-  tankSize: number,
-): number {
+export function tankSavings(price: number, baseline: number, tankSize: number): number {
   return ((baseline - price) / 100) * tankSize;
 }

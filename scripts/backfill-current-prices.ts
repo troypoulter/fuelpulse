@@ -25,17 +25,11 @@ async function backfillExternalIds(client: Client) {
 }
 
 async function listStationCodes(client: Client): Promise<string[]> {
-  const result = await client.execute(
-    "SELECT code FROM stations ORDER BY code",
-  );
+  const result = await client.execute("SELECT code FROM stations ORDER BY code");
   return result.rows.map((row) => String(row.code));
 }
 
-async function backfillChunk(
-  client: Client,
-  codes: string[],
-  refresh: boolean,
-) {
+async function backfillChunk(client: Client, codes: string[], refresh: boolean) {
   if (codes.length === 0) {
     return 0;
   }
@@ -101,9 +95,7 @@ async function main() {
     );
   }
 
-  const count = await client.execute(
-    "SELECT COUNT(*) AS count FROM current_prices",
-  );
+  const count = await client.execute("SELECT COUNT(*) AS count FROM current_prices");
   console.log(
     `current_prices backfill complete. rowsAffected=${written} total=${count.rows[0]?.count ?? 0}`,
   );

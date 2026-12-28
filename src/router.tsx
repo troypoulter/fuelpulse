@@ -16,9 +16,7 @@ export function getRouter() {
   });
 
   if (!router.isServer) {
-    Sentry.addIntegration(
-      Sentry.tanstackRouterBrowserTracingIntegration(router),
-    );
+    Sentry.addIntegration(Sentry.tanstackRouterBrowserTracingIntegration(router));
   }
 
   return router;

@@ -11,9 +11,7 @@ const sentryProject = process.env.SENTRY_PROJECT;
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const sentryRelease = process.env.VERCEL_GIT_COMMIT_SHA;
 
-const sentryUploadConfigured = Boolean(
-  sentryOrg && sentryProject && sentryAuthToken,
-);
+const sentryUploadConfigured = Boolean(sentryOrg && sentryProject && sentryAuthToken);
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");

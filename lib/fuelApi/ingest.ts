@@ -1,14 +1,6 @@
-import {
-  persistFeed,
-  countActiveStationsForSource,
-  maybePruneRemovedFuels,
-} from "./persist";
+import { persistFeed, countActiveStationsForSource, maybePruneRemovedFuels } from "./persist";
 import { fuelAdapters } from "./adapters";
-import {
-  PROVIDER_ADAPTER_IDS,
-  PROVIDER_STATES,
-  type IngestProvider,
-} from "./providers";
+import { PROVIDER_ADAPTER_IDS, PROVIDER_STATES, type IngestProvider } from "./providers";
 import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
 import { errorMessage } from "../retry";
@@ -31,19 +23,13 @@ export async function ingestFuelPrices(options?: {
     }
 
     try {
-      const incremental = Boolean(
-        options?.incremental && adapter.fetchIncremental,
-      );
-      const snapshot = incremental
-        ? await adapter.fetchIncremental?.()
-        : await adapter.fetchAll();
+      const incremental = Boolean(options?.incremental && adapter.fetchIncremental);
+      const snapshot = incremental ? await adapter.fetchIncremental?.() : await adapter.fetchAll();
       if (!snapshot) {
         results.push({ source: adapter.id, skipped: true });
         continue;
       }
-      const existingActive = incremental
-        ? 0
-        : await countActiveStationsForSource(snapshot.source);
+      const existingActive = incremental ? 0 : await countActiveStationsForSource(snapshot.source);
       const persisted = await persistFeed(snapshot);
       const prune = incremental
         ? { skipped: true, pruned: 0, reason: "incremental" }

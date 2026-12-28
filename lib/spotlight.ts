@@ -34,7 +34,10 @@ export function suburbFromAddress(address: string): string {
     .replace(/\b(NSW|ACT|VIC|QLD|SA|WA|TAS|NT)\b.*$/i, "")
     .replace(/\b\d{4}\b/g, "")
     .trim();
-  const parts = withoutState.split(",").map((part) => part.trim()).filter(Boolean);
+  const parts = withoutState
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length >= 2) return parts[parts.length - 1] ?? withoutState;
   const tokens = withoutState.split(/\s+/);
   return tokens.slice(-2).join(" ") || address;
@@ -55,10 +58,7 @@ function toSpotlightStation(station: SnapshotStation, fuelType: string): Spotlig
   };
 }
 
-export function buildSpotlight(
-  snapshot: StateSnapshot,
-  fuelType: string,
-): SpotlightPayload {
+export function buildSpotlight(snapshot: StateSnapshot, fuelType: string): SpotlightPayload {
   const priced = snapshot.stations
     .map((station) => toSpotlightStation(station, fuelType))
     .filter((station): station is SpotlightStation => station !== null)

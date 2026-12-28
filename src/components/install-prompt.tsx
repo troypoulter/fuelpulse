@@ -14,8 +14,7 @@ type PromptMode = "hidden" | "chromium" | "ios";
 
 export function InstallPrompt() {
   const [mode, setMode] = useState<PromptMode>("hidden");
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEventLike | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEventLike | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -80,9 +79,7 @@ export function InstallPrompt() {
     >
       {mode === "chromium" ? (
         <>
-          <p className="min-w-0 flex-1 truncate text-xs font-medium">
-            Install FuelPulse
-          </p>
+          <p className="min-w-0 flex-1 truncate text-xs font-medium">Install FuelPulse</p>
           <Button
             type="button"
             className="h-11 shrink-0 rounded-full px-4 text-xs"

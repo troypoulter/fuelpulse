@@ -1,13 +1,4 @@
-export const AU_STATES = [
-  "NSW",
-  "ACT",
-  "TAS",
-  "WA",
-  "VIC",
-  "QLD",
-  "SA",
-  "NT",
-] as const;
+export const AU_STATES = ["NSW", "ACT", "TAS", "WA", "VIC", "QLD", "SA", "NT"] as const;
 
 export type AuState = (typeof AU_STATES)[number];
 
@@ -54,12 +45,7 @@ const STATE_BOXES: Array<{
 
 export function stateFromLatLng(lat: number, lng: number): AuState {
   for (const box of STATE_BOXES) {
-    if (
-      lat >= box.minLat &&
-      lat <= box.maxLat &&
-      lng >= box.minLng &&
-      lng <= box.maxLng
-    ) {
+    if (lat >= box.minLat && lat <= box.maxLat && lng >= box.minLng && lng <= box.maxLng) {
       return box.state;
     }
   }
@@ -81,7 +67,9 @@ export function statesOverlappingBounds(bounds: {
   ).map((box) => box.state);
 
   if (matches.length > 0) return matches;
-  return [stateFromLatLng((bounds.minLat + bounds.maxLat) / 2, (bounds.minLng + bounds.maxLng) / 2)];
+  return [
+    stateFromLatLng((bounds.minLat + bounds.maxLat) / 2, (bounds.minLng + bounds.maxLng) / 2),
+  ];
 }
 
 export function isOutsideCoverage(lat: number, lng: number): boolean {

@@ -86,11 +86,7 @@ export async function deactivateMissingStationsStep(options: {
   minCount: number;
 }) {
   "use step";
-  return deactivateMissingStations(
-    options.source,
-    options.activeCodes,
-    options.minCount,
-  );
+  return deactivateMissingStations(options.source, options.activeCodes, options.minCount);
 }
 
 export async function rebuildSnapshotsStep(states: AuState[]) {

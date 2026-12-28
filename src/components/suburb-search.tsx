@@ -59,17 +59,10 @@ export function SuburbSearch({
     [query, ready, trimmed],
   );
   const options = showCities ? MAJOR_AU_CITIES : matches;
-  const showLoading =
-    open && loading && trimmed.length > 0 && matches.length === 0;
+  const showLoading = open && loading && trimmed.length > 0 && matches.length === 0;
   const showNoResults =
-    open &&
-    ready &&
-    !loading &&
-    trimmed.length > 0 &&
-    !showCities &&
-    options.length === 0;
-  const listboxOpen =
-    open && (options.length > 0 || showLoading || showNoResults);
+    open && ready && !loading && trimmed.length > 0 && !showCities && options.length === 0;
+  const listboxOpen = open && (options.length > 0 || showLoading || showNoResults);
 
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
@@ -125,11 +118,7 @@ export function SuburbSearch({
   };
 
   return (
-    <div
-      ref={rootRef}
-      className={cn("relative w-full", className)}
-      onPointerEnter={ensureLoaded}
-    >
+    <div ref={rootRef} className={cn("relative w-full", className)} onPointerEnter={ensureLoaded}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={inputRef}
@@ -170,16 +159,12 @@ export function SuburbSearch({
           if (event.key === "ArrowDown") {
             event.preventDefault();
             setOpen(true);
-            setActiveIndex((index) =>
-              options.length === 0 ? 0 : (index + 1) % options.length,
-            );
+            setActiveIndex((index) => (options.length === 0 ? 0 : (index + 1) % options.length));
           } else if (event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
             setActiveIndex((index) =>
-              options.length === 0
-                ? 0
-                : (index - 1 + options.length) % options.length,
+              options.length === 0 ? 0 : (index - 1 + options.length) % options.length,
             );
           } else if (event.key === "Enter") {
             event.preventDefault();
@@ -234,8 +219,7 @@ export function SuburbSearch({
           className="absolute z-50 mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground"
         >
           <span id={noResultsId} role="status">
-            No suburbs or postcodes match “{trimmed}”. Try another spelling or a
-            4-digit postcode.
+            No suburbs or postcodes match “{trimmed}”. Try another spelling or a 4-digit postcode.
           </span>
           {noMatchHint ? (
             <span className="mt-1 block text-xs" aria-live="polite">
@@ -279,10 +263,7 @@ export function SuburbSearch({
                     {showCities ? (
                       <span className="text-muted-foreground"> {match.state}</span>
                     ) : (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        {match.postcode}
-                      </span>
+                      <span className="text-muted-foreground"> {match.postcode}</span>
                     )}
                   </span>
                 </span>

@@ -35,8 +35,7 @@ export function sheetBottomInsetPx(
 ): number {
   if (typeof document === "undefined") return 0;
   const sheet = document.querySelector("[data-testid=app-sheet]");
-  const sheetHeight =
-    sheet && "offsetHeight" in sheet ? Number(sheet.offsetHeight) : 0;
+  const sheetHeight = sheet && "offsetHeight" in sheet ? Number(sheet.offsetHeight) : 0;
   if (sheetHeight <= 0) return 0;
   const mapRect = mapContainer.getBoundingClientRect();
   const sheetTop = window.innerHeight - sheetHeight;
@@ -49,8 +48,7 @@ export function effectiveMapPadding(
   options?: { stationSheetOpen?: boolean },
 ): MapPadding {
   const top = Math.max(base.top, topChromeInsetPx(mapContainer));
-  const sheetInset =
-    options?.stationSheetOpen === true ? sheetBottomInsetPx(mapContainer) : 0;
+  const sheetInset = options?.stationSheetOpen === true ? sheetBottomInsetPx(mapContainer) : 0;
   return {
     ...base,
     top,
@@ -58,11 +56,7 @@ export function effectiveMapPadding(
   };
 }
 
-function clampMapPadding(
-  padding: MapPadding,
-  width: number,
-  height: number,
-): MapPadding {
+function clampMapPadding(padding: MapPadding, width: number, height: number): MapPadding {
   const maxVertical = Math.max(0, height - MIN_VISIBLE_MAP_PX);
   const maxHorizontal = Math.max(0, width - MIN_VISIBLE_MAP_PX);
   let { top, bottom, left, right } = padding;
@@ -88,12 +82,8 @@ export function mapCameraPadding(
   },
   options?: { stationSheetOpen?: boolean },
 ): MapPadding {
-  const width =
-    viewport?.width ??
-    (typeof window !== "undefined" ? window.innerWidth : 1024);
-  const height =
-    viewport?.height ??
-    (typeof window !== "undefined" ? window.innerHeight : 800);
+  const width = viewport?.width ?? (typeof window !== "undefined" ? window.innerWidth : 1024);
+  const height = viewport?.height ?? (typeof window !== "undefined" ? window.innerHeight : 800);
   const sheetOpen = options?.stationSheetOpen === true && width < 768;
   const padding =
     width >= 768
@@ -119,12 +109,8 @@ export function paddingProjectionOffset(
   next: MapPadding,
 ): { x: number; y: number } {
   return {
-    x:
-      (next.left - next.right - ((current?.left ?? 0) - (current?.right ?? 0))) /
-      2,
-    y:
-      (next.top - next.bottom - ((current?.top ?? 0) - (current?.bottom ?? 0))) /
-      2,
+    x: (next.left - next.right - ((current?.left ?? 0) - (current?.right ?? 0))) / 2,
+    y: (next.top - next.bottom - ((current?.top ?? 0) - (current?.bottom ?? 0))) / 2,
   };
 }
 
@@ -140,11 +126,7 @@ export function mapPaddingEquals(
   );
 }
 
-export function visibleMapRect(
-  width: number,
-  height: number,
-  padding: MapPadding,
-) {
+export function visibleMapRect(width: number, height: number, padding: MapPadding) {
   return {
     left: padding.left,
     top: padding.top,
@@ -165,8 +147,7 @@ export function stationPointNeedsReveal(
   const containerHeight = container.clientHeight;
   const point = project([lng, lat]);
   const rect = visibleMapRect(containerWidth, containerHeight, padding);
-  const minBottomY =
-    topChromeInsetPx(container, marginPx) + MAP_PRICE_PILL_HEIGHT_PX;
+  const minBottomY = topChromeInsetPx(container, marginPx) + MAP_PRICE_PILL_HEIGHT_PX;
   return (
     point.x < rect.left + marginPx ||
     point.x > rect.right - marginPx ||
@@ -191,19 +172,11 @@ export function cameraCenterToRevealStation(
   padding: MapPadding,
 ): { lng: number; lat: number } {
   const container = map.getContainer();
-  const rect = visibleMapRect(
-    container.clientWidth,
-    container.clientHeight,
-    padding,
-  );
+  const rect = visibleMapRect(container.clientWidth, container.clientHeight, padding);
   const targetX = (rect.left + rect.right) / 2;
   const minBottomY =
-    topChromeInsetPx(container, MAP_TOP_CHROME_MARGIN_PX) +
-    MAP_PRICE_PILL_HEIGHT_PX;
-  const targetY = Math.max(
-    rect.top + (rect.bottom - rect.top) * 0.36,
-    minBottomY,
-  );
+    topChromeInsetPx(container, MAP_TOP_CHROME_MARGIN_PX) + MAP_PRICE_PILL_HEIGHT_PX;
+  const targetY = Math.max(rect.top + (rect.bottom - rect.top) * 0.36, minBottomY);
   const offset = map.getPadding
     ? paddingProjectionOffset(map.getPadding(), padding)
     : { x: 0, y: 0 };
@@ -225,32 +198,20 @@ export function cameraCenterToRevealStation(
   return { lng: next.lng, lat: next.lat };
 }
 
-export function pinPriority(options: {
-  selected?: boolean;
-  cheapest?: boolean;
-}): number {
+export function pinPriority(options: { selected?: boolean; cheapest?: boolean }): number {
   if (options.selected) return 3;
   if (options.cheapest) return 2;
   return 1;
 }
 
-export function pinZIndex(options: {
-  selected?: boolean;
-  cheapest?: boolean;
-}): string {
+export function pinZIndex(options: { selected?: boolean; cheapest?: boolean }): string {
   return String(pinPriority(options));
 }
 
-export function shouldReloadMapStyle(
-  currentStyleUrl: string,
-  nextStyleUrl: string,
-): boolean {
+export function shouldReloadMapStyle(currentStyleUrl: string, nextStyleUrl: string): boolean {
   return currentStyleUrl !== nextStyleUrl;
 }
 
-export function shouldAnimateMapPadding(
-  viewportWidth: number,
-  bottomDelta: number,
-): boolean {
+export function shouldAnimateMapPadding(viewportWidth: number, bottomDelta: number): boolean {
   return viewportWidth < 768 && Math.abs(bottomDelta) >= 40;
 }

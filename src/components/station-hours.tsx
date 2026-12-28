@@ -23,17 +23,11 @@ export function StationHours({
   const showScheduleToggle = !compact && status.schedule.length > 0;
   const summaryRow = (
     <>
-      <StationOpenBadge
-        openingHours={openingHours}
-        is24Hours={is24Hours}
-        state={state}
-      />
+      <StationOpenBadge openingHours={openingHours} is24Hours={is24Hours} state={state} />
       <p
         className={cn(
           "text-xs font-medium",
-          status.open
-            ? "text-emerald-700 dark:text-emerald-400"
-            : "text-muted-foreground",
+          status.open ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
         )}
       >
         {status.label}

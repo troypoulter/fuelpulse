@@ -61,9 +61,7 @@
       "indexes": {
         "current_prices_state_idx": {
           "name": "current_prices_state_idx",
-          "columns": [
-            "state"
-          ],
+          "columns": ["state"],
           "isUnique": false
         }
       },
@@ -72,22 +70,15 @@
           "name": "current_prices_stationCode_stations_code_fk",
           "tableFrom": "current_prices",
           "tableTo": "stations",
-          "columnsFrom": [
-            "stationCode"
-          ],
-          "columnsTo": [
-            "code"
-          ],
+          "columnsFrom": ["stationCode"],
+          "columnsTo": ["code"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "current_prices_stationCode_fuelType_pk": {
-          "columns": [
-            "stationCode",
-            "fuelType"
-          ],
+          "columns": ["stationCode", "fuelType"],
           "name": "current_prices_stationCode_fuelType_pk"
         }
       },
@@ -158,19 +149,12 @@
       "indexes": {
         "prices_stationCode_id_idx": {
           "name": "prices_stationCode_id_idx",
-          "columns": [
-            "stationCode",
-            "id"
-          ],
+          "columns": ["stationCode", "id"],
           "isUnique": false
         },
         "prices_stationCode_fuelType_lastUpdatedUTC_unique": {
           "name": "prices_stationCode_fuelType_lastUpdatedUTC_unique",
-          "columns": [
-            "stationCode",
-            "fuelType",
-            "lastUpdatedUTC"
-          ],
+          "columns": ["stationCode", "fuelType", "lastUpdatedUTC"],
           "isUnique": true
         }
       },
@@ -179,12 +163,8 @@
           "name": "prices_stationCode_stations_code_fk",
           "tableFrom": "prices",
           "tableTo": "stations",
-          "columnsFrom": [
-            "stationCode"
-          ],
-          "columnsTo": [
-            "code"
-          ],
+          "columnsFrom": ["stationCode"],
+          "columnsTo": ["code"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -354,25 +334,17 @@
       "indexes": {
         "stations_code_unique": {
           "name": "stations_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "isUnique": true
         },
         "stations_lat_lng_idx": {
           "name": "stations_lat_lng_idx",
-          "columns": [
-            "latitude",
-            "longitude"
-          ],
+          "columns": ["latitude", "longitude"],
           "isUnique": false
         },
         "stations_state_active_idx": {
           "name": "stations_state_active_idx",
-          "columns": [
-            "state",
-            "isActive"
-          ],
+          "columns": ["state", "isActive"],
           "isUnique": false
         }
       },

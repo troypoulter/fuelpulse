@@ -7,10 +7,7 @@ export function StationListSkeleton({ rows = 4 }: { rows?: number }) {
       aria-label="Loading stations"
     >
       {Array.from({ length: rows }, (_, index) => (
-        <div
-          key={index}
-          className="animate-pulse rounded-2xl border border-border bg-card p-4"
-        >
+        <div key={index} className="animate-pulse rounded-2xl border border-border bg-card p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="h-3 w-24 rounded bg-muted" />

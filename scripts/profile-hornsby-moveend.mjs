@@ -10,10 +10,7 @@
  */
 import { chromium } from "@playwright/test";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const SNAPSHOT_ORIGIN = (process.env.FUEL_SNAPSHOT_ORIGIN ?? "").replace(/\/$/, "");
 const HORNSBY =
   "/search?lat=-33.7047&long=151.0993&fuelType=E10&radius=8&sortBy=price&location=Hornsby%20NSW%202077";
@@ -102,9 +99,7 @@ async function profileOnce(page) {
     });
 
     await new Promise((resolve) => map.once("idle", resolve));
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    );
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const commit = { ...(window.__fuelLastCommitMs ?? {}) };
     const collisionSamples = [...(window.__fuelCollisionSamples ?? [])];
@@ -124,8 +119,7 @@ async function profileOnce(page) {
       layoutThrashMs,
       measureCount: measures.length,
       markCount: marks.length,
-      note:
-        "moveendProxyMs = time from moveend to 2x rAF (main-thread scheduling; not tile/network). commitMs phases run on map idle after moveend.",
+      note: "moveendProxyMs = time from moveend to 2x rAF (main-thread scheduling; not tile/network). commitMs phases run on map idle after moveend.",
     };
   });
 }

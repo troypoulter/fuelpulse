@@ -4,15 +4,7 @@ import { SYDNEY_SEARCH } from "./search-defaults";
 import type { StationFilterState } from "./station-filters";
 import { parseHistoryDays } from "./verdict";
 
-export const MAP_FUEL_CODES = [
-  "E10",
-  "U91",
-  "P95",
-  "P98",
-  "DL",
-  "PDL",
-  "LPG",
-] as const;
+export const MAP_FUEL_CODES = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"] as const;
 
 export type MapFuelCode = (typeof MAP_FUEL_CODES)[number];
 
@@ -91,9 +83,7 @@ function asFlag(value: unknown): boolean {
 function parseFuel(value: unknown): MapFuelCode | undefined {
   const raw = asString(value)?.toUpperCase();
   if (!raw) return undefined;
-  return MAP_FUEL_CODES.includes(raw as MapFuelCode)
-    ? (raw as MapFuelCode)
-    : undefined;
+  return MAP_FUEL_CODES.includes(raw as MapFuelCode) ? (raw as MapFuelCode) : undefined;
 }
 
 function parseTab(value: unknown): AppTab | undefined {
@@ -163,32 +153,18 @@ function isAustraliaViewport(lat: number, lng: number): boolean {
 }
 
 /** Parse raw router search into validated app URL state (unknown keys ignored). */
-export function parseAppUrlSearch(
-  search: Record<string, unknown>,
-): AppUrlState {
+export function parseAppUrlSearch(search: Record<string, unknown>): AppUrlState {
   const next: AppUrlState = { ...DEFAULT_APP_URL_STATE };
 
   const tab = parseTab(search.tab);
   if (tab) next.tab = tab;
 
-  const fuel =
-    parseFuel(search.fuel) ??
-    parseFuel(search.fuelType) ??
-    parseFuel(search.fueltype);
+  const fuel = parseFuel(search.fuel) ?? parseFuel(search.fuelType) ?? parseFuel(search.fueltype);
   if (fuel) next.fuel = fuel;
 
-  const lat =
-    asNumber(search.lat) ??
-    asNumber(search.latitude);
-  const lng =
-    asNumber(search.lng) ??
-    asNumber(search.long) ??
-    asNumber(search.longitude);
-  if (
-    lat !== undefined &&
-    lng !== undefined &&
-    isAustraliaViewport(lat, lng)
-  ) {
+  const lat = asNumber(search.lat) ?? asNumber(search.latitude);
+  const lng = asNumber(search.lng) ?? asNumber(search.long) ?? asNumber(search.longitude);
+  if (lat !== undefined && lng !== undefined && isAustraliaViewport(lat, lng)) {
     next.lat = roundCoord(lat);
     next.lng = roundCoord(lng);
   } else {
@@ -201,10 +177,7 @@ export function parseAppUrlSearch(
     next.z = roundZoom(z);
   }
 
-  const q =
-    asString(search.q) ??
-    asString(search.location) ??
-    asString(search.suburb);
+  const q = asString(search.q) ?? asString(search.location) ?? asString(search.suburb);
   if (q) next.q = q.slice(0, 120);
 
   const station = parseStation(search.station);
@@ -341,9 +314,7 @@ export function appUrlStateFromRuntime(input: {
   };
 }
 
-export function legacySearchToAppUrl(
-  search: Record<string, unknown>,
-): AppUrlState {
+export function legacySearchToAppUrl(search: Record<string, unknown>): AppUrlState {
   return parseAppUrlSearch(search);
 }
 

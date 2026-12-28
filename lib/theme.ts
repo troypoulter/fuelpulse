@@ -3,9 +3,7 @@ import { readPrefs, writePrefs, type ThemePreference } from "./prefs";
 export function resolveTheme(preference: ThemePreference = "system"): "light" | "dark" {
   if (preference === "light" || preference === "dark") return preference;
   if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function themeColorMeta(): HTMLMetaElement | null {

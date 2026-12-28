@@ -13,10 +13,7 @@ import {
 import { PROVIDER_ADAPTER_IDS, PROVIDER_STATES } from "@/lib/fuelApi/providers";
 import { chunkArray } from "@/lib/chunk";
 import { errorMessage } from "@/lib/retry";
-import {
-  buildStationFuelReports,
-  isCompleteProviderRefresh,
-} from "@/lib/fuelApi/prune-reports";
+import { buildStationFuelReports, isCompleteProviderRefresh } from "@/lib/fuelApi/prune-reports";
 import { RECONCILE_PERSIST_CHUNK_SIZE } from "@/lib/fuelApi/reconcile-workflow";
 import {
   captureWorkflowErrorStep,
@@ -38,12 +35,8 @@ export async function reconcileStationsWorkflow(
 ): Promise<ReconcileStationsWorkflowResult> {
   "use workflow";
 
-  const resolvedProvider = params.state
-    ? providerForState(params.state)
-    : params.provider;
-  const targetStates = params.state
-    ? [params.state]
-    : PROVIDER_STATES[resolvedProvider];
+  const resolvedProvider = params.state ? providerForState(params.state) : params.provider;
+  const targetStates = params.state ? [params.state] : PROVIDER_STATES[resolvedProvider];
   const results: ReconcileAdapterResult[] = [];
   const errors: ReconcileStationsWorkflowResult["errors"] = [];
 
@@ -58,27 +51,17 @@ export async function reconcileStationsWorkflow(
           continue;
         }
 
-        const source =
-          adapterId === "nsw_fuelcheck" ? "nsw_fuelcheck" : snapshot.source;
+        const source = adapterId === "nsw_fuelcheck" ? "nsw_fuelcheck" : snapshot.source;
         const existingActive = await countActiveStationsStep(source);
 
-        for (const batch of chunkArray(
-          snapshot.stations,
-          RECONCILE_PERSIST_CHUNK_SIZE,
-        )) {
+        for (const batch of chunkArray(snapshot.stations, RECONCILE_PERSIST_CHUNK_SIZE)) {
           await upsertStationsChunkStep(batch);
         }
-        for (const batch of chunkArray(
-          snapshot.prices,
-          RECONCILE_PERSIST_CHUNK_SIZE,
-        )) {
+        for (const batch of chunkArray(snapshot.prices, RECONCILE_PERSIST_CHUNK_SIZE)) {
           await persistPriceChangesChunkStep(batch);
         }
         const tomorrowRows = snapshot.tomorrowPrices ?? [];
-        for (const batch of chunkArray(
-          tomorrowRows,
-          RECONCILE_PERSIST_CHUNK_SIZE,
-        )) {
+        for (const batch of chunkArray(tomorrowRows, RECONCILE_PERSIST_CHUNK_SIZE)) {
           await persistTomorrowPricesChunkStep(batch);
         }
         if (snapshot.source === "wa_fuelwatch") {
@@ -99,10 +82,7 @@ export async function reconcileStationsWorkflow(
         if (completeRefresh) {
           const reports = buildStationFuelReports(snapshot);
           let prunedTotal = 0;
-          for (const chunk of chunkArray(
-            reports,
-            RECONCILE_PRUNE_REPORT_CHUNK_SIZE,
-          )) {
+          for (const chunk of chunkArray(reports, RECONCILE_PRUNE_REPORT_CHUNK_SIZE)) {
             const { pruned } = await pruneUnreportedFuelsChunkStep(chunk);
             prunedTotal += pruned;
           }
@@ -152,8 +132,7 @@ export async function reconcileStationsWorkflow(
 
   const shouldRebuildSnapshots =
     params.step === "snapshots" ||
-    (!params.skipSnapshots &&
-      (params.step === "all" || params.step === "reconcile"));
+    (!params.skipSnapshots && (params.step === "all" || params.step === "reconcile"));
 
   let rebuilt: ReconcileStationsWorkflowResult["rebuilt"] = [];
   if (shouldRebuildSnapshots) {
@@ -192,9 +171,7 @@ export async function reconcileStationsWorkflow(
   };
 }
 
-export function assertValidReconcileWorkflowParams(
-  params: ReconcileStationsWorkflowParams,
-): void {
+export function assertValidReconcileWorkflowParams(params: ReconcileStationsWorkflowParams): void {
   if (!(RECONCILE_STEPS as readonly string[]).includes(params.step)) {
     throw new FatalError(`Invalid reconcile step: ${params.step}`);
   }

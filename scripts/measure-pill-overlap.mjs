@@ -5,10 +5,7 @@
  */
 import { chromium } from "@playwright/test";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const LABEL = process.argv[2] ?? "run";
 const RAW_OVERLAPS = process.argv.includes("--raw");
 const SCENES = [
@@ -59,9 +56,7 @@ async function measureOverlapAtZoom(page, zoom) {
       map.once("idle", () => resolve());
     });
     await new Promise((resolve) =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
   }, zoom);
   await page
@@ -94,14 +89,12 @@ async function measureOverlapAtZoom(page, zoom) {
       for (let j = i + 1; j < rects.length; j += 1) {
         const a = rects[i];
         const b = rects[j];
-        if (
-          !(
-            a.right <= b.left + 1 ||
-            a.left >= b.right - 1 ||
-            a.bottom <= b.top + 1 ||
-            a.top >= b.bottom - 1
-          )
-        ) {
+        if (!(
+          a.right <= b.left + 1 ||
+          a.left >= b.right - 1 ||
+          a.bottom <= b.top + 1 ||
+          a.top >= b.bottom - 1
+        )) {
           pairs += 1;
         }
       }

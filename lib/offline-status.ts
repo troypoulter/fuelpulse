@@ -30,10 +30,7 @@ export function readLatestCachedUpdatedAt(): string | null {
   return latest;
 }
 
-export function offlineBannerMessage(
-  updatedAt: string | null,
-  now = Date.now(),
-): string {
+export function offlineBannerMessage(updatedAt: string | null, now = Date.now()): string {
   if (!updatedAt) return "Offline — reconnect to load fuel prices";
   return `Offline — showing saved prices from ${formatRelativeAge(updatedAt, now)}`;
 }

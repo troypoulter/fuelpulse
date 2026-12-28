@@ -105,8 +105,8 @@ export function netPriceForStation(
 export function discountsActive(settings: DiscountSettings | null | undefined): boolean {
   if (!settings?.enabled) return false;
   if (settings.presets.length > 0) return true;
-  return Object.values(settings.customByBrand).some(
-    (row) => Boolean(row?.centsPerLitre || row?.percent),
+  return Object.values(settings.customByBrand).some((row) =>
+    Boolean(row?.centsPerLitre || row?.percent),
   );
 }
 

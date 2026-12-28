@@ -29,15 +29,10 @@ export const Route = createFileRoute("/api/snapshot")({
             return snapshotBadRequestResponse(`Unknown state: ${stateParam}`);
           }
           const snapshot = await getStateSnapshot(state ?? "NSW");
-          return snapshotResponse(
-            snapshot,
-            snapshot.etag,
-            request.headers.get("if-none-match"),
-            {
-              empty: snapshot.stations.length === 0,
-              version: snapshot.updatedAt,
-            },
-          );
+          return snapshotResponse(snapshot, snapshot.etag, request.headers.get("if-none-match"), {
+            empty: snapshot.stations.length === 0,
+            version: snapshot.updatedAt,
+          });
         } catch (error) {
           await reportSnapshotFailure(error);
           return snapshotErrorResponse(error);

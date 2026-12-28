@@ -212,16 +212,18 @@ export function stationPageHead(input: {
   const displayName = formatStationName(station.name);
   const displayBrand = brandLabel(station.brand, station.name);
   const address = formatStationAddress(station.address);
-  const suburb = address.split(",").map((part) => part.trim()).at(-2) ?? address;
+  const suburb =
+    address
+      .split(",")
+      .map((part) => part.trim())
+      .at(-2) ?? address;
   const state = station.state ?? "AU";
   const livePrices = filterLiveFuelPrices(station.prices);
   const fuelOrder = ["E10", "U91", "P95", "P98", "DL", "PDL", "LPG"];
   const sortedLivePrices = [...livePrices].sort((left, right) => {
     const leftIndex = fuelOrder.indexOf(left.fuelType);
     const rightIndex = fuelOrder.indexOf(right.fuelType);
-    return (
-      (leftIndex === -1 ? 99 : leftIndex) - (rightIndex === -1 ? 99 : rightIndex)
-    );
+    return (leftIndex === -1 ? 99 : leftIndex) - (rightIndex === -1 ? 99 : rightIndex);
   });
   const priceSnippet = sortedLivePrices
     .map((price) => `${price.fuelType} ${price.price.toFixed(1)}c`)
@@ -302,9 +304,7 @@ export type SitemapEntry = { loc: string; lastmod?: string };
 export function renderSitemapXml(entries: SitemapEntry[]): string {
   const urls = entries
     .map((entry) => {
-      const lastmod = entry.lastmod
-        ? `<lastmod>${escapeXml(entry.lastmod)}</lastmod>`
-        : "";
+      const lastmod = entry.lastmod ? `<lastmod>${escapeXml(entry.lastmod)}</lastmod>` : "";
       return `  <url>
     <loc>${escapeXml(entry.loc)}</loc>
     ${lastmod}

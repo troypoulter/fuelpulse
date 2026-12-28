@@ -1,10 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  cycleFillVerdict,
-  priceVerdict,
-  summariseHistory,
-  type PriceVerdict,
-} from "./verdict";
+import { cycleFillVerdict, priceVerdict, summariseHistory, type PriceVerdict } from "./verdict";
 import {
   filterRepresentativeHistory,
   readDailyHistory,

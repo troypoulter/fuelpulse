@@ -1,12 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "./db";
 import { captureException } from "./sentry";
-import {
-  currentPrices,
-  priceHistoryDaily,
-  prices,
-  stations,
-} from "./db/schema";
+import { currentPrices, priceHistoryDaily, prices, stations } from "./db/schema";
 import {
   CAPITAL_REGIONS,
   classifyRegion,
@@ -21,11 +16,7 @@ import { filterRepresentativeHistory } from "./history-quality";
 import { medianOfSorted, percentileOfSorted } from "./search-local";
 import type { AuState } from "./states";
 import { AU_STATES } from "./states";
-import {
-  isFuelPriceType,
-  isFreshTimestamp,
-  isPositiveFuelPrice,
-} from "./price-freshness";
+import { isFuelPriceType, isFreshTimestamp, isPositiveFuelPrice } from "./price-freshness";
 import { withTransientRetry } from "./retry";
 
 export {
@@ -137,11 +128,7 @@ async function upsertDailyHistoryRows(rows: DailyHistoryRow[]): Promise<void> {
       .insert(priceHistoryDaily)
       .values(chunk)
       .onConflictDoUpdate({
-        target: [
-          priceHistoryDaily.regionKey,
-          priceHistoryDaily.fuelType,
-          priceHistoryDaily.day,
-        ],
+        target: [priceHistoryDaily.regionKey, priceHistoryDaily.fuelType, priceHistoryDaily.day],
         set: {
           min: sql`excluded.min`,
           p10: sql`excluded.p10`,
@@ -177,9 +164,7 @@ async function rebuildPriceHistoryOnce(options?: {
   const endDay = todayKey();
   const lookbackStartDay = addDays(endDay, -(days - 1));
   const mode: HistoryRebuildMode =
-    options?.full === true || !(await storedHistoryExists(states))
-      ? "full"
-      : "incremental";
+    options?.full === true || !(await storedHistoryExists(states)) ? "full" : "incremental";
   const writeStartDay = historyWriteStartDay({ endDay, days, mode });
   const startDay = lookbackStartDay;
   const since = `${startDay}T00:00:00.000Z`;
@@ -253,10 +238,7 @@ async function rebuildPriceHistoryOnce(options?: {
   const buckets = new Map<string, number[]>();
   for (const station of stationRows) {
     const region = classifyRegion(station.latitude, station.longitude, station.state);
-    const regionKeys = new Set<RegionKey>([
-      region.key,
-      stateRegion(region.state).key,
-    ]);
+    const regionKeys = new Set<RegionKey>([region.key, stateRegion(region.state).key]);
     for (const fuelType of FUEL_TYPES) {
       const observations = seriesByStationFuel.get(`${station.code}|${fuelType}`);
       if (!observations?.length) continue;
@@ -332,10 +314,7 @@ async function rebuildPriceHistoryOnce(options?: {
     await db
       .delete(priceHistoryDaily)
       .where(
-        and(
-          eq(priceHistoryDaily.regionKey, region.key),
-          lt(priceHistoryDaily.day, pruneBefore),
-        ),
+        and(eq(priceHistoryDaily.regionKey, region.key), lt(priceHistoryDaily.day, pruneBefore)),
       );
   }
 
@@ -343,10 +322,7 @@ async function rebuildPriceHistoryOnce(options?: {
 }
 
 export async function ensurePriceHistory(): Promise<void> {
-  const [row] = await db
-    .select({ day: priceHistoryDaily.day })
-    .from(priceHistoryDaily)
-    .limit(1);
+  const [row] = await db.select({ day: priceHistoryDaily.day }).from(priceHistoryDaily).limit(1);
   if (row) return;
   await rebuildPriceHistory();
 }
@@ -451,12 +427,7 @@ export async function listHistoryRegionKeys(fuelType: string): Promise<string[]>
       day: priceHistoryDaily.day,
     })
     .from(priceHistoryDaily)
-    .where(
-      and(
-        eq(priceHistoryDaily.fuelType, fuelType),
-        gte(priceHistoryDaily.day, startDay),
-      ),
-    );
+    .where(and(eq(priceHistoryDaily.fuelType, fuelType), gte(priceHistoryDaily.day, startDay)));
 
   const latestByRegion = new Map<string, { day: string; stationCount: number }>();
   for (const row of rows) {

@@ -3,11 +3,7 @@ import { createClient } from "@libsql/client";
 import { copyFile, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  configureSqliteClient,
-  executeWithBusyRetry,
-  runMigrations,
-} from "./migrate.mjs";
+import { configureSqliteClient, executeWithBusyRetry, runMigrations } from "./migrate.mjs";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const defaultExampleDbPath = join(packageRoot, "fuelpulse_example.db");
@@ -59,19 +55,14 @@ async function shiftPriceHistory(client, now) {
     client,
     "SELECT MAX(lastUpdatedUTC) AS stamp FROM prices",
   );
-  const latestStamp = latest.rows[0]?.stamp
-    ? Date.parse(String(latest.rows[0].stamp))
-    : Number.NaN;
+  const latestStamp = latest.rows[0]?.stamp ? Date.parse(String(latest.rows[0].stamp)) : Number.NaN;
   if (!Number.isFinite(latestStamp)) return;
 
   const targetLatest = now.getTime() - FRESHNESS_TIERS.fresh;
   const deltaMs = targetLatest - latestStamp;
   if (deltaMs === 0) return;
 
-  const rows = await executeWithBusyRetry(
-    client,
-    "SELECT id, lastUpdatedUTC FROM prices",
-  );
+  const rows = await executeWithBusyRetry(client, "SELECT id, lastUpdatedUTC FROM prices");
   for (const row of rows.rows) {
     const parsed = Date.parse(String(row.lastUpdatedUTC));
     if (!Number.isFinite(parsed)) continue;
@@ -204,10 +195,7 @@ async function refreshSnapshotCache(client, now) {
     stamps.set(key, list);
   }
 
-  const caches = await executeWithBusyRetry(
-    client,
-    "SELECT key, payloadJson FROM snapshot_cache",
-  );
+  const caches = await executeWithBusyRetry(client, "SELECT key, payloadJson FROM snapshot_cache");
 
   for (const row of caches.rows) {
     const key = String(row.key);
@@ -290,9 +278,7 @@ async function main() {
   console.log(`Prepared relative-date E2E database at ${prepared.destPath}`);
 }
 
-const isCli =
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isCli = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isCli) {
   main().catch((error) => {

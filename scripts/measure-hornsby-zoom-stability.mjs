@@ -11,17 +11,16 @@
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 
-const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const SNAPSHOT_ORIGIN = (process.env.FUEL_SNAPSHOT_ORIGIN ?? "").replace(/\/$/, "");
 const LABEL = process.argv[2] ?? "run";
 const OUT = process.argv[3] ?? "";
 const HORNSBY =
   "/search?lat=-33.7047&long=151.0993&fuelType=E10&radius=8&sortBy=price&location=Hornsby%20NSW%202077";
 const CENTER = { lng: 151.0993, lat: -33.7047 };
-const ZOOM_SEQUENCE = [11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11];
+const ZOOM_SEQUENCE = [
+  11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11,
+];
 
 async function installSnapshotProxy(page) {
   if (!SNAPSHOT_ORIGIN) return;
@@ -138,7 +137,11 @@ async function runSweep(page) {
         if (!el.classList.contains("fuel-price-pill-visible")) return "invisible";
         if (el.classList.contains("fuel-price-pill-collision-dot")) return "dot";
         const style = getComputedStyle(el);
-        if (style.visibility === "hidden" || style.display === "none" || Number(style.opacity) === 0) {
+        if (
+          style.visibility === "hidden" ||
+          style.display === "none" ||
+          Number(style.opacity) === 0
+        ) {
           return "hidden";
         }
         return "full";
@@ -214,9 +217,7 @@ async function runSweep(page) {
       if (map.isMoving() || map.isZooming()) {
         await new Promise((resolve) => map.once("idle", resolve));
       }
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
       const steps = [];
       let prev = snapshot();
@@ -225,10 +226,7 @@ async function runSweep(page) {
         const prevStates = {};
         for (const [id, row] of Object.entries(prev.byId)) prevStates[id] = row.state;
         const churnIds = [];
-        const ids = new Set([
-          ...Object.keys(prev.byId),
-          ...Object.keys(snap.byId),
-        ]);
+        const ids = new Set([...Object.keys(prev.byId), ...Object.keys(snap.byId)]);
         for (const id of ids) {
           const before = prev.byId[id]?.state ?? "absent";
           const after = snap.byId[id]?.state ?? "absent";
@@ -287,9 +285,7 @@ async function runSweep(page) {
         if (map.isMoving() || map.isZooming()) {
           await new Promise((resolve) => map.once("idle", resolve));
         }
-        await new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         record(moveendMs, drift.maxDriftPx);
         console.log("step", steps[steps.length - 1]);
       }
@@ -371,10 +367,7 @@ async function main() {
       0,
     ),
     maxDriftPx: Math.max(...result.steps.map((step) => step.maxDriftPx), 0),
-    maxRepresentationGap: Math.max(
-      ...result.steps.map((step) => step.representationGap),
-      0,
-    ),
+    maxRepresentationGap: Math.max(...result.steps.map((step) => step.representationGap), 0),
     totalRecreated: result.steps.reduce((sum, step) => sum + step.recreatedCount, 0),
     moveendMs: {
       median: median(result.moveendSamples),

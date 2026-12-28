@@ -61,9 +61,7 @@ export const Route = createRootRoute({
       ],
       scripts: [{ children: THEME_BOOT_SCRIPT }],
     };
-    const unmatchedUrl = matches.some(
-      (match) => match._notFound && match.routeId === rootRouteId,
-    );
+    const unmatchedUrl = matches.some((match) => match._notFound && match.routeId === rootRouteId);
     if (unmatchedUrl) {
       const notFound = pageNotFoundHead();
       return {
@@ -134,9 +132,7 @@ function RootComponent() {
         ) : (
           <main
             className={
-              mapFirst
-                ? "relative h-dvh overflow-hidden"
-                : "container relative my-4 h-full flex-1"
+              mapFirst ? "relative h-dvh overflow-hidden" : "container relative my-4 h-full flex-1"
             }
           >
             <Outlet />

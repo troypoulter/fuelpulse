@@ -37,18 +37,8 @@ import {
   summariseLocalFuelPrices,
 } from "@/lib/local-price-context";
 import { getFuelFreshness } from "@/lib/fuel-freshness";
-import {
-  formatDistance,
-  formatPrice,
-  formatTankCost,
-} from "@/lib/format";
-import {
-  DEFAULT_PREFS,
-  readPrefs,
-  toggleFavourite,
-  writePrefs,
-  type FuelPrefs,
-} from "@/lib/prefs";
+import { formatDistance, formatPrice, formatTankCost } from "@/lib/format";
+import { DEFAULT_PREFS, readPrefs, toggleFavourite, writePrefs, type FuelPrefs } from "@/lib/prefs";
 import {
   filterSnapshotStations,
   snapshotStationToSearchResult,
@@ -70,11 +60,7 @@ import {
 import { stateFromLatLng, type AuState } from "@/lib/states";
 import { applyTheme, cycleTheme, resolveTheme } from "@/lib/theme";
 import { SYDNEY_SEARCH } from "@/lib/search-defaults";
-import {
-  boundsAroundPoint,
-  boundsForPostcodeMatch,
-  type GeoBounds,
-} from "@/lib/postcodes";
+import { boundsAroundPoint, boundsForPostcodeMatch, type GeoBounds } from "@/lib/postcodes";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import {
@@ -85,10 +71,7 @@ import {
 } from "@/lib/discounts";
 import { octaneUpgradeHint } from "@/lib/octane";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
-import {
-  DEFAULT_STATION_FILTERS,
-  filtersActive,
-} from "@/lib/station-filters";
+import { DEFAULT_STATION_FILTERS, filtersActive } from "@/lib/station-filters";
 import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import { ACTIVE_STATES } from "@/lib/states";
 import { stationHoursStatus } from "@/lib/hours";
@@ -126,9 +109,7 @@ const DEFAULT_SEARCH_PAD = 0.06;
 
 function focusSuburbSearchInput() {
   window.requestAnimationFrame(() => {
-    document
-      .querySelector<HTMLInputElement>('input[placeholder="Suburb or postcode"]')
-      ?.focus();
+    document.querySelector<HTMLInputElement>('input[placeholder="Suburb or postcode"]')?.focus();
   });
 }
 
@@ -172,18 +153,12 @@ export function FuelMapApp({
   urlState?: AppUrlState;
   routeTarget?: AppRouteTarget;
 }) {
-  const {
-    commit,
-    seedSerialized,
-    skipUrlReconcileRef,
-  } = useAppUrlNavigation(routeTarget);
+  const { commit, seedSerialized, skipUrlReconcileRef } = useAppUrlNavigation(routeTarget);
   const viewportFromUrl = urlStateHasViewport(urlState);
   const [prefs, setPrefs] = useState<FuelPrefs>(DEFAULT_PREFS);
   const [lat, setLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
   const [lng, setLng] = useState(urlState.lng ?? SYDNEY_SEARCH.long);
-  const [location, setLocation] = useState(
-    urlState.q ?? "Sydney NSW 2000",
-  );
+  const [location, setLocation] = useState(urlState.q ?? "Sydney NSW 2000");
   const [fuelType, setFuelType] = useState(urlState.fuel);
   const [tankSize, setTankSize] = useState(urlState.tank);
   const [radius] = useState(8);
@@ -200,9 +175,7 @@ export function FuelMapApp({
   const [snapshots, setSnapshots] = useState<CachedStateSnapshot[]>([]);
   const [activeState, setActiveState] = useState<AuState>("NSW");
   const [mapBootZoom] = useState(() => urlState.z ?? 13);
-  const [urlDrivenZoom, setUrlDrivenZoom] = useState<number | null>(
-    urlState.z ?? null,
-  );
+  const [urlDrivenZoom, setUrlDrivenZoom] = useState<number | null>(urlState.z ?? null);
   const [bounds, setBounds] = useState<Bounds | null>(() => {
     const startLat = urlState.lat ?? SYDNEY_SEARCH.lat;
     const startLng = urlState.lng ?? SYDNEY_SEARCH.long;
@@ -219,9 +192,7 @@ export function FuelMapApp({
   const [searchPad, setSearchPad] = useState(DEFAULT_SEARCH_PAD);
   const [viewLat, setViewLat] = useState(urlState.lat ?? SYDNEY_SEARCH.lat);
   const [viewLng, setViewLng] = useState(urlState.lng ?? SYDNEY_SEARCH.long);
-  const [regionOverride, setRegionOverride] = useState<string | null>(
-    urlState.area ?? null,
-  );
+  const [regionOverride, setRegionOverride] = useState<string | null>(urlState.area ?? null);
   const [historySeries, setHistorySeries] = useState<DailyHistoryPoint[]>([]);
   const [historyLabel, setHistoryLabel] = useState("Greater Sydney");
   const [historyRegionKeys, setHistoryRegionKeys] = useState<string[] | null>(null);
@@ -302,8 +273,7 @@ export function FuelMapApp({
   useLayoutEffect(() => {
     const stored = readPrefs();
     const urlFilters = filtersFromUrlState(urlState);
-    const hasUrlFilters =
-      urlFilters.brands.length > 0 || urlFilters.openNow || urlFilters.only24h;
+    const hasUrlFilters = urlFilters.brands.length > 0 || urlFilters.openNow || urlFilters.only24h;
     const mergedPrefs: FuelPrefs = {
       ...stored,
       fuelType: urlState.fuel,
@@ -311,9 +281,7 @@ export function FuelMapApp({
       consumption: urlState.eff,
       sortBy: urlState.sort,
       filters: hasUrlFilters ? urlFilters : stored.filters,
-      discounts: urlState.truePrice
-        ? { ...stored.discounts, enabled: true }
-        : stored.discounts,
+      discounts: urlState.truePrice ? { ...stored.discounts, enabled: true } : stored.discounts,
     };
     if (!urlState.truePrice && stored.discounts.enabled) {
       mergedPrefs.discounts = stored.discounts;
@@ -400,10 +368,7 @@ export function FuelMapApp({
       }
     }
     if (historyRegionKeys?.length) {
-      return (
-        closestHistoryRegion(viewLat, viewLng, historyRegionKeys)?.key ??
-        viewportRegion.key
-      );
+      return closestHistoryRegion(viewLat, viewLng, historyRegionKeys)?.key ?? viewportRegion.key;
     }
     return viewportRegion.key;
   }, [historyRegionKeys, regionOverride, viewLat, viewLng, viewportRegion.key]);
@@ -434,11 +399,7 @@ export function FuelMapApp({
       setSearchPad(DEFAULT_SEARCH_PAD);
       const state = nextState ?? stateFromLatLng(nextLat, nextLng);
       const filterBounds = areaBounds ?? boundsAroundPoint(nextLat, nextLng);
-      const cameraBounds = boundsAroundPoint(
-        nextLat,
-        nextLng,
-        DEFAULT_SEARCH_PAD,
-      );
+      const cameraBounds = boundsAroundPoint(nextLat, nextLng, DEFAULT_SEARCH_PAD);
       pendingSearchRef.current = { lat: nextLat, lng: nextLng };
       searchBoundsLockRef.current = true;
       setActiveState(state);
@@ -543,9 +504,7 @@ export function FuelMapApp({
         setViewLng(pending.lng);
         setMapZoom(pending.zoom);
         if (!searchBoundsLockRef.current) {
-          setBounds((current) =>
-            boundsEqual(current, pending.bounds) ? current : pending.bounds,
-          );
+          setBounds((current) => (boundsEqual(current, pending.bounds) ? current : pending.bounds));
         }
       }, VIEWPORT_DEBOUNCE_MS);
     },
@@ -638,7 +597,10 @@ export function FuelMapApp({
     setActiveState((current) => (current === needed ? current : needed));
     const cached = readCachedState(needed);
     if (cached) mergeSnapshot(cached);
-    else void loadStateSnapshot(needed).then(mergeSnapshot).catch(() => undefined);
+    else
+      void loadStateSnapshot(needed)
+        .then(mergeSnapshot)
+        .catch(() => undefined);
   }, [lat, lng, mergeSnapshot]);
 
   useEffect(() => {
@@ -684,8 +646,7 @@ export function FuelMapApp({
           if (cancelled || !payload) return;
           const nextSeries = payload.series ?? [];
           setHistorySeries((current) =>
-            current.length === nextSeries.length &&
-            current.at(-1)?.date === nextSeries.at(-1)?.date
+            current.length === nextSeries.length && current.at(-1)?.date === nextSeries.at(-1)?.date
               ? current
               : nextSeries,
           );
@@ -755,9 +716,7 @@ export function FuelMapApp({
         tankSize: urlState.tank,
         consumption: urlState.eff,
         sortBy: urlState.sort,
-        discounts: urlState.truePrice
-          ? { ...current.discounts, enabled: true }
-          : current.discounts,
+        discounts: urlState.truePrice ? { ...current.discounts, enabled: true } : current.discounts,
       }),
     );
     if (urlState.station != null && tabRef.current === "map") {
@@ -790,16 +749,10 @@ export function FuelMapApp({
     const snapshot = buildUrlSnapshot();
     let mode: "replace" | "push" = "replace";
     let includeViewport = false;
-    if (
-      snapshot.stationId != null &&
-      snapshot.stationId !== prevStationForUrlRef.current
-    ) {
+    if (snapshot.stationId != null && snapshot.stationId !== prevStationForUrlRef.current) {
       mode = "push";
       includeViewport = true;
-    } else if (
-      snapshot.stationId === null &&
-      prevStationForUrlRef.current != null
-    ) {
+    } else if (snapshot.stationId === null && prevStationForUrlRef.current != null) {
       mode = "replace";
       includeViewport = true;
     } else if (snapshot.tab !== prevTabForUrlRef.current) {
@@ -894,10 +847,7 @@ export function FuelMapApp({
   const nearbyAverage = prices.length
     ? prices.reduce((sum, price) => sum + price, 0) / prices.length
     : Infinity;
-  const localFuelStats = useMemo(
-    () => summariseLocalFuelPrices(prices),
-    [prices],
-  );
+  const localFuelStats = useMemo(() => summariseLocalFuelPrices(prices), [prices]);
   const trendsCheapestStations = useMemo(() => {
     return stations
       .map((station) => {
@@ -913,17 +863,11 @@ export function FuelMapApp({
     (closest, station) => Math.min(closest, station.distance),
     Infinity,
   );
-  const cheapest = pickBestNearbySearchStation(
-    stations,
-    fuelType,
-    prefs.discounts,
-  );
+  const cheapest = pickBestNearbySearchStation(stations, fuelType, prefs.discounts);
   const lowestPrice = cheapest
     ? (stationNetPrice(cheapest, fuelType, prefs.discounts) ?? Infinity)
     : Infinity;
-  const cheapestFreshness = cheapest
-    ? stationFuelFreshness(cheapest, fuelType)
-    : null;
+  const cheapestFreshness = cheapest ? stationFuelFreshness(cheapest, fuelType) : null;
   const cheapestName = cheapest ? formatStationName(cheapest.name) : "";
   const cheapestSavings =
     cheapest && Number.isFinite(nearbyAverage)
@@ -964,11 +908,7 @@ export function FuelMapApp({
   }, [snapshots, lat, lng, fuelType, prefs.favourites, prefs.discounts]);
 
   const savedListContext = useMemo(() => {
-    const savedPrices = freshAwareNearbyNetPrices(
-      favouriteStations,
-      fuelType,
-      prefs.discounts,
-    );
+    const savedPrices = freshAwareNearbyNetPrices(favouriteStations, fuelType, prefs.discounts);
     const closestDistanceKm = favouriteStations.reduce(
       (closest, station) => Math.min(closest, station.distance),
       Infinity,
@@ -976,11 +916,7 @@ export function FuelMapApp({
     const nearbyAverage = savedPrices.length
       ? savedPrices.reduce((sum, price) => sum + price, 0) / savedPrices.length
       : Infinity;
-    const savedCheapest = pickBestNearbySearchStation(
-      favouriteStations,
-      fuelType,
-      prefs.discounts,
-    );
+    const savedCheapest = pickBestNearbySearchStation(favouriteStations, fuelType, prefs.discounts);
     return {
       closestDistanceKm,
       nearbyAverage,
@@ -1013,20 +949,11 @@ export function FuelMapApp({
           },
         ];
       });
-  }, [
-    snapshots,
-    lat,
-    lng,
-    fuelType,
-    prefs.discounts,
-    truePriceOn,
-  ]);
+  }, [snapshots, lat, lng, fuelType, prefs.discounts, truePriceOn]);
 
   const locate = () => {
     if (!navigator.geolocation) {
-      setGeoHint(
-        "Location is unavailable on this device. Search a suburb to find nearby prices.",
-      );
+      setGeoHint("Location is unavailable on this device. Search a suburb to find nearby prices.");
       focusSuburbSearchInput();
       return;
     }
@@ -1038,9 +965,7 @@ export function FuelMapApp({
       if (options?.focusSearch) focusSuburbSearchInput();
     };
     const timer = window.setTimeout(() => {
-      finishHint(
-        "Could not read your location. Search a suburb to find nearby prices.",
-      );
+      finishHint("Could not read your location. Search a suburb to find nearby prices.");
     }, 8500);
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -1048,11 +973,7 @@ export function FuelMapApp({
         settled = true;
         window.clearTimeout(timer);
         setGeoHint(null);
-        persistLocation(
-          position.coords.latitude,
-          position.coords.longitude,
-          "Near you",
-        );
+        persistLocation(position.coords.latitude, position.coords.longitude, "Near you");
       },
       (error) => {
         window.clearTimeout(timer);
@@ -1095,8 +1016,7 @@ export function FuelMapApp({
   const switchFuel = () => {
     const index = MAP_FUEL_PILLS.findIndex((code) => code === fuelType);
     const next =
-      MAP_FUEL_PILLS[(index + 1 + MAP_FUEL_PILLS.length) % MAP_FUEL_PILLS.length] ??
-      "E10";
+      MAP_FUEL_PILLS[(index + 1 + MAP_FUEL_PILLS.length) % MAP_FUEL_PILLS.length] ?? "E10";
     setFuelType(next);
     setPrefs(writePrefs({ fuelType: next }));
   };
@@ -1118,9 +1038,7 @@ export function FuelMapApp({
     );
   }, [buildUrlSnapshot, commit, routeTarget]);
 
-  const cheapestNet = cheapest
-    ? stationNetPrice(cheapest, fuelType, prefs.discounts) ?? 0
-    : 0;
+  const cheapestNet = cheapest ? (stationNetPrice(cheapest, fuelType, prefs.discounts) ?? 0) : 0;
   const cheapestVerdict = verdictFor(cheapest ? cheapestNet : undefined);
   useEffect(() => {
     if (sheet !== "none") {
@@ -1139,9 +1057,7 @@ export function FuelMapApp({
   useEffect(() => {
     if (sheet !== "none") {
       restoreFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const frame = window.requestAnimationFrame(() => {
         sheetCloseRef.current?.focus();
       });
@@ -1178,10 +1094,7 @@ export function FuelMapApp({
     if (!node) return;
     const applyChromeInset = () => {
       const bottom = node.getBoundingClientRect().bottom;
-      document.documentElement.style.setProperty(
-        "--fuel-chrome-bottom",
-        `${bottom}px`,
-      );
+      document.documentElement.style.setProperty("--fuel-chrome-bottom", `${bottom}px`);
     };
     applyChromeInset();
     const observer = new ResizeObserver(applyChromeInset);
@@ -1199,10 +1112,7 @@ export function FuelMapApp({
     if (!node) return;
     const applyBottomInset = () => {
       const height = Math.max(0, window.innerHeight - node.getBoundingClientRect().top);
-      document.documentElement.style.setProperty(
-        "--fuel-bottom-chrome",
-        `${height}px`,
-      );
+      document.documentElement.style.setProperty("--fuel-bottom-chrome", `${height}px`);
     };
     applyBottomInset();
     const observer = new ResizeObserver(applyBottomInset);
@@ -1331,9 +1241,7 @@ export function FuelMapApp({
                 setPrefs(writePrefs({ fuelType: fuel }));
               }}
               onFiltersChange={(filters) => setPrefs(writePrefs({ filters }))}
-              onDiscountsChange={(discounts) =>
-                setPrefs(writePrefs({ discounts }))
-              }
+              onDiscountsChange={(discounts) => setPrefs(writePrefs({ discounts }))}
             />
           ) : null}
         </div>
@@ -1518,8 +1426,8 @@ export function FuelMapApp({
                   >
                     <p className="text-sm font-medium">No saved stations yet</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Star a station from the map, list, or station sheet to keep
-                      its live price here. Favourites stay on this device.
+                      Star a station from the map, list, or station sheet to keep its live price
+                      here. Favourites stay on this device.
                     </p>
                   </div>
                 ) : favouriteStations.length === 0 ? (
@@ -1700,10 +1608,7 @@ export function FuelMapApp({
                             {cheapestVerdict?.fillHint ?? "Tap for history"}
                           </p>
                         </div>
-                        <CycleSparkline
-                          series={historySeries}
-                          cheapestPrice={cheapestNet}
-                        />
+                        <CycleSparkline series={historySeries} cheapestPrice={cheapestNet} />
                         <p className="mt-1 text-center text-[11px] text-muted-foreground">
                           {freshness}
                         </p>
@@ -1713,9 +1618,7 @@ export function FuelMapApp({
                 </div>
               ) : (
                 <p className="rounded-xl px-1.5 py-2 text-sm text-muted-foreground">
-                  {snapshots.length === 0 || !bounds
-                    ? "Loading prices…"
-                    : "No stations in view"}
+                  {snapshots.length === 0 || !bounds ? "Loading prices…" : "No stations in view"}
                 </p>
               )}
             </div>
@@ -1776,17 +1679,12 @@ export function FuelMapApp({
             )}
             style={{ bottom: "var(--fuel-bottom-chrome, 4.5rem)" }}
             onClick={(event) => {
-              const stack = document.elementsFromPoint(
-                event.clientX,
-                event.clientY,
-              );
+              const stack = document.elementsFromPoint(event.clientX, event.clientY);
               for (const node of stack) {
                 if (!(node instanceof Element)) continue;
                 const pill = node.closest(".fuel-price-pill");
                 if (!pill) continue;
-                const id = Number(
-                  (pill as HTMLElement).dataset.stationId,
-                );
+                const id = Number((pill as HTMLElement).dataset.stationId);
                 if (!Number.isFinite(id)) continue;
                 setSelectedId(id);
                 setSheet("station");
@@ -1830,10 +1728,7 @@ export function FuelMapApp({
               }}
             >
               <div className="flex justify-center md:hidden">
-                <span
-                  className="h-0.5 w-8 rounded-full bg-border/80"
-                  aria-hidden="true"
-                />
+                <span className="h-0.5 w-8 rounded-full bg-border/80" aria-hidden="true" />
               </div>
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1" />
@@ -1863,9 +1758,7 @@ export function FuelMapApp({
                 discounts={prefs.discounts}
                 tomorrowPrice={snapshotById.get(selectedStation.id)?.tomorrow?.[fuelType]}
                 favourite={prefs.favourites.includes(selectedStation.id)}
-                verdict={verdictFor(
-                  stationNetPrice(selectedStation, fuelType, prefs.discounts),
-                )}
+                verdict={verdictFor(stationNetPrice(selectedStation, fuelType, prefs.discounts))}
                 localStats={localFuelStats}
                 localAreaLabel={location.split(/\s+/)[0]}
                 onSelectFuelType={(next) => {
@@ -1934,15 +1827,9 @@ function StationSheet({
   const pump = station.prices.find((entry) => entry.fuelType === fuelType)?.price;
   const fuelUnavailable = pump === undefined;
   const priced =
-    pump !== undefined
-      ? netPriceForStation(pump, discounts, station.brand, station.name)
-      : null;
+    pump !== undefined ? netPriceForStation(pump, discounts, station.brand, station.name) : null;
   const price =
-    pump !== undefined && priced
-      ? discountsActive(discounts)
-        ? priced.net
-        : pump
-      : null;
+    pump !== undefined && priced ? (discountsActive(discounts) ? priced.net : pump) : null;
   const displayName = formatStationName(station.name);
   const displayBrand = brandLabel(station.brand, station.name);
   const freshness = stationFuelFreshness(station, fuelType);
@@ -1968,10 +1855,7 @@ function StationSheet({
       : null;
 
   const fuelTileGrid = (
-    <div
-      data-testid="station-fuel-prices"
-      className="mt-2 grid grid-cols-2 gap-1.5"
-    >
+    <div data-testid="station-fuel-prices" className="mt-2 grid grid-cols-2 gap-1.5">
       {listedFuels.map((entry) => {
         const fuelFreshness = stationFuelFreshness(station, entry.fuelType);
         const selected = entry.fuelType === fuelType;
@@ -2007,134 +1891,128 @@ function StationSheet({
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background pt-0"
     >
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 touch-pan-y">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
-          <BrandLogo brand={station.brand} name={station.name} size={32} />
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              {displayBrand}
-            </p>
-            <h2 className="truncate text-base font-medium tracking-tight">{displayName}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {formatStationAddress(station.address)} ·{" "}
-              <span className="font-mono tabular-nums">{formatDistance(station.distance)}</span>
-            </p>
-            <StationHours
-              openingHours={station.openingHours}
-              is24Hours={station.is24Hours}
-              state={station.state}
-              defaultScheduleExpanded={false}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2">
+            <BrandLogo brand={station.brand} name={station.name} size={32} />
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                {displayBrand}
+              </p>
+              <h2 className="truncate text-base font-medium tracking-tight">{displayName}</h2>
+              <p className="truncate text-xs text-muted-foreground">
+                {formatStationAddress(station.address)} ·{" "}
+                <span className="font-mono tabular-nums">{formatDistance(station.distance)}</span>
+              </p>
+              <StationHours
+                openingHours={station.openingHours}
+                is24Hours={station.is24Hours}
+                state={station.state}
+                defaultScheduleExpanded={false}
+              />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <ShareLinkButton
+              testId="station-share-link"
+              text={`${displayName} on FuelPulse`}
+              className="h-9 border-0 px-2 text-xs"
+              resolveShareUrl={resolveShareUrl}
             />
+            <button
+              type="button"
+              className="relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center"
+              onClick={onToggleFavourite}
+              aria-label="Toggle favourite"
+            >
+              <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
+            </button>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <ShareLinkButton
-            testId="station-share-link"
-            text={`${displayName} on FuelPulse`}
-            className="h-9 border-0 px-2 text-xs"
-            resolveShareUrl={resolveShareUrl}
-          />
+        {upgrade ? (
+          <p data-testid="octane-upgrade" className="mt-1 text-[11px] text-muted-foreground">
+            {upgrade} is the same price or cheaper
+          </p>
+        ) : null}
+        {fuelUnavailable ? (
+          <p data-testid="station-fuel-unavailable" className="mt-3 text-sm text-muted-foreground">
+            No live <span className="font-mono">{fuelType}</span> price here. Pick another fuel:
+          </p>
+        ) : null}
+        {!fuelUnavailable && price != null ? (
+          <div className="mt-2 flex items-end justify-between gap-3">
+            <div>
+              <div
+                data-testid="station-hero-price"
+                className="font-mono text-3xl font-semibold tabular-nums leading-none"
+              >
+                {formatPrice(price)}
+              </div>
+              {price !== pump ? (
+                <div
+                  data-testid="true-price-breakdown"
+                  className="text-[11px] text-muted-foreground"
+                >
+                  Pump {formatPrice(pump!)}
+                  {breakdown ? ` − ${breakdown}` : ""}
+                </div>
+              ) : null}
+            </div>
+            <PriceVerdictBadge verdict={verdict} />
+          </div>
+        ) : null}
+        {localAverageChip ? (
+          <p
+            data-testid="station-local-comparison"
+            className={cn(
+              "mt-2 inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-medium leading-snug",
+              localAverageChip.tone === "below" &&
+                "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
+              localAverageChip.tone === "above" &&
+                "bg-amber-500/14 text-amber-900 dark:text-amber-200",
+              localAverageChip.tone === "inline" && "bg-muted text-muted-foreground",
+            )}
+          >
+            {localAverageChip.label}
+          </p>
+        ) : null}
+        {!fuelUnavailable ? (
           <button
             type="button"
-            className="relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center"
-            onClick={onToggleFavourite}
-            aria-label="Toggle favourite"
+            data-testid="station-open-trends"
+            className="mt-2 inline-flex h-9 items-center text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
+            onClick={onOpenTrends}
           >
-            <Star className={cn("h-5 w-5", favourite && "fill-foreground text-foreground")} />
+            See 90d market trends →
           </button>
-        </div>
-      </div>
-      {upgrade ? (
-        <p data-testid="octane-upgrade" className="mt-1 text-[11px] text-muted-foreground">
-          {upgrade} is the same price or cheaper
-        </p>
-      ) : null}
-      {fuelUnavailable ? (
-        <p
-          data-testid="station-fuel-unavailable"
-          className="mt-3 text-sm text-muted-foreground"
-        >
-          No live <span className="font-mono">{fuelType}</span> price here. Pick another
-          fuel:
-        </p>
-      ) : null}
-      {!fuelUnavailable && price != null ? (
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <div>
-          <div
-            data-testid="station-hero-price"
-            className="font-mono text-3xl font-semibold tabular-nums leading-none"
-          >
-            {formatPrice(price)}
+        ) : null}
+        {!fuelUnavailable && price != null ? (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <FuelFreshnessBadge freshness={freshness} />
+            <span className="text-[11px] text-muted-foreground">
+              {formatTankCost(price, tankSize)} for {tankSize}L
+            </span>
           </div>
-          {price !== pump ? (
-            <div data-testid="true-price-breakdown" className="text-[11px] text-muted-foreground">
-              Pump {formatPrice(pump!)}
-              {breakdown ? ` − ${breakdown}` : ""}
-            </div>
-          ) : null}
-        </div>
-        <PriceVerdictBadge verdict={verdict} />
-      </div>
-      ) : null}
-      {localAverageChip ? (
-        <p
-          data-testid="station-local-comparison"
-          className={cn(
-            "mt-2 inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-medium leading-snug",
-            localAverageChip.tone === "below" &&
-              "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
-            localAverageChip.tone === "above" &&
-              "bg-amber-500/14 text-amber-900 dark:text-amber-200",
-            localAverageChip.tone === "inline" &&
-              "bg-muted text-muted-foreground",
-          )}
-        >
-          {localAverageChip.label}
-        </p>
-      ) : null}
-      {!fuelUnavailable ? (
-      <button
-        type="button"
-        data-testid="station-open-trends"
-        className="mt-2 inline-flex h-9 items-center text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
-        onClick={onOpenTrends}
-      >
-        See 90d market trends →
-      </button>
-      ) : null}
-      {!fuelUnavailable && price != null ? (
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <FuelFreshnessBadge freshness={freshness} />
-        <span className="text-[11px] text-muted-foreground">
-          {formatTankCost(price, tankSize)} for {tankSize}L
-        </span>
-      </div>
-      ) : null}
-      {!fuelUnavailable && freshness.isStale && freshness.warning ? (
-        <p
-          data-testid="stale-price-hint"
-          className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300"
-        >
-          {freshness.warning}
-        </p>
-      ) : null}
-      {!fuelUnavailable && pump !== undefined && tomorrowPrice !== undefined ? (
-        <TomorrowPricePill
-          today={pump}
-          tomorrow={tomorrowPrice}
-          includeEffectiveCopy
-        />
-      ) : null}
-      {fuelTileGrid}
-      {savingsLabel ? (
-        <p
-          data-testid="tank-savings"
-          className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
-        >
-          {savingsLabel}
-        </p>
-      ) : null}
+        ) : null}
+        {!fuelUnavailable && freshness.isStale && freshness.warning ? (
+          <p
+            data-testid="stale-price-hint"
+            className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300"
+          >
+            {freshness.warning}
+          </p>
+        ) : null}
+        {!fuelUnavailable && pump !== undefined && tomorrowPrice !== undefined ? (
+          <TomorrowPricePill today={pump} tomorrow={tomorrowPrice} includeEffectiveCopy />
+        ) : null}
+        {fuelTileGrid}
+        {savingsLabel ? (
+          <p
+            data-testid="tank-savings"
+            className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+          >
+            {savingsLabel}
+          </p>
+        ) : null}
       </div>
       <div
         data-testid="station-sheet-footer"

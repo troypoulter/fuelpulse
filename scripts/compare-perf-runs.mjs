@@ -18,15 +18,11 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
 
 for (const [prefix, runs] of Object.entries(groups)) {
   const longTask = runs.map((r) => r.longTaskMs);
-  const boot = runs.map(
-    (r) => r.steps.find((s) => s.step === "boot")?.msToMarkers ?? 0,
-  );
+  const boot = runs.map((r) => r.steps.find((s) => s.step === "boot")?.msToMarkers ?? 0);
   const pans = runs.flatMap((r) =>
     r.steps.filter((s) => s.step.startsWith("pan")).map((s) => s.wallMs),
   );
-  const reps = runs
-    .map((r) => r.repeatVisit?.msToMarkers)
-    .filter((n) => typeof n === "number");
+  const reps = runs.map((r) => r.repeatVisit?.msToMarkers).filter((n) => typeof n === "number");
   console.log(
     JSON.stringify({
       prefix,

@@ -1,9 +1,6 @@
 import { DEFAULT_CONSUMPTION } from "./best-sort";
 import { DEFAULT_DISCOUNTS, type DiscountSettings } from "./discounts";
-import {
-  DEFAULT_STATION_FILTERS,
-  type StationFilterState,
-} from "./station-filters";
+import { DEFAULT_STATION_FILTERS, type StationFilterState } from "./station-filters";
 
 export const PREFS_STORAGE_KEY = "fuelpulse:prefs";
 export const SNAPSHOT_STORAGE_PREFIX = "fuelpulse:snapshot:";
@@ -56,9 +53,7 @@ function asDiscountSettings(value: unknown): DiscountSettings {
     enabled: Boolean(parsed.enabled),
     presets: Array.isArray(parsed.presets) ? parsed.presets : [],
     customByBrand:
-      parsed.customByBrand && typeof parsed.customByBrand === "object"
-        ? parsed.customByBrand
-        : {},
+      parsed.customByBrand && typeof parsed.customByBrand === "object" ? parsed.customByBrand : {},
   };
 }
 
@@ -94,17 +89,10 @@ export function readPrefs(): FuelPrefs {
       ...DEFAULT_PREFS,
       ...parsed,
       tankSize: parsed.tankSize && parsed.tankSize > 0 ? parsed.tankSize : 50,
-      radiusKm:
-        parsed.radiusKm && parsed.radiusKm > 0
-          ? Math.round(parsed.radiusKm)
-          : 8,
+      radiusKm: parsed.radiusKm && parsed.radiusKm > 0 ? Math.round(parsed.radiusKm) : 8,
       consumption:
-        parsed.consumption && parsed.consumption > 0
-          ? parsed.consumption
-          : DEFAULT_CONSUMPTION,
-      recentSuburbs: Array.isArray(parsed.recentSuburbs)
-        ? parsed.recentSuburbs.slice(0, 5)
-        : [],
+        parsed.consumption && parsed.consumption > 0 ? parsed.consumption : DEFAULT_CONSUMPTION,
+      recentSuburbs: Array.isArray(parsed.recentSuburbs) ? parsed.recentSuburbs.slice(0, 5) : [],
       favourites: Array.isArray(parsed.favourites) ? parsed.favourites : [],
       discounts: asDiscountSettings(parsed.discounts),
       filters: asFilters(parsed.filters),

@@ -11,11 +11,7 @@ import { FuelFreshnessBadge } from "@/src/components/fuel-freshness-badge";
 import type { PriceVerdict } from "@/lib/verdict";
 import { octaneUpgradeHint } from "@/lib/octane";
 import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brands";
-import {
-  extraDetourKm,
-  formatNearbyTankSavings,
-  stationFuelFreshness,
-} from "@/lib/home-display";
+import { extraDetourKm, formatNearbyTankSavings, stationFuelFreshness } from "@/lib/home-display";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 import { appSearch } from "@/lib/url-state";
 
@@ -63,8 +59,7 @@ export const StationCard = ({
 
   const shownPrice = displayPrice ?? primaryFuel.price;
   const listedPump = pumpPrice ?? primaryFuel.price;
-  const isCheapest =
-    cheapestNearbyId != null && station.id === cheapestNearbyId;
+  const isCheapest = cheapestNearbyId != null && station.id === cheapestNearbyId;
   const displayName = formatStationName(station.name);
   const displayBrand = brandLabel(station.brand, station.name);
   const freshness = stationFuelFreshness(station, primaryFuelType);
@@ -73,10 +68,7 @@ export const StationCard = ({
       ? formatNearbyTankSavings({
           stationPriceCents: shownPrice,
           areaAverageCents: nearbyAverage,
-          extraDistanceKm: extraDetourKm(
-            station.distance,
-            closestDistanceKm ?? station.distance,
-          ),
+          extraDistanceKm: extraDetourKm(station.distance, closestDistanceKm ?? station.distance),
           tankLitres: tankSize,
           litresPer100Km,
         })
@@ -118,9 +110,7 @@ export const StationCard = ({
           </div>
           <div className="flex items-center gap-2">
             <BrandLogo brand={station.brand} name={station.name} size={32} />
-            <h3 className="truncate text-base font-medium tracking-tight">
-              {displayName}
-            </h3>
+            <h3 className="truncate text-base font-medium tracking-tight">{displayName}</h3>
           </div>
           <p
             data-testid="station-address"
@@ -156,9 +146,7 @@ export const StationCard = ({
               onToggleFavourite?.(station.id);
             }}
           >
-            <Star
-              className={cn("h-4 w-4", favourite && "fill-foreground text-foreground")}
-            />
+            <Star className={cn("h-4 w-4", favourite && "fill-foreground text-foreground")} />
           </button>
         </div>
       </div>
@@ -184,12 +172,7 @@ export const StationCard = ({
             </p>
           ) : null}
           {showTomorrowPrice ? (
-            <TomorrowPricePill
-              today={listedPump}
-              tomorrow={tomorrowPrice}
-              compact
-              omitUnchanged
-            />
+            <TomorrowPricePill today={listedPump} tomorrow={tomorrowPrice} compact omitUnchanged />
           ) : null}
         </div>
       </div>

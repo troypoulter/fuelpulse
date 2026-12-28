@@ -15,8 +15,7 @@ export const Route = createFileRoute("/search")({
       throw redirect({ to: "/", search: appSearch(), statusCode: 301 });
     }
   },
-  head: ({ match }) =>
-    searchPageHead(match.search as unknown as Record<string, unknown>),
+  head: ({ match }) => searchPageHead(match.search as unknown as Record<string, unknown>),
   component: SearchPage,
   errorComponent: RouteErrorState,
 });

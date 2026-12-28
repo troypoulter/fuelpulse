@@ -21,11 +21,7 @@ export type PillCollisionCandidate = {
   rect: ScreenRect;
 };
 
-export function rectsIntersect(
-  a: ScreenRect,
-  b: ScreenRect,
-  gap = PILL_COLLISION_GAP_PX,
-): boolean {
+export function rectsIntersect(a: ScreenRect, b: ScreenRect, gap = PILL_COLLISION_GAP_PX): boolean {
   return !(
     a.right <= b.left + gap ||
     a.left >= b.right - gap ||
@@ -34,10 +30,7 @@ export function rectsIntersect(
   );
 }
 
-export function pillScreenRect(
-  point: { x: number; y: number },
-  mode: PillDisplayMode,
-): ScreenRect {
+export function pillScreenRect(point: { x: number; y: number }, mode: PillDisplayMode): ScreenRect {
   if (mode === "dot") {
     const half = PILL_DOT_SIZE / 2;
     return {
@@ -65,9 +58,7 @@ export function compareCollisionPriority(
   return a.id - b.id;
 }
 
-export function pickVisiblePillIds(
-  candidates: PillCollisionCandidate[],
-): Set<number> {
+export function pickVisiblePillIds(candidates: PillCollisionCandidate[]): Set<number> {
   const sorted = [...candidates].sort(compareCollisionPriority);
   const kept: PillCollisionCandidate[] = [];
   const visible = new Set<number>();

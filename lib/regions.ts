@@ -133,25 +133,20 @@ const STATE_REGIONS: Record<AuState, PriceRegion> = {
   NT: { key: "nt", label: "Northern Territory", state: "NT", kind: "state" },
 };
 
-const REGIONAL_REGIONS = Object.values(REGIONAL_BY_STATE).filter(
-  (region): region is PriceRegion => Boolean(region),
+const REGIONAL_REGIONS = Object.values(REGIONAL_BY_STATE).filter((region): region is PriceRegion =>
+  Boolean(region),
 );
 
 const REGION_BY_KEY = new Map<string, PriceRegion>(
-  [...CAPITAL_REGIONS, ...REGIONAL_REGIONS, ...Object.values(STATE_REGIONS)].map(
-    (region) => [region.key, region],
-  ),
+  [...CAPITAL_REGIONS, ...REGIONAL_REGIONS, ...Object.values(STATE_REGIONS)].map((region) => [
+    region.key,
+    region,
+  ]),
 );
 
-export const SWITCHER_REGIONS: PriceRegion[] = [
-  ...CAPITAL_REGIONS,
-  ...REGIONAL_REGIONS,
-];
+export const SWITCHER_REGIONS: PriceRegion[] = [...CAPITAL_REGIONS, ...REGIONAL_REGIONS];
 
-export const CYCLE_REGION_OPTIONS: PriceRegion[] = [
-  ...SWITCHER_REGIONS,
-  STATE_REGIONS.NT,
-];
+export const CYCLE_REGION_OPTIONS: PriceRegion[] = [...SWITCHER_REGIONS, STATE_REGIONS.NT];
 
 export function regionByKey(key: string | null | undefined): PriceRegion | null {
   if (!key) return null;
@@ -231,16 +226,16 @@ export function closestHistoryRegion(
 
   const sameState = available.filter((region) => region.state === classified.state);
   if (sameState.length === 0) return null;
-  return sameState
-    .slice()
-    .sort((left, right) => {
+  return (
+    sameState.slice().sort((left, right) => {
       const leftAnchor = regionAnchor(left);
       const rightAnchor = regionAnchor(right);
       return (
         haversineDistance(lat, lng, leftAnchor.lat, leftAnchor.lng) -
         haversineDistance(lat, lng, rightAnchor.lat, rightAnchor.lng)
       );
-    })[0] ?? null;
+    })[0] ?? null
+  );
 }
 
 export function historyRegionOptions(

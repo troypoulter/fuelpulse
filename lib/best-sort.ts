@@ -10,7 +10,8 @@ export function netTripCostDollars(options: {
   distanceKm: number;
   consumptionLPer100Km: number;
 }): number {
-  const litres = options.tankSize + roundTripFuelLitres(options.distanceKm, options.consumptionLPer100Km);
+  const litres =
+    options.tankSize + roundTripFuelLitres(options.distanceKm, options.consumptionLPer100Km);
   return (options.priceCents / 100) * litres;
 }
 

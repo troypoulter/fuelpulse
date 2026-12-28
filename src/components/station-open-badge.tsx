@@ -21,9 +21,7 @@ export function StationOpenBadge({
       data-open={status.open ? "open" : "closed"}
       className={cn(
         "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]",
-        status.open
-          ? "bg-emerald-600 text-white"
-          : "bg-slate-500 text-white dark:bg-slate-600",
+        status.open ? "bg-emerald-600 text-white" : "bg-slate-500 text-white dark:bg-slate-600",
         className,
       )}
     >

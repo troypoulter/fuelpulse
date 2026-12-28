@@ -5,8 +5,7 @@ export function brandFilterLabel(filters: StationFilterState): string {
   if (filters.brands.length === 0) return "All";
   if (filters.brands.length === 1) {
     return (
-      MAJOR_FILTER_BRANDS.find((brand) => brand.id === filters.brands[0])?.label ??
-      "1"
+      MAJOR_FILTER_BRANDS.find((brand) => brand.id === filters.brands[0])?.label ?? "1"
     ).split(" ")[0]!;
   }
   return `${filters.brands.length}`;

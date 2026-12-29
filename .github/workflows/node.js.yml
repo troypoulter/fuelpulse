@@ -35,13 +35,9 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: "npm"
       - run: npm ci
-      - parallel:
-          - name: Install Playwright browser
-            run: npx playwright install --with-deps chromium
-          - name: Lint, build, and verify service worker
-            run: |
-              npm run lint
-              npm run format:check
-              npm run build
-              node scripts/assert-stamped-sw.mjs
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+      - run: node scripts/assert-stamped-sw.mjs
+      - run: npx playwright install --with-deps chromium
       - run: npm test

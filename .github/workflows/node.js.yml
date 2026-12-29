@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ["main"]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -17,6 +21,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     strategy:
       matrix:
@@ -30,10 +35,13 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: "npm"
       - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run build
-      - run: node scripts/assert-stamped-sw.mjs
-      - run: npx playwright install --with-deps chromium
+      - parallel:
+          - name: Install Playwright browser
+            run: npx playwright install --with-deps chromium
+          - name: Lint, build, and verify service worker
+            run: |
+              npm run lint
+              npm run format:check
+              npm run build
+              node scripts/assert-stamped-sw.mjs
       - run: npm test

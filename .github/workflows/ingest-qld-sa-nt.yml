@@ -1,4 +1,4 @@
-name: Ingest QLD SA NT
+name: Ingest QLD SA NT TAS
 
 on:
   schedule:
@@ -12,7 +12,7 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     steps:
-      - name: Ingest QLD / SA / NT prices
+      - name: Ingest QLD / SA / NT / TAS prices
         env:
           RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
         run: |

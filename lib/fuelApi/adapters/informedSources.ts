@@ -1,17 +1,18 @@
 import { env } from "../../env";
 import {
-  informedSourcesPriceToCents,
-  namespacedStationCode,
-  normalizeFuelType,
-} from "../normalize";
-import { isoToUtc } from "../time";
-import { parseProviderHours } from "../../hours";
+  parseInformedSourcesPrices,
+  parseInformedSourcesSites,
+  type InformedSourcesState,
+} from "./informedSourcesParse";
 import type { FeedSnapshot, FuelAdapter } from "../types";
 
+const AU_GATEWAY_HOST = "https://fppdirectapi-prodau-app.azurewebsites.net";
+
 type InformedSourcesRegion = {
-  state: "QLD" | "SA" | "NT";
+  state: InformedSourcesState;
   host: string;
-  geoRegionId: number;
+  geoRegionId?: number;
+  geoRegionMatchers?: string[];
 };
 
 const REGIONS: InformedSourcesRegion[] = [
@@ -27,8 +28,15 @@ const REGIONS: InformedSourcesRegion[] = [
   },
   {
     state: "NT",
-    host: "https://fppdirectapi-prodau-app.azurewebsites.net",
+    host: AU_GATEWAY_HOST,
+    geoRegionMatchers: ["NORTHERN", "NT"],
     geoRegionId: 7,
+  },
+  {
+    state: "TAS",
+    host: AU_GATEWAY_HOST,
+    geoRegionMatchers: ["TASMANIA", "TAS"],
+    geoRegionId: 6,
   },
 ];
 
@@ -46,7 +54,12 @@ async function fpdapiGet<T>(host: string, path: string, token: string): Promise<
   return (await response.json()) as T;
 }
 
-async function resolveNtGeoRegionId(host: string, token: string): Promise<number> {
+async function resolveGeoRegionId(region: InformedSourcesRegion, token: string): Promise<number> {
+  if (region.geoRegionId != null && !region.geoRegionMatchers?.length) {
+    return region.geoRegionId;
+  }
+
+  const fallback = region.geoRegionId ?? 1;
   try {
     const payload = await fpdapiGet<{
       GeographicRegions?: Array<{
@@ -55,20 +68,21 @@ async function resolveNtGeoRegionId(host: string, token: string): Promise<number
         Name?: string;
         Abbrev?: string;
       }>;
-    }>(host, "/Subscriber/GetCountryGeographicRegions?countryId=21", token);
-    const match = (payload.GeographicRegions ?? []).find((region) => {
-      const name = `${region.Name ?? ""} ${region.Abbrev ?? ""}`.toUpperCase();
-      return region.GeoRegionLevel === 3 && (name.includes("NORTHERN") || name.includes("NT"));
+    }>(region.host, "/Subscriber/GetCountryGeographicRegions?countryId=21", token);
+    const matchers = (region.geoRegionMatchers ?? []).map((value) => value.toUpperCase());
+    const match = (payload.GeographicRegions ?? []).find((entry) => {
+      if (entry.GeoRegionLevel !== 3) return false;
+      const name = `${entry.Name ?? ""} ${entry.Abbrev ?? ""}`.toUpperCase();
+      return matchers.some((needle) => name.includes(needle));
     });
-    return match?.GeoRegionId ?? 7;
+    return match?.GeoRegionId ?? fallback;
   } catch {
-    return 7;
+    return fallback;
   }
 }
 
 async function fetchRegion(region: InformedSourcesRegion, token: string): Promise<FeedSnapshot> {
-  const geoRegionId =
-    region.state === "NT" ? await resolveNtGeoRegionId(region.host, token) : region.geoRegionId;
+  const geoRegionId = await resolveGeoRegionId(region, token);
 
   const [sitesPayload, pricesPayload, fuelsPayload, brandsPayload] = await Promise.all([
     fpdapiGet<{ S?: Array<Record<string, unknown>> }>(
@@ -93,61 +107,23 @@ async function fetchRegion(region: InformedSourcesRegion, token: string): Promis
     ),
   ]);
 
-  const fuelNames = new Map(
-    (fuelsPayload.Fuels ?? []).map((fuel) => [fuel.FuelId, fuel.Name ?? ""]),
-  );
-  const brandNames = new Map(
-    (brandsPayload.Brands ?? []).map((brand) => [brand.BrandId, brand.Name ?? ""]),
-  );
+  const fuelNames = new Map<number, string>();
+  for (const fuel of fuelsPayload.Fuels ?? []) {
+    if (fuel.FuelId == null) continue;
+    fuelNames.set(fuel.FuelId, fuel.Name ?? "");
+  }
+  const brandNames = new Map<number, string>();
+  for (const brand of brandsPayload.Brands ?? []) {
+    if (brand.BrandId == null) continue;
+    brandNames.set(brand.BrandId, brand.Name ?? "");
+  }
 
-  const stations = (sitesPayload.S ?? []).flatMap((site) => {
-    const externalId = String(site.S ?? "");
-    const lat = Number(site.Lat);
-    const lng = Number(site.Lng);
-    if (!externalId || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return [];
-    }
-    const hours = parseProviderHours(site);
-    return [
-      {
-        code: namespacedStationCode(region.state, externalId),
-        externalId,
-        name: String(site.N ?? `${region.state} station`),
-        brand: brandNames.get(Number(site.B)) || "Independent",
-        address: [site.A, site.P, region.state].filter(Boolean).join(", "),
-        state: region.state,
-        latitude: lat,
-        longitude: lng,
-        source: "informed_sources",
-        priceDelayHours: 0,
-        openingHours: hours.openingHours,
-        is24Hours: hours.is24Hours,
-      },
-    ];
-  });
-
-  const prices = (pricesPayload.SitePrices ?? []).flatMap((row) => {
-    const fuelId = Number(row.FuelId);
-    const fuelType =
-      normalizeFuelType(fuelId, region.state.toLowerCase() as "qld" | "sa" | "nt") ??
-      normalizeFuelType(fuelNames.get(fuelId) ?? "");
-    const cents = informedSourcesPriceToCents(Number(row.Price));
-    const externalId = String(row.SiteId ?? "");
-    if (!fuelType || cents === null || !externalId) {
-      return [];
-    }
-    const raw = String(row.TransactionDateUtc ?? new Date().toISOString());
-    return [
-      {
-        stationCode: namespacedStationCode(region.state, externalId),
-        fuelType,
-        price: cents,
-        state: region.state,
-        lastUpdatedRaw: raw,
-        lastUpdatedUTC: isoToUtc(raw),
-      },
-    ];
-  });
+  const stations = parseInformedSourcesSites(sitesPayload.S ?? [], region.state, brandNames);
+  const prices = parseInformedSourcesPrices(
+    pricesPayload.SitePrices ?? [],
+    region.state,
+    fuelNames,
+  );
 
   return { source: "informed_sources", stations, prices };
 }

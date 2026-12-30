@@ -157,5 +157,7 @@ describe("reconcile query helpers", () => {
     expect(parseReconcileStep("history")).toBe("history");
     expect(parseReconcileStep("nope")).toBe("all");
     expect(providerForState("WA")).toBe("wa");
+    expect(providerForState("TAS")).toBe("qld_sa_nt");
+    expect(providerForState("QLD")).toBe("qld_sa_nt");
   });
 });

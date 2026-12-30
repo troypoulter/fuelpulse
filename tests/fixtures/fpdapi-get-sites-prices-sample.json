@@ -1,0 +1,18 @@
+{
+  "SitePrices": [
+    {
+      "SiteId": 61477713,
+      "FuelId": 2,
+      "CollectionMethod": "Q",
+      "TransactionDateUtc": "2018-10-25T22:55:00",
+      "Price": 1679
+    },
+    {
+      "SiteId": 61477713,
+      "FuelId": 4,
+      "CollectionMethod": "Q",
+      "TransactionDateUtc": "2018-10-25T22:55:00",
+      "Price": 9999
+    }
+  ]
+}

@@ -13,10 +13,11 @@ export const PROVIDER_ADAPTER_IDS: Record<IngestProvider, string[]> = {
 };
 
 export const PROVIDER_STATES: Record<IngestProvider, AuState[]> = {
-  nsw_tas: ["NSW", "ACT"],
+  nsw_tas: ["NSW", "ACT", "TAS"],
   wa: ["WA"],
   vic: ["VIC"],
-  qld_sa_nt: ["QLD", "SA", "NT", "TAS"],
+  // SA and NT stay in informed_sources REGIONS for easy re-enable when the token covers them.
+  qld_sa_nt: ["QLD"],
   all: ["NSW", "ACT", "TAS", "WA", "VIC", "QLD", "SA", "NT"],
 };
 

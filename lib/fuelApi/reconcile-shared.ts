@@ -14,7 +14,7 @@ export const SAFETY_THRESHOLDS: Record<string, number> = {
 export const STATE_PROVIDER: Record<AuState, IngestProvider> = {
   NSW: "nsw_tas",
   ACT: "nsw_tas",
-  TAS: "qld_sa_nt",
+  TAS: "nsw_tas",
   WA: "wa",
   VIC: "vic",
   QLD: "qld_sa_nt",

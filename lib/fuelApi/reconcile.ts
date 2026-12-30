@@ -61,7 +61,7 @@ export async function reconcileStations(
         const threshold = SAFETY_THRESHOLDS[adapter.id] ?? 100;
         const deactivation = await deactivateMissingStations(
           source,
-          snapshot.stations.map((station) => station.code),
+          snapshot.stations.map((station) => ({ code: station.code, state: station.state })),
           threshold,
         );
         results.push({

@@ -291,27 +291,42 @@ export async function persistFeed(snapshot: FeedSnapshot) {
 
 export async function deactivateMissingStations(
   source: string,
-  activeCodes: string[],
+  fetchedStations: Array<{ code: string; state: string }>,
   minCount: number,
 ) {
-  if (activeCodes.length < minCount) {
-    return { skipped: true, deactivated: 0, fetched: activeCodes.length };
+  if (fetchedStations.length < minCount) {
+    return { skipped: true, deactivated: 0, fetched: fetchedStations.length };
+  }
+
+  const fetchedCountByState = new Map<string, number>();
+  for (const station of fetchedStations) {
+    const state = station.state.trim().toUpperCase();
+    if (!state) continue;
+    fetchedCountByState.set(state, (fetchedCountByState.get(state) ?? 0) + 1);
   }
 
   const existing = await db
-    .select({ code: stations.code })
+    .select({ code: stations.code, state: stations.state })
     .from(stations)
     .where(and(eq(stations.source, source), eq(stations.isActive, true)));
 
-  const active = new Set(activeCodes);
-  const missing = existing.map((row) => row.code).filter((code) => !active.has(code));
+  const active = new Set(fetchedStations.map((station) => station.code));
+  const missing = existing
+    .filter((row) => {
+      const state = (row.state ?? "").trim().toUpperCase();
+      if (state && (fetchedCountByState.get(state) ?? 0) === 0) {
+        return false;
+      }
+      return !active.has(row.code);
+    })
+    .map((row) => row.code);
 
   const statements = chunkArray(missing, BATCH_SIZE).map((batch) =>
     db.update(stations).set({ isActive: false }).where(inArray(stations.code, batch)),
   );
   await runStatementBatches(statements);
 
-  return { skipped: false, deactivated: missing.length, fetched: activeCodes.length };
+  return { skipped: false, deactivated: missing.length, fetched: fetchedStations.length };
 }
 
 export async function pruneUnreportedFuelsForReports(

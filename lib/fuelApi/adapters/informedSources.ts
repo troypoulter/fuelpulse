@@ -40,6 +40,9 @@ const REGIONS: InformedSourcesRegion[] = [
   },
 ];
 
+/** FPDAPI token currently returns QLD sites only; add SA, NT (and TAS if ever needed) when access lands. */
+const LIVE_REGIONS = REGIONS.filter((region) => region.state === "QLD");
+
 async function fpdapiGet<T>(host: string, path: string, token: string): Promise<T> {
   const response = await fetch(`${host}${path}`, {
     headers: {
@@ -138,7 +141,7 @@ export const informedSourcesAdapter: FuelAdapter = {
     }
 
     const snapshots: FeedSnapshot[] = [];
-    for (const region of REGIONS) {
+    for (const region of LIVE_REGIONS) {
       snapshots.push(await fetchRegion(region, token));
     }
 

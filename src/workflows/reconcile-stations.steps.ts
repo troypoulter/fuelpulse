@@ -82,11 +82,11 @@ export async function pruneUnreportedFuelsChunkStep(reports: StationReportedFuel
 
 export async function deactivateMissingStationsStep(options: {
   source: string;
-  activeCodes: string[];
+  fetchedStations: Array<{ code: string; state: string }>;
   minCount: number;
 }) {
   "use step";
-  return deactivateMissingStations(options.source, options.activeCodes, options.minCount);
+  return deactivateMissingStations(options.source, options.fetchedStations, options.minCount);
 }
 
 export async function rebuildSnapshotsStep(states: AuState[]) {

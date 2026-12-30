@@ -1,4 +1,4 @@
-name: Ingest QLD SA NT TAS
+name: Ingest QLD (FPDAPI)
 
 on:
   schedule:
@@ -12,7 +12,7 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     steps:
-      - name: Ingest QLD / SA / NT / TAS prices
+      - name: Ingest QLD prices
         env:
           RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
         run: |

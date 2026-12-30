@@ -168,6 +168,50 @@ describe("safe batched pair deletes", () => {
     }
   });
 
+  it("does not deactivate stations in a state when the reconcile feed returned zero sites there", async () => {
+    const isolated = await createIsolatedExampleDb();
+    process.env.DATABASE_URL = isolated.url;
+    process.env.DATABASE_AUTH_TOKEN = "notarealtoken";
+    vi.resetModules();
+    const client = createClient({
+      url: isolated.url,
+      authToken: "notarealtoken",
+    });
+    const persist = await import("../lib/fuelApi/persist");
+
+    const qldCode = "QLD-RECONCILE-GUARD";
+    const saCode = "SA-RECONCILE-GUARD";
+
+    try {
+      for (const [code, state] of [
+        [qldCode, "QLD"],
+        [saCode, "SA"],
+      ] as const) {
+        await client.execute({
+          sql: `INSERT INTO stations (id, name, address, code, brand, latitude, longitude, source, state, isActive)
+                VALUES (?, 'Test', '1 Test St', ?, 'BP', -27.4, 153.0, 'informed_sources', ?, 1)
+                ON CONFLICT(code) DO UPDATE SET isActive = 1, state = excluded.state`,
+          args: [code === qldCode ? 9999902 : 9999903, code, state],
+        });
+      }
+
+      const result = await persist.deactivateMissingStations(
+        "informed_sources",
+        [{ code: qldCode, state: "QLD" }],
+        1,
+      );
+
+      expect(result.skipped).toBe(false);
+      expect(result.deactivated).toBe(0);
+
+      const saRow = await client.execute("SELECT isActive FROM stations WHERE code = ?", [saCode]);
+      expect(Number(saRow.rows[0]?.isActive)).toBe(1);
+    } finally {
+      client.close();
+      await isolated.cleanup();
+    }
+  });
+
   it("pruneUnreportedFuelsForReports batch-deletes without large OR trees", async () => {
     const isolated = await createIsolatedExampleDb();
     process.env.DATABASE_URL = isolated.url;

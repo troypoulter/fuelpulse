@@ -104,7 +104,10 @@ export async function reconcileStationsWorkflow(
         const threshold = SAFETY_THRESHOLDS[adapterId] ?? 100;
         const deactivation = await deactivateMissingStationsStep({
           source,
-          activeCodes: snapshot.stations.map((station) => station.code),
+          fetchedStations: snapshot.stations.map((station) => ({
+            code: station.code,
+            state: station.state,
+          })),
           minCount: threshold,
         });
 

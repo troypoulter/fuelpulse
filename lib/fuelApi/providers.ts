@@ -13,10 +13,10 @@ export const PROVIDER_ADAPTER_IDS: Record<IngestProvider, string[]> = {
 };
 
 export const PROVIDER_STATES: Record<IngestProvider, AuState[]> = {
-  nsw_tas: ["NSW", "ACT", "TAS"],
+  nsw_tas: ["NSW", "ACT"],
   wa: ["WA"],
   vic: ["VIC"],
-  qld_sa_nt: ["QLD", "SA", "NT"],
+  qld_sa_nt: ["QLD", "SA", "NT", "TAS"],
   all: ["NSW", "ACT", "TAS", "WA", "VIC", "QLD", "SA", "NT"],
 };
 

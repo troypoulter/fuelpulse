@@ -119,13 +119,5 @@ export function unclusteredCircleStrokeWidthPaint(): MapExpr {
 }
 
 export function unclusteredCircleOpacityPaint(): MapExpr {
-  return [
-    "interpolate",
-    ["linear"],
-    ["zoom"],
-    3,
-    dotOpacityStop(true),
-    6,
-    dotOpacityStop(false),
-  ];
+  return ["interpolate", ["linear"], ["zoom"], 3, dotOpacityStop(true), 6, dotOpacityStop(false)];
 }

@@ -29,6 +29,22 @@ export function stationsInMapBounds<T extends { latitude: number; longitude: num
   return stations.filter((station) => bounds.contains([station.longitude, station.latitude]));
 }
 
+export function pickDomPillStations<T extends { id: number; price: number }>(
+  stations: T[],
+  options: { max: number; selectedId?: number | null; cheapestId?: number | null },
+): T[] {
+  return [...stations]
+    .sort((left, right) => {
+      if (left.id === options.selectedId) return -1;
+      if (right.id === options.selectedId) return 1;
+      if (left.id === options.cheapestId) return -1;
+      if (right.id === options.cheapestId) return 1;
+      if (left.price !== right.price) return left.price - right.price;
+      return left.id - right.id;
+    })
+    .slice(0, Math.max(0, options.max));
+}
+
 export function viewportCheapestStationId(
   stations: { id: number; price: number }[],
 ): number | null {

@@ -33,6 +33,7 @@ import {
   MAP_LABEL_MIN_ZOOM,
   MAP_PILL_ZOOM,
   mapMarkerPresentation,
+  pickDomPillStations,
   showDomPricePills,
   stationsInMapBounds,
   viewportCheapestStationId,
@@ -461,12 +462,25 @@ function installStationOverlays(
     id: "unclustered",
     type: "circle",
     source: "stations",
-    maxzoom: MAP_PILL_ZOOM,
     layout: {
       "circle-sort-key": ["get", "priority"],
     },
     paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 6, 3, 9, 5, MAP_PILL_ZOOM, 8],
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        4,
+        ["case", ["boolean", ["feature-state", "labeled"], true], 2.5, 1.8],
+        6,
+        ["case", ["boolean", ["feature-state", "labeled"], true], 3, 2.2],
+        9,
+        ["case", ["boolean", ["feature-state", "labeled"], true], 5, 3.2],
+        MAP_PILL_ZOOM,
+        ["case", ["boolean", ["feature-state", "labeled"], true], 8, 4.5],
+        14,
+        ["case", ["boolean", ["feature-state", "labeled"], true], 8, 5],
+      ],
       "circle-color": [
         "case",
         ["==", ["get", "freshness"], "stale"],
@@ -477,6 +491,10 @@ function installStationOverlays(
       ],
       "circle-opacity": [
         "case",
+        ["boolean", ["feature-state", "hasPill"], false],
+        0,
+        ["!", ["boolean", ["feature-state", "labeled"], true]],
+        0.42,
         ["==", ["get", "closed"], 1],
         0.45,
         ["==", ["get", "freshness"], "stale"],
@@ -485,7 +503,7 @@ function installStationOverlays(
         0.55,
         1,
       ],
-      "circle-stroke-width": 1,
+      "circle-stroke-width": ["case", ["boolean", ["feature-state", "hasPill"], false], 0, 1],
       "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
     },
   });
@@ -775,6 +793,47 @@ export function StationMap({
     }
   };
 
+  const setStationFeatureState = (
+    map: MapLibreMap,
+    stationId: number,
+    state: { labeled?: boolean; hasPill?: boolean },
+  ) => {
+    try {
+      map.setFeatureState({ source: "stations", id: stationId }, state);
+    } catch {
+      // Style reload in progress.
+    }
+  };
+
+  const syncPillFeatureState = (map: MapLibreMap, pillIds: Set<number>) => {
+    for (const station of stationsRef.current) {
+      setStationFeatureState(map, station.id, { hasPill: pillIds.has(station.id) });
+    }
+  };
+
+  const syncLabelFeatureState = (map: MapLibreMap) => {
+    if (!map.getLayer("station-labels") || showDomPricePills(map.getZoom())) {
+      for (const station of stationsRef.current) {
+        setStationFeatureState(map, station.id, { labeled: true });
+      }
+      return;
+    }
+    let labeledIds = new Set<number>();
+    try {
+      labeledIds = new Set(
+        map
+          .queryRenderedFeatures({ layers: ["station-labels"] })
+          .map((feature) => Number(feature.properties?.id ?? feature.id))
+          .filter((id) => Number.isFinite(id)),
+      );
+    } catch {
+      labeledIds = new Set();
+    }
+    for (const station of stationsRef.current) {
+      setStationFeatureState(map, station.id, { labeled: labeledIds.has(station.id) });
+    }
+  };
+
   const applyPillCollisions = (map: MapLibreMap) => {
     if (
       typeof window !== "undefined" &&
@@ -847,21 +906,24 @@ export function StationMap({
     const existing = markersRef.current;
     const showPills = showDomPricePills(zoom);
 
-    if (map.getLayer("unclustered")) {
-      map.setLayoutProperty("unclustered", "visibility", showPills ? "none" : "visible");
-    }
-
     if (!showPills) {
       for (const record of existing.values()) {
         record.element.classList.add("fuel-price-pill-leaving");
         record.element.classList.remove("fuel-price-pill-visible");
       }
       scheduleLeavingPillCleanup(map);
+      syncPillFeatureState(map, new Set());
+      syncLabelFeatureState(map);
       return;
     }
 
-    const visible = visibleStations.slice(0, MAX_DOM_MARKERS);
+    const visible = pickDomPillStations(visibleStations, {
+      max: MAX_DOM_MARKERS,
+      selectedId: selectedIdRef.current,
+      cheapestId: cheapestIdRef.current,
+    });
     const visibleIds = new Set(visible.map((station) => station.id));
+    syncPillFeatureState(map, visibleIds);
 
     for (const [id, record] of existing) {
       if (!visibleIds.has(id)) {
@@ -970,6 +1032,7 @@ export function StationMap({
           source.setData(nextData);
           viewportCheapestFeatureRef.current = null;
           syncViewportCheapestState(map);
+          syncLabelFeatureState(map);
           const expected = nextData.features.length;
           if (expected > 0 && !stationsDataRetryRef.current) {
             const payload = nextData;
@@ -1382,6 +1445,7 @@ export function StationMap({
       const current = mapRef.current;
       if (!current) return;
       syncViewportCheapestState(current);
+      syncLabelFeatureState(current);
       window.requestAnimationFrame(() => {
         const live = mapRef.current;
         if (!live) return;
@@ -1390,7 +1454,9 @@ export function StationMap({
     };
     const onIdle = () => {
       const current = mapRef.current;
-      if (!current || !showDomPricePills(current.getZoom())) return;
+      if (!current) return;
+      syncLabelFeatureState(current);
+      if (!showDomPricePills(current.getZoom())) return;
       queueIdleLayerCommit();
     };
     const onDragStart = () => {

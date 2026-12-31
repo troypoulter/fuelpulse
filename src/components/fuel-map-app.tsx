@@ -71,7 +71,11 @@ import {
 } from "@/lib/discounts";
 import { octaneUpgradeHint } from "@/lib/octane";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
-import { DEFAULT_STATION_FILTERS, filtersActive } from "@/lib/station-filters";
+import {
+  DEFAULT_STATION_FILTERS,
+  filtersActive,
+  stationMatchesFilters,
+} from "@/lib/station-filters";
 import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import { ACTIVE_STATES } from "@/lib/states";
 import { StationDataSource } from "@/src/components/station-data-source";
@@ -933,6 +937,7 @@ export function FuelMapApp({
         const pump = station.prices[fuelType];
         if (pump === undefined) return [];
         const result = snapshotStationToSearchResult(station, origin);
+        if (!stationMatchesFilters(result, prefs.filters)) return [];
         const price = truePriceOn
           ? netPriceForStation(pump, prefs.discounts, station.brand, station.name).net
           : pump;
@@ -950,7 +955,7 @@ export function FuelMapApp({
           },
         ];
       });
-  }, [snapshots, lat, lng, fuelType, prefs.discounts, truePriceOn]);
+  }, [snapshots, lat, lng, fuelType, prefs.discounts, prefs.filters, truePriceOn]);
 
   const locate = () => {
     if (!navigator.geolocation) {
@@ -1177,8 +1182,9 @@ export function FuelMapApp({
                 Sources
               </Link>
             </div>
-            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-card/95 px-1.5">
+            <div className="fuel-search-pill flex min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-card/95 px-1.5">
               <SuburbSearch
+                variant="embedded"
                 defaultValue={location === "Near you" ? "" : location}
                 onSelect={(match) =>
                   persistLocation(

@@ -73,6 +73,7 @@ test.describe("FuelPulse critical journeys", () => {
     const input = page.getByPlaceholder("Suburb or postcode");
 
     await expect(page.getByTestId("suburb-search-clear")).toBeVisible();
+    await expect(input).toHaveCSS("border-top-width", "0px");
     await page.getByTestId("suburb-search-clear").click();
     await expect(input).toHaveValue("");
     await expect(page.getByTestId("major-city-picks")).toBeVisible();

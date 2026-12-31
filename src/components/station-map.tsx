@@ -766,7 +766,7 @@ export function StationMap({
   };
 
   const syncMarkerChromeOnly = (map: MapLibreMap) => {
-    if (!map.getLayer("unclustered")) return;
+    if (!getStationsSource(map)) return;
     if (!showDomPricePills(map.getZoom())) return;
     const bounds = map.getBounds();
     const currentStations = stationsRef.current;
@@ -853,7 +853,7 @@ export function StationMap({
   };
 
   const syncMarkers = (map: MapLibreMap) => {
-    if (!map.getLayer("unclustered")) return;
+    if (!getStationsSource(map)) return;
 
     const currentStations = stationsRef.current;
     const zoom = map.getZoom();
@@ -866,7 +866,9 @@ export function StationMap({
     const existing = markersRef.current;
     const showPills = showDomPricePills(zoom);
 
-    map.setLayoutProperty("unclustered", "visibility", showPills ? "none" : "visible");
+    if (map.getLayer("unclustered")) {
+      map.setLayoutProperty("unclustered", "visibility", showPills ? "none" : "visible");
+    }
 
     if (!showPills) {
       for (const record of existing.values()) {
@@ -1419,7 +1421,7 @@ export function StationMap({
     };
     const onMarkerPresentationThreshold = () => {
       const current = mapRef.current;
-      if (!current?.getLayer("unclustered")) return;
+      if (!current || !getStationsSource(current)) return;
       const zoom = current.getZoom();
       const mode = mapMarkerPresentation(zoom);
       const presentationChanged = markerPresentationRef.current !== mode;

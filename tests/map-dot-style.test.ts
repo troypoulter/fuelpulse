@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHEAP_DOT_RADIUS_MULTIPLIER,
   mapDotSortKey,
   priceRange,
   priceSpread01,
-  UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM,
   unclusteredCircleRadiusPaint,
   unclusteredCircleStrokeWidthPaint,
 } from "../lib/map-dot-style";
@@ -28,12 +28,13 @@ describe("map dot price emphasis", () => {
     expect(mapDotSortKey({ pinPriority: 3, price: 205 })).toBeGreaterThan(cheap);
   });
 
-  it("keeps zoom interpolate top-level and floors cheap radius at low zoom", () => {
+  it("keeps zoom interpolate top-level and boosts cheap radius without price-based shrink", () => {
     const radius = unclusteredCircleRadiusPaint(MAP_PILL_ZOOM);
     expect(radius[0]).toBe("interpolate");
     expect(radius[2]).toEqual(["zoom"]);
-    const z6Stop = radius[8];
-    expect(JSON.stringify(z6Stop)).toContain(String(UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM));
+    const encoded = JSON.stringify(radius);
+    expect(encoded).toContain(String(CHEAP_DOT_RADIUS_MULTIPLIER));
+    expect(encoded).not.toContain("priceSpread");
 
     const stroke = unclusteredCircleStrokeWidthPaint();
     expect(stroke[0]).toBe("interpolate");

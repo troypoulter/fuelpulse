@@ -414,17 +414,20 @@ export function resolveTrendsRegion(options: {
   return resolveRequestRegion(options);
 }
 
-export async function readDailyHistory(options: {
-  region: PriceRegion;
-  fuelType: string;
-  days: number;
-}): Promise<{ region: PriceRegion; series: DailyHistoryPoint[]; fallback: boolean }> {
+export async function readDailyHistory(
+  options: {
+    region: PriceRegion;
+    fuelType: string;
+    days: number;
+  },
+  database: typeof db = db,
+): Promise<{ region: PriceRegion; series: DailyHistoryPoint[]; fallback: boolean }> {
   const days = options.days === 30 ? 30 : 90;
   const startDay = addDays(todayKey(), -(days - 1));
 
   for (const key of fallbackRegionKeys(options.region)) {
     const region = regionByKey(key) ?? options.region;
-    const rows = await db
+    const rows = await database
       .select()
       .from(priceHistoryDaily)
       .where(
@@ -481,9 +484,12 @@ export function resolveRequestRegion(options: {
   return CAPITAL_REGIONS[0]!;
 }
 
-export async function listHistoryRegionKeys(fuelType: string): Promise<string[]> {
+export async function listHistoryRegionKeys(
+  fuelType: string,
+  database: typeof db = db,
+): Promise<string[]> {
   const startDay = addDays(todayKey(), -(HISTORY_DAYS - 1));
-  const rows = await db
+  const rows = await database
     .select({
       regionKey: priceHistoryDaily.regionKey,
       stationCount: priceHistoryDaily.stationCount,

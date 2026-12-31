@@ -10,6 +10,7 @@ import {
 import type { PriceRegion } from "./regions";
 import type { AuState } from "./states";
 import { PUBLIC_READ_CACHE_CONTROL, readLastGood, writeLastGood } from "./last-good-cache";
+import { getFallbackDb } from "./fallback-db";
 
 export type TrendsPayload = {
   state: AuState;
@@ -101,7 +102,16 @@ export async function getPriceTrends(options: {
       });
       return { payload, etag: previous.etag };
     }
-    throw error;
+    const fallbackDb = await getFallbackDb();
+    if (!fallbackDb) throw error;
+    history = await readDailyHistory(
+      {
+        region,
+        fuelType: options.fuelType,
+        days,
+      },
+      fallbackDb,
+    );
   }
   const series = filterRepresentativeHistory(history.series);
   const resolved: PriceRegion = history.region;

@@ -115,17 +115,71 @@ describe("lockout fallback", () => {
         expect(fallback.payload.series.length).toBe(first.payload.series.length);
         expect(fallback.etag).toBe(first.etag);
       } else {
-        await expect(
-          trends.getPriceTrends({
-            state: "NSW",
-            fuelType: "U91",
-            days: 90,
-            region: "sydney",
-          }),
-        ).rejects.toThrow(/BLOCKED/);
+        expect(fallback.payload.region).toBeTruthy();
+        expect(fallback.etag).toBeTruthy();
       }
     } finally {
       dbModule.client.execute = original;
+    }
+  });
+
+  it("serves the committed snapshot on a cold instance when Turso is blocked", async () => {
+    const snapshot = await import("../lib/snapshot");
+    const dbModule = await import("../lib/db");
+    const lastGood = await import("../lib/last-good-cache");
+    const coldDir = await mkdtemp(join(tmpdir(), "fuelpulse-cold-lockout-"));
+    process.env.LAST_GOOD_CACHE_DIR = coldDir;
+    lastGood.resetLastGoodMemory();
+
+    const original = dbModule.client.execute.bind(dbModule.client);
+    dbModule.client.execute = (async () => {
+      const error = new Error("BLOCKED: monthly rows read limit exceeded");
+      (error as Error & { code: string }).code = "BLOCKED";
+      throw error;
+    }) as typeof dbModule.client.execute;
+
+    try {
+      const fallback = await snapshot.getStateSnapshot("NSW");
+      expect(fallback.stations.length).toBeGreaterThan(0);
+      expect(fallback.stations.some((station) => /Hornsby/i.test(station.name))).toBe(true);
+      const manifest = await snapshot.getSnapshotManifest();
+      expect(manifest.stationCount).toBeGreaterThan(0);
+    } finally {
+      dbModule.client.execute = original;
+      process.env.LAST_GOOD_CACHE_DIR = cacheDir;
+      await rm(coldDir, { recursive: true, force: true });
+    }
+  });
+
+  it("serves committed trends on a cold instance when Turso is blocked", async () => {
+    const trends = await import("../lib/trends");
+    const dbModule = await import("../lib/db");
+    const lastGood = await import("../lib/last-good-cache");
+    const coldDir = await mkdtemp(join(tmpdir(), "fuelpulse-cold-trends-"));
+    process.env.LAST_GOOD_CACHE_DIR = coldDir;
+    trends.resetTrendsCache();
+    lastGood.resetLastGoodMemory();
+
+    const original = dbModule.client.execute.bind(dbModule.client);
+    dbModule.client.execute = (async () => {
+      const error = new Error("BLOCKED: monthly rows read limit exceeded");
+      (error as Error & { code: string }).code = "BLOCKED";
+      throw error;
+    }) as typeof dbModule.client.execute;
+
+    try {
+      const fallback = await trends.getPriceTrends({
+        state: "NSW",
+        fuelType: "E10",
+        days: 90,
+        region: "sydney",
+      });
+      expect(fallback.payload.region).toBeTruthy();
+      expect(fallback.etag).toBeTruthy();
+    } finally {
+      dbModule.client.execute = original;
+      process.env.LAST_GOOD_CACHE_DIR = cacheDir;
+      await rm(coldDir, { recursive: true, force: true });
     }
   });
 

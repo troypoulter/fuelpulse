@@ -7,6 +7,7 @@ import { sanitizeSnapshotStations } from "./price-freshness";
 import { isActiveWaTomorrowDate } from "./tomorrow";
 import { compactHoursForSnapshot } from "./hours";
 import { PUBLIC_READ_CACHE_CONTROL, readLastGood, writeLastGood } from "./last-good-cache";
+import { readCommittedSnapshotRow } from "./fallback-db";
 
 export const SNAPSHOT_CACHE_CONTROL = PUBLIC_READ_CACHE_CONTROL;
 export const SNAPSHOT_NO_STORE = "no-store";
@@ -214,6 +215,17 @@ export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
   } catch (error) {
     const previous = await readLastGood(`snapshot:${state}`);
     if (previous) return snapshotFromLastGood(previous);
+    const committed = await readCommittedSnapshotRow(state);
+    if (committed) {
+      await writeLastGood({
+        key: `snapshot:${state}`,
+        etag: committed.etag,
+        stationCount: committed.stationCount,
+        payloadJson: committed.payloadJson,
+        updatedAt: committed.updatedAt,
+      });
+      return snapshotFromLastGood(committed);
+    }
     throw error;
   }
 }
@@ -341,6 +353,17 @@ export async function getSnapshotManifest(): Promise<SnapshotManifest> {
     if (previous) {
       return JSON.parse(previous.payloadJson) as SnapshotManifest;
     }
+    const committed = await readCommittedSnapshotRow("manifest");
+    if (committed) {
+      await writeLastGood({
+        key: "snapshot:manifest",
+        etag: committed.etag,
+        stationCount: committed.stationCount,
+        payloadJson: committed.payloadJson,
+        updatedAt: committed.updatedAt,
+      });
+      return JSON.parse(committed.payloadJson) as SnapshotManifest;
+    }
     throw error;
   }
 }
@@ -384,6 +407,20 @@ export async function getCachedSnapshotManifest(): Promise<CachedSnapshotManifes
         etag: previous.etag,
       };
     }
+    const committed = await readCommittedSnapshotRow("manifest");
+    if (committed) {
+      await writeLastGood({
+        key: "snapshot:manifest",
+        etag: committed.etag,
+        stationCount: committed.stationCount,
+        payloadJson: committed.payloadJson,
+        updatedAt: committed.updatedAt,
+      });
+      return {
+        manifest: JSON.parse(committed.payloadJson) as SnapshotManifest,
+        etag: committed.etag,
+      };
+    }
     throw error;
   }
 }
@@ -421,6 +458,8 @@ export async function getCachedStationCount(): Promise<number> {
   } catch {
     const previous = await readLastGood("snapshot:manifest");
     if (previous) return previous.stationCount;
+    const committed = await readCommittedSnapshotRow("manifest");
+    if (committed) return committed.stationCount;
     try {
       const [row] = await db
         .select({ count: sql<number>`count(*)` })

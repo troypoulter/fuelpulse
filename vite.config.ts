@@ -49,6 +49,11 @@ export default defineConfig(({ mode }) => {
             dir: "./public",
             pattern: "fuel_pulse_og_background.png",
           },
+          {
+            baseName: "fallback",
+            dir: ".",
+            pattern: "fuelpulse_example.db",
+          },
         ],
         vercel: {
           functions: {

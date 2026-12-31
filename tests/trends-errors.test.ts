@@ -8,6 +8,11 @@ vi.mock("../lib/history", async (importOriginal) => {
   };
 });
 
+vi.mock("../lib/fallback-db", () => ({
+  getFallbackDb: vi.fn(async () => null),
+  readCommittedSnapshotRow: vi.fn(async () => null),
+}));
+
 describe("trends database failures", () => {
   afterEach(() => {
     vi.resetModules();

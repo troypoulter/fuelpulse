@@ -1918,7 +1918,7 @@ function StationSheet({
                 state={station.state}
                 defaultScheduleExpanded={false}
               />
-              <StationDataSource source={station.source} state={station.state} />
+              <StationDataSource state={station.state} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">

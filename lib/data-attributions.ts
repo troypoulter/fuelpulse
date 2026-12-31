@@ -1,3 +1,6 @@
+import type { AuState } from "./states";
+import { isAuState } from "./states";
+
 export const SA_COPYRIGHT_NOTICE =
   "Based on or contains data provided by the State of South Australia (Office of Consumer and Business Services) 2021-2023. Copyright of the State of South Australia";
 
@@ -81,30 +84,31 @@ type StationAttributionKey =
   | "vic_servo_saver"
   | "qld_fpdapi"
   | "sa_safpis"
-  | "unknown";
+  | "unsupported";
 
-function stationAttributionKey(source: string, state: string): StationAttributionKey {
-  const upper = state.toUpperCase();
-  if (source === "informed_sources" && upper === "SA") return "sa_safpis";
-  if (source === "informed_sources" && upper === "QLD") return "qld_fpdapi";
-  if (source === "nsw_fuelcheck" && upper === "TAS") return "nsw_fuelcheck_tas";
-  if (source === "nsw_fuelcheck" && upper === "ACT") return "nsw_fuelcheck_act";
-  if (source === "nsw_fuelcheck") return "nsw_fuelcheck";
-  if (source === "wa_fuelwatch") return "wa_fuelwatch";
-  if (source === "vic_servo_saver") return "vic_servo_saver";
-  return "unknown";
+/** Map AU state → attribution feed (ingest provider semantics, not DB `stations.source`). */
+export function attributionKeyForState(state: AuState): StationAttributionKey {
+  switch (state) {
+    case "NSW":
+      return "nsw_fuelcheck";
+    case "ACT":
+      return "nsw_fuelcheck_act";
+    case "TAS":
+      return "nsw_fuelcheck_tas";
+    case "WA":
+      return "wa_fuelwatch";
+    case "VIC":
+      return "vic_servo_saver";
+    case "QLD":
+      return "qld_fpdapi";
+    case "SA":
+      return "sa_safpis";
+    case "NT":
+      return "unsupported";
+  }
 }
 
-export function stationAttributionDisplay(options: {
-  source: string;
-  state: string | null | undefined;
-  /** Defaults to current calendar year (QLD notice). */
-  year?: number;
-}): StationAttributionDisplay {
-  const state = (options.state ?? "").trim();
-  const year = options.year ?? new Date().getFullYear();
-  const key = stationAttributionKey(options.source, state);
-
+function displayForKey(key: StationAttributionKey, year: number): StationAttributionDisplay | null {
   switch (key) {
     case "sa_safpis":
       return {
@@ -123,11 +127,21 @@ export function stationAttributionDisplay(options: {
       return { cardText: "Data: NSW FuelCheck" };
     case "wa_fuelwatch":
       return { cardText: "Data: WA FuelWatch" };
-    case "unknown":
-      return {
-        cardText: state
-          ? `Data: ${options.source.replaceAll("_", " ")} (${state})`
-          : `Data: ${options.source.replaceAll("_", " ")}`,
-      };
+    case "unsupported":
+      return null;
   }
+}
+
+/**
+ * Station card attribution from state (and ingest provider mapping), never from `stations.source`
+ * or snapshot-internal values like `"snapshot"`.
+ */
+export function stationAttributionDisplay(options: {
+  state: string | null | undefined;
+  /** Defaults to current calendar year (QLD notice). */
+  year?: number;
+}): StationAttributionDisplay | null {
+  const raw = (options.state ?? "").trim().toUpperCase();
+  if (!isAuState(raw)) return null;
+  return displayForKey(attributionKeyForState(raw), options.year ?? new Date().getFullYear());
 }

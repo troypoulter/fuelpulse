@@ -133,7 +133,7 @@ export const StationCard = ({
             state={station.state}
             compact
           />
-          <StationDataSource source={station.source} state={station.state} />
+          <StationDataSource state={station.state} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">

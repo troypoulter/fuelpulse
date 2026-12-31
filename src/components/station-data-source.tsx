@@ -3,15 +3,16 @@ import { cn } from "@/lib/utils";
 
 /** Compact, consistent data-source credit on station cards and the map sheet. */
 export function StationDataSource({
-  source,
   state,
   className,
 }: {
-  source: string;
   state: string | null | undefined;
   className?: string;
 }) {
-  const { cardText, reportWrongPriceUrl } = stationAttributionDisplay({ source, state });
+  const attribution = stationAttributionDisplay({ state });
+  if (!attribution) return null;
+
+  const { cardText, reportWrongPriceUrl } = attribution;
 
   return (
     <div

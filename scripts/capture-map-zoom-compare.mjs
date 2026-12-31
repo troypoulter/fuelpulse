@@ -37,6 +37,7 @@ async function waitReady(page) {
     { timeout: 90_000 },
   );
   await page.getByTestId("cheapest-nearby").waitFor({ timeout: 90_000 });
+  await page.waitForTimeout(1200);
 }
 
 async function jumpAndWait(page, zoom) {
@@ -52,7 +53,14 @@ async function jumpAndWait(page, zoom) {
     },
     { zoom, center: CENTER },
   );
-  await page.waitForTimeout(1500);
+  const settled = await page.evaluate(() => {
+    const map = document.querySelector("[data-testid=station-map]").__fuelMap;
+    return map.getZoom();
+  });
+  if (Math.abs(settled - zoom) > 0.05) {
+    throw new Error(`Expected zoom ${zoom}, got ${settled}`);
+  }
+  await page.waitForTimeout(800);
 }
 
 async function run() {

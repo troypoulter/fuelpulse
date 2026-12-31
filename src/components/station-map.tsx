@@ -466,21 +466,7 @@ function installStationOverlays(
       "circle-sort-key": ["get", "priority"],
     },
     paint: {
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        4,
-        2,
-        6,
-        3,
-        9,
-        4,
-        10.5,
-        12,
-        MAP_PILL_ZOOM,
-        18,
-      ],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 6, 3, 9, 5, MAP_PILL_ZOOM, 8],
       "circle-color": [
         "case",
         ["==", ["get", "freshness"], "stale"],
@@ -492,19 +478,14 @@ function installStationOverlays(
       "circle-opacity": [
         "case",
         ["==", ["get", "closed"], 1],
-        0.38,
+        0.45,
         ["==", ["get", "freshness"], "stale"],
-        0.45,
+        0.55,
         ["==", ["get", "freshness"], "expired"],
-        0.45,
-        ["interpolate", ["linear"], ["zoom"], 4, 0.7, 9, 0.82, MAP_PILL_ZOOM, 1],
+        0.55,
+        1,
       ],
-      "circle-stroke-width": [
-        "case",
-        ["==", ["get", "freshness"], "aging"],
-        ["interpolate", ["linear"], ["zoom"], 4, 0, 9, 1, MAP_PILL_ZOOM, 3],
-        ["interpolate", ["linear"], ["zoom"], 4, 0, 8, 0, 10, 1, MAP_PILL_ZOOM, 2],
-      ],
+      "circle-stroke-width": 1,
       "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
     },
   });
@@ -536,9 +517,8 @@ function installStationOverlays(
     id: "station-cheapest-badge",
     type: "symbol",
     source: "stations",
-    minzoom: MAP_LABEL_MIN_ZOOM,
     maxzoom: MAP_PILL_ZOOM,
-    filter: ["==", ["feature-state", "viewportCheapest"], 1],
+    filter: ["==", ["get", "id"], -1],
     layout: {
       "text-field": "Cheapest",
       "text-size": 9,
@@ -660,6 +640,7 @@ export function StationMap({
   const styleUrlRef = useRef(mapStyleUrl(resolvedDark));
   const stationsDataKeyRef = useRef("");
   const viewportCheapestFeatureRef = useRef<number | null>(null);
+  const stationsDataRetryRef = useRef(false);
   const idleLayerCommitRef = useRef<number | null>(null);
   const pillRemovalTimerRef = useRef<number | null>(null);
   const pillCollisionRafRef = useRef<number | null>(null);
@@ -953,22 +934,17 @@ export function StationMap({
   };
 
   const syncViewportCheapestState = useCallback((map: MapLibreMap) => {
+    if (!map.getLayer("station-cheapest-badge")) return;
     if (showDomPricePills(map.getZoom())) return;
     const inBounds = stationsInMapBounds(stationsRef.current, map.getBounds());
     const nextId = viewportCheapestStationId(inBounds);
-    const prevId = viewportCheapestFeatureRef.current;
-    if (prevId === nextId) return;
+    if (viewportCheapestFeatureRef.current === nextId) return;
     try {
-      if (prevId != null) {
-        map.removeFeatureState({ source: "stations", id: prevId }, "viewportCheapest");
-      }
-      if (nextId != null) {
-        map.setFeatureState({ source: "stations", id: nextId }, { viewportCheapest: 1 });
-      }
+      map.setFilter("station-cheapest-badge", ["==", ["get", "id"], nextId ?? -1]);
+      viewportCheapestFeatureRef.current = nextId;
     } catch {
-      // Style or source reload in progress.
+      // Style reload in progress.
     }
-    viewportCheapestFeatureRef.current = nextId;
   }, []);
 
   const refreshStationData = useCallback(
@@ -984,6 +960,7 @@ export function StationMap({
       const source = getStationsSource(map);
       if (force || key !== stationsDataKeyRef.current) {
         stationsDataKeyRef.current = key;
+        stationsDataRetryRef.current = false;
         viewportCheapestFeatureRef.current = null;
         const nextData = toGeoJson(allStations, thresholds, {
           selectedId: selectedIdRef.current,
@@ -991,18 +968,18 @@ export function StationMap({
         });
         if (source) {
           source.setData(nextData);
+          viewportCheapestFeatureRef.current = null;
           syncViewportCheapestState(map);
           const expected = nextData.features.length;
-          if (expected > 0) {
+          if (expected > 0 && !stationsDataRetryRef.current) {
             const payload = nextData;
             window.requestAnimationFrame(() => {
               const live = mapRef.current;
               if (!live || getStationsSource(live) !== source) return;
               if (geoJsonFeatureCount(live) === 0) {
-                stationsDataKeyRef.current = "";
+                stationsDataRetryRef.current = true;
                 source.setData(payload);
                 syncViewportCheapestState(live);
-                commitMapLayersRef.current(live, true);
               }
             });
           }

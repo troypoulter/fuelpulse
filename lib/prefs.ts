@@ -26,7 +26,7 @@ export type FuelPrefs = {
 };
 
 export const DEFAULT_PREFS: FuelPrefs = {
-  fuelType: "E10",
+  fuelType: "U91",
   tankSize: 50,
   radiusKm: 8,
   consumption: DEFAULT_CONSUMPTION,

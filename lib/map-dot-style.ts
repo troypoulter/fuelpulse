@@ -47,7 +47,7 @@ function dotRadiusStop(labeled: number, muted: number): MapExpr {
   return ["case", FRESH_CHEAP_TONE, ["*", CHEAP_DOT_RADIUS_MULTIPLIER, base], base];
 }
 
-function dotStrokeStop(cheapWidth: number): MapExpr {
+function dotStrokeStop(cheapWidth: number, midWidth: number): MapExpr {
   return [
     "case",
     ["boolean", ["feature-state", "hasPill"], false],
@@ -56,6 +56,26 @@ function dotStrokeStop(cheapWidth: number): MapExpr {
     cheapWidth,
     ["==", ["get", "tone"], "high"],
     0,
+    midWidth,
+  ];
+}
+
+function dotOpacityStop(broadView: boolean): MapExpr {
+  const unlabeled = broadView ? 1 : 0.42;
+  const closed = broadView ? 1 : 0.45;
+  const stale = broadView ? 1 : 0.55;
+  return [
+    "case",
+    ["boolean", ["feature-state", "hasPill"], false],
+    0,
+    ["!", ["boolean", ["feature-state", "labeled"], true]],
+    unlabeled,
+    ["==", ["get", "closed"], 1],
+    closed,
+    ["==", ["get", "freshness"], "stale"],
+    stale,
+    ["==", ["get", "freshness"], "expired"],
+    stale,
     1,
   ];
 }
@@ -65,8 +85,10 @@ export function unclusteredCircleRadiusPaint(pillZoom: number): MapExpr {
     "interpolate",
     ["linear"],
     ["zoom"],
+    3,
+    dotRadiusStop(3.5, 2.6),
     4,
-    dotRadiusStop(2.5, 1.8),
+    dotRadiusStop(4, 3),
     6,
     dotRadiusStop(3, 2.2),
     9,
@@ -83,13 +105,27 @@ export function unclusteredCircleStrokeWidthPaint(): MapExpr {
     "interpolate",
     ["linear"],
     ["zoom"],
+    3,
+    dotStrokeStop(0.35, 0.45),
     4,
-    dotStrokeStop(0.5),
+    dotStrokeStop(0.4, 0.55),
     7,
-    dotStrokeStop(1),
+    dotStrokeStop(1, 1),
     8,
-    dotStrokeStop(2),
+    dotStrokeStop(2, 1),
     14,
-    dotStrokeStop(2),
+    dotStrokeStop(2, 1),
+  ];
+}
+
+export function unclusteredCircleOpacityPaint(): MapExpr {
+  return [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    3,
+    dotOpacityStop(true),
+    6,
+    dotOpacityStop(false),
   ];
 }

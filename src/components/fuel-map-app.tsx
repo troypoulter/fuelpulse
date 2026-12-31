@@ -92,6 +92,7 @@ import { ShareLinkButton } from "@/src/components/share-link-button";
 import {
   DEFAULT_APP_URL_STATE,
   filtersFromUrlState,
+  resolveVisitorFuel,
   urlStateHasViewport,
   appUrlStateFromRuntime,
   serializeAppUrlSearch,
@@ -277,11 +278,19 @@ export function FuelMapApp({
 
   useLayoutEffect(() => {
     const stored = readPrefs();
+    const urlSearch =
+      typeof window !== "undefined"
+        ? (Object.fromEntries(new URLSearchParams(window.location.search)) as Record<
+            string,
+            unknown
+          >)
+        : {};
+    const resolvedFuel = resolveVisitorFuel(urlSearch, stored.fuelType);
     const urlFilters = filtersFromUrlState(urlState);
     const hasUrlFilters = urlFilters.brands.length > 0 || urlFilters.openNow || urlFilters.only24h;
     const mergedPrefs: FuelPrefs = {
       ...stored,
-      fuelType: urlState.fuel,
+      fuelType: resolvedFuel,
       tankSize: urlState.tank,
       consumption: urlState.eff,
       sortBy: urlState.sort,
@@ -300,6 +309,7 @@ export function FuelMapApp({
       discounts: mergedPrefs.discounts,
     });
     setPrefs(mergedPrefs);
+    setFuelType(resolvedFuel);
     if (!viewportFromUrl) {
       if (stored.lastLat != null) {
         setLat(stored.lastLat);
@@ -335,7 +345,7 @@ export function FuelMapApp({
     }
     seedSerialized({
       tab: urlState.tab,
-      fuelType: urlState.fuel,
+      fuelType: resolvedFuel,
       stationId: urlState.station ?? null,
       lat: urlState.lat ?? originLat,
       lng: urlState.lng ?? originLng,
@@ -1022,7 +1032,7 @@ export function FuelMapApp({
   const switchFuel = () => {
     const index = MAP_FUEL_PILLS.findIndex((code) => code === fuelType);
     const next =
-      MAP_FUEL_PILLS[(index + 1 + MAP_FUEL_PILLS.length) % MAP_FUEL_PILLS.length] ?? "E10";
+      MAP_FUEL_PILLS[(index + 1 + MAP_FUEL_PILLS.length) % MAP_FUEL_PILLS.length] ?? "U91";
     setFuelType(next);
     setPrefs(writePrefs({ fuelType: next }));
   };

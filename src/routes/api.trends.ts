@@ -34,8 +34,8 @@ export const Route = createFileRoute("/api/trends")({
           if (stateParam && !state) {
             return snapshotBadRequestResponse(`Unknown state: ${stateParam}`);
           }
-          const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "E10").toUpperCase();
-          const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "E10";
+          const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "U91").toUpperCase();
+          const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "U91";
           if (url.searchParams.get("regions") === "1") {
             const keys = await listHistoryRegionKeys(fuelType);
             const regions = historyRegionOptions(keys).map((region) => ({

@@ -4,6 +4,7 @@ import {
   mapDotSortKey,
   priceRange,
   priceSpread01,
+  unclusteredCircleOpacityPaint,
   unclusteredCircleRadiusPaint,
   unclusteredCircleStrokeWidthPaint,
 } from "../lib/map-dot-style";
@@ -39,6 +40,11 @@ describe("map dot price emphasis", () => {
     const stroke = unclusteredCircleStrokeWidthPaint();
     expect(stroke[0]).toBe("interpolate");
     expect(stroke[2]).toEqual(["zoom"]);
-    expect(JSON.stringify(stroke)).toContain("0.5");
+    expect(JSON.stringify(stroke)).toContain("0.4");
+
+    const opacity = unclusteredCircleOpacityPaint();
+    expect(opacity[0]).toBe("interpolate");
+    expect(opacity[2]).toEqual(["zoom"]);
+    expect(radius).toContain(4);
   });
 });

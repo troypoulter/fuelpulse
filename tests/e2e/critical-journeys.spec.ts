@@ -14,7 +14,7 @@ test.describe("FuelPulse critical journeys", () => {
   test("map-first load shows pins, list toggle, and fuel filter pill", async ({ page }) => {
     await page.goto("/");
     await waitForApp(page);
-    await expect(page.getByTestId("filter-pill-fuel")).toContainText("E10");
+    await expect(page.getByTestId("filter-pill-fuel")).toContainText("U91");
     await expect(page.getByTestId("cheapest-nearby")).toBeVisible();
     await expect(page.locator(".fuel-price-pill").first()).toBeVisible({
       timeout: 20_000,

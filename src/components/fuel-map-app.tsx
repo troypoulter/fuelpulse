@@ -87,7 +87,7 @@ import {
   summariseHistory,
   type PriceVerdict,
 } from "@/lib/verdict";
-import { CycleSparkline } from "@/src/components/cycle-sparkline";
+import { PriceCycleChart } from "@/src/components/price-cycle-chart";
 import { ShareLinkButton } from "@/src/components/share-link-button";
 import {
   DEFAULT_APP_URL_STATE,
@@ -1607,27 +1607,37 @@ export function FuelMapApp({
                           testId="cheapest-tomorrow-price"
                         />
                       ) : null}
-                      <button
-                        type="button"
-                        data-testid="open-cycle-bar"
-                        className="mt-1 w-full rounded-xl text-left"
-                        onClick={() => {
-                          setTab("trends");
-                        }}
-                      >
-                        <div className="mb-1 flex items-center justify-between gap-2">
+                      <div className="mt-1">
+                        <button
+                          type="button"
+                          data-testid="open-cycle-bar"
+                          className="mb-1 flex w-full items-center justify-between gap-2 rounded-xl text-left"
+                          onClick={() => {
+                            setTab("trends");
+                          }}
+                        >
                           <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                             {trendsRange}d cycle · {historyLabel}
                           </p>
                           <p className="text-[11px] text-muted-foreground">
-                            {cheapestVerdict?.fillHint ?? "Tap for history"}
+                            {cheapestVerdict?.fillHint ?? "Open trends"}
                           </p>
-                        </div>
-                        <CycleSparkline series={historySeries} cheapestPrice={cheapestNet} />
+                        </button>
+                        {historySeries.length > 0 ? (
+                          <div data-testid="cheapest-cycle-chart" className="price-cycle-swap">
+                            <PriceCycleChart series={historySeries} days={trendsRange} compact />
+                          </div>
+                        ) : (
+                          <div
+                            data-testid="cheapest-cycle-chart"
+                            className="h-[196px] w-full rounded-2xl border border-border/80 bg-muted/60"
+                            aria-hidden
+                          />
+                        )}
                         <p className="mt-1 text-center text-[11px] text-muted-foreground">
                           {freshness}
                         </p>
-                      </button>
+                      </div>
                     </div>
                   ) : null}
                 </div>

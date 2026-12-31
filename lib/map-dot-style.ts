@@ -1,7 +1,13 @@
 import type { ExpressionSpecification } from "maplibre-gl";
 
-/** Softer map-dot colour for dear stations (pills stay brighter at z11+). */
-export const MAP_DOT_HIGH_COLOR = "#b45309";
+/** Map dot colour for dear stations (pills stay brighter at z11+). */
+export const MAP_DOT_HIGH_COLOR = "#d97706";
+
+/** Saturated green for cheap stations on the map. */
+export const MAP_DOT_CHEAP_COLOR = "#10b981";
+
+/** Fresh cheap dots draw ~40% larger so green reads without shrinking other stations. */
+export const CHEAP_DOT_RADIUS_MULTIPLIER = 1.4;
 
 type MapExpr = ExpressionSpecification;
 
@@ -30,29 +36,15 @@ export function mapDotSortKey(options: { pinPriority: number; price: number }): 
 }
 
 /** MapLibre requires ["zoom"] only inside a top-level interpolate/step. */
-const DOT_RADIUS_PRICE_SCALE: MapExpr = [
-  "case",
-  ["==", ["get", "freshness"], "stale"],
-  0.62,
-  ["==", ["get", "freshness"], "expired"],
-  0.62,
-  ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-];
-
 const FRESH_CHEAP_TONE: MapExpr = [
   "all",
   ["==", ["get", "tone"], "cheap"],
   ["!", ["in", ["get", "freshness"], ["literal", ["stale", "expired"]]]],
 ];
 
-function dotRadiusStop(labeled: number, muted: number, minCheapRadius?: number): MapExpr {
-  const scaled: MapExpr = [
-    "*",
-    DOT_RADIUS_PRICE_SCALE,
-    ["case", ["boolean", ["feature-state", "labeled"], true], labeled, muted],
-  ];
-  if (minCheapRadius == null) return scaled;
-  return ["case", FRESH_CHEAP_TONE, ["max", minCheapRadius, scaled], scaled];
+function dotRadiusStop(labeled: number, muted: number): MapExpr {
+  const base: MapExpr = ["case", ["boolean", ["feature-state", "labeled"], true], labeled, muted];
+  return ["case", FRESH_CHEAP_TONE, ["*", CHEAP_DOT_RADIUS_MULTIPLIER, base], base];
 }
 
 function dotStrokeStop(cheapWidth: number): MapExpr {
@@ -68,21 +60,15 @@ function dotStrokeStop(cheapWidth: number): MapExpr {
   ];
 }
 
-/** Below z8, cheap dots stay large enough that green reads over a thin halo. */
-export const UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM = 3.5;
-
 export function unclusteredCircleRadiusPaint(pillZoom: number): MapExpr {
-  const min = UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM;
   return [
     "interpolate",
     ["linear"],
     ["zoom"],
     4,
-    dotRadiusStop(2.5, 1.8, min),
+    dotRadiusStop(2.5, 1.8),
     6,
-    dotRadiusStop(3, 2.2, min),
-    7,
-    dotRadiusStop(3.2, 2.3, min),
+    dotRadiusStop(3, 2.2),
     9,
     dotRadiusStop(5, 3.2),
     pillZoom,

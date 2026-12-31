@@ -616,23 +616,6 @@
   background-repeat: no-repeat;
 }
 
-.cycle-sparkline-line {
-  stroke: var(--chart-line);
-}
-
-.cycle-sparkline-now-glow {
-  fill: var(--chart-today);
-  opacity: 0.28;
-}
-
-.cycle-sparkline-now {
-  fill: var(--chart-today);
-}
-
-.cycle-sparkline-cheap {
-  fill: #059669;
-}
-
 .fuel-chip-row {
   overflow-x: auto;
   overscroll-behavior-x: contain;

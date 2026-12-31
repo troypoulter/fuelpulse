@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mapDotSortKey, priceRange, priceSpread01 } from "../lib/map-dot-style";
+import {
+  mapDotSortKey,
+  priceRange,
+  priceSpread01,
+  UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM,
+  unclusteredCircleRadiusPaint,
+  unclusteredCircleStrokeWidthPaint,
+} from "../lib/map-dot-style";
+import { MAP_PILL_ZOOM } from "../lib/map-marker-zoom";
 
 describe("map dot price emphasis", () => {
   it("normalizes price spread between min and max", () => {
@@ -18,5 +26,18 @@ describe("map dot price emphasis", () => {
     const dear = mapDotSortKey({ pinPriority: 1, price: 205 });
     expect(cheap).toBeGreaterThan(dear);
     expect(mapDotSortKey({ pinPriority: 3, price: 205 })).toBeGreaterThan(cheap);
+  });
+
+  it("keeps zoom interpolate top-level and floors cheap radius at low zoom", () => {
+    const radius = unclusteredCircleRadiusPaint(MAP_PILL_ZOOM);
+    expect(radius[0]).toBe("interpolate");
+    expect(radius[2]).toEqual(["zoom"]);
+    const z6Stop = radius[8];
+    expect(JSON.stringify(z6Stop)).toContain(String(UNCLUSTERED_MIN_CHEAP_RADIUS_LOW_ZOOM));
+
+    const stroke = unclusteredCircleStrokeWidthPaint();
+    expect(stroke[0]).toBe("interpolate");
+    expect(stroke[2]).toEqual(["zoom"]);
+    expect(JSON.stringify(stroke)).toContain("0.5");
   });
 });

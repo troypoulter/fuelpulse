@@ -11,7 +11,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
-import { MAP_DOT_HIGH_COLOR, mapDotSortKey, priceRange, priceSpread01 } from "@/lib/map-dot-style";
+import {
+  MAP_DOT_HIGH_COLOR,
+  mapDotSortKey,
+  priceRange,
+  priceSpread01,
+  unclusteredCircleRadiusPaint,
+  unclusteredCircleStrokeWidthPaint,
+} from "@/lib/map-dot-style";
 import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
 import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
 import { mapPinFreshnessClass } from "@/lib/home-display";
@@ -471,76 +478,7 @@ function installStationOverlays(
       "circle-sort-key": ["get", "dotSortKey"],
     },
     paint: {
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        4,
-        [
-          "*",
-          [
-            "case",
-            ["==", ["get", "freshness"], "stale"],
-            0.62,
-            ["==", ["get", "freshness"], "expired"],
-            0.62,
-            ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-          ],
-          ["case", ["boolean", ["feature-state", "labeled"], true], 2.5, 1.8],
-        ],
-        6,
-        [
-          "*",
-          [
-            "case",
-            ["==", ["get", "freshness"], "stale"],
-            0.62,
-            ["==", ["get", "freshness"], "expired"],
-            0.62,
-            ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-          ],
-          ["case", ["boolean", ["feature-state", "labeled"], true], 3, 2.2],
-        ],
-        9,
-        [
-          "*",
-          [
-            "case",
-            ["==", ["get", "freshness"], "stale"],
-            0.62,
-            ["==", ["get", "freshness"], "expired"],
-            0.62,
-            ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-          ],
-          ["case", ["boolean", ["feature-state", "labeled"], true], 5, 3.2],
-        ],
-        MAP_PILL_ZOOM,
-        [
-          "*",
-          [
-            "case",
-            ["==", ["get", "freshness"], "stale"],
-            0.62,
-            ["==", ["get", "freshness"], "expired"],
-            0.62,
-            ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-          ],
-          ["case", ["boolean", ["feature-state", "labeled"], true], 8, 4.5],
-        ],
-        14,
-        [
-          "*",
-          [
-            "case",
-            ["==", ["get", "freshness"], "stale"],
-            0.62,
-            ["==", ["get", "freshness"], "expired"],
-            0.62,
-            ["+", 0.52, ["*", 0.48, ["-", 1, ["coalesce", ["get", "priceSpread"], 0.5]]]],
-          ],
-          ["case", ["boolean", ["feature-state", "labeled"], true], 8, 5],
-        ],
-      ],
+      "circle-radius": unclusteredCircleRadiusPaint(MAP_PILL_ZOOM),
       "circle-color": [
         "case",
         ["==", ["get", "freshness"], "stale"],
@@ -567,16 +505,7 @@ function installStationOverlays(
         ["interpolate", ["linear"], ["get", "priceSpread"], 0, 1, 1, 0.88],
         ["interpolate", ["linear"], ["get", "priceSpread"], 0, 0.92, 1, 0.62],
       ],
-      "circle-stroke-width": [
-        "case",
-        ["boolean", ["feature-state", "hasPill"], false],
-        0,
-        ["==", ["get", "tone"], "cheap"],
-        2,
-        ["==", ["get", "tone"], "high"],
-        0,
-        1,
-      ],
+      "circle-stroke-width": unclusteredCircleStrokeWidthPaint(),
       "circle-stroke-color": [
         "case",
         ["==", ["get", "tone"], "cheap"],

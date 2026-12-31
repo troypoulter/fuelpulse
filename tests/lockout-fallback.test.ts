@@ -131,7 +131,7 @@ describe("lockout fallback", () => {
 
   it("uses long-lived CDN cache headers for successful snapshots", async () => {
     const snapshot = await import("../lib/snapshot");
-    expect(snapshot.SNAPSHOT_CACHE_CONTROL).toContain("s-maxage=86400");
+    expect(snapshot.SNAPSHOT_CACHE_CONTROL).toContain("s-maxage=1200");
     expect(snapshot.SNAPSHOT_CACHE_CONTROL).toContain("stale-while-revalidate=604800");
     expect(snapshot.SNAPSHOT_CACHE_CONTROL).toContain("stale-if-error=2592000");
   });

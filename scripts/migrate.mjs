@@ -75,6 +75,24 @@ export function isWriteBlockedError(error) {
   );
 }
 
+export function isDatabaseUnavailableError(error) {
+  if (isWriteBlockedError(error)) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  return (
+    code === "ETIMEDOUT" ||
+    code === "ECONNREFUSED" ||
+    code === "ENOTFOUND" ||
+    code === "EAI_AGAIN" ||
+    code === "UND_ERR_CONNECT_TIMEOUT" ||
+    /fetch failed|network|timed out|timeout|ECONNRESET|socket hang up|503|502/i.test(message)
+  );
+}
+
+export function shouldSkipUnavailableMigrations(env = process.env) {
+  return env.VERCEL_ENV === "production" || env.MIGRATE_ALLOW_UNAVAILABLE === "1";
+}
+
 function isMissingMigrationsTableError(error) {
   const message = error instanceof Error ? error.message : String(error);
   return /no such table:\s*_migrations/i.test(message);
@@ -90,6 +108,15 @@ export async function readAppliedMigrationsState(client) {
     }
     throw error;
   }
+}
+
+function skipUnavailable(options, error, pendingFiles) {
+  if (!options.skipIfUnavailable || !isDatabaseUnavailableError(error)) {
+    return false;
+  }
+  const list = pendingFiles.length ? pendingFiles.join(", ") : "schema setup";
+  console.warn(`Skipping pending migration(s) (${list}): database unavailable.`);
+  return true;
 }
 
 export function listPendingMigrationFiles(files, applied) {
@@ -110,7 +137,15 @@ export async function runMigrationsOnClient(client, options = {}) {
   await configureSqliteClient(client, databaseUrl);
 
   const files = await listMigrationFiles(migrationsDir);
-  const state = await readAppliedMigrationsState(client);
+  let state;
+  try {
+    state = await readAppliedMigrationsState(client);
+  } catch (error) {
+    if (skipUnavailable(options, error, files)) {
+      return client;
+    }
+    throw error;
+  }
 
   if (state.kind === "ok") {
     const pending = listPendingMigrationFiles(files, state.applied);
@@ -122,9 +157,12 @@ export async function runMigrationsOnClient(client, options = {}) {
   try {
     await executeWithBusyRetry(client, MIGRATIONS_TABLE);
   } catch (error) {
+    const pending =
+      state.kind === "no_table" ? files : listPendingMigrationFiles(files, state.applied);
+    if (skipUnavailable(options, error, pending)) {
+      return client;
+    }
     if (isWriteBlockedError(error)) {
-      const pending =
-        state.kind === "no_table" ? files : listPendingMigrationFiles(files, state.applied);
       throw formatWriteBlockedError(pending);
     }
     throw error;
@@ -144,6 +182,9 @@ export async function runMigrationsOnClient(client, options = {}) {
       try {
         await executeWithBusyRetry(client, statement);
       } catch (error) {
+        if (skipUnavailable(options, error, [fileName])) {
+          return client;
+        }
         if (isWriteBlockedError(error)) {
           throw formatWriteBlockedError([fileName]);
         }
@@ -157,6 +198,9 @@ export async function runMigrationsOnClient(client, options = {}) {
         args: [fileName, new Date().toISOString()],
       });
     } catch (error) {
+      if (skipUnavailable(options, error, [fileName])) {
+        return client;
+      }
       if (isWriteBlockedError(error)) {
         throw formatWriteBlockedError([fileName]);
       }
@@ -184,8 +228,37 @@ export async function runMigrations(options = {}) {
 }
 
 async function main() {
-  await runMigrations();
-  console.log("Database migrations applied successfully.");
+  const skipIfUnavailable = shouldSkipUnavailableMigrations();
+  const timeoutMs = Number(process.env.MIGRATE_TIMEOUT_MS ?? (skipIfUnavailable ? 15_000 : 0));
+
+  let timer;
+  try {
+    const work = runMigrations({ skipIfUnavailable });
+    if (timeoutMs > 0) {
+      await Promise.race([
+        work,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            const error = new Error(`Migration timed out after ${timeoutMs}ms`);
+            error.code = "ETIMEDOUT";
+            reject(error);
+          }, timeoutMs);
+        }),
+      ]);
+    } else {
+      await work;
+    }
+    console.log("Database migration run finished.");
+  } catch (error) {
+    if (skipIfUnavailable && isDatabaseUnavailableError(error)) {
+      console.warn("Skipping migrations: database unavailable.");
+      console.warn(error);
+      process.exit(0);
+    }
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 const isCli = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;

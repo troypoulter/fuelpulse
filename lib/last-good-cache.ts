@@ -11,8 +11,9 @@ export type LastGoodEntry = {
 
 const memory = new Map<string, LastGoodEntry>();
 
-export const PUBLIC_READ_CACHE_CONTROL =
-  "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=2592000";
+export const INGEST_INTERVAL_SECONDS = 20 * 60;
+
+export const PUBLIC_READ_CACHE_CONTROL = `public, max-age=300, s-maxage=${INGEST_INTERVAL_SECONDS}, stale-while-revalidate=604800, stale-if-error=2592000`;
 
 function cacheDir(): string {
   return process.env.LAST_GOOD_CACHE_DIR || join(process.cwd(), ".fuelpulse-last-good");

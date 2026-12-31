@@ -64,6 +64,62 @@ describe("runMigrationsOnClient", () => {
 
     expect(executed).toEqual(["SELECT name FROM _migrations"]);
   });
+
+  it("skips pending work when Turso reads are BLOCKED and skipIfUnavailable is set", async () => {
+    const error = new Error("BLOCKED: SQL read operations are blocked");
+    (error as Error & { code: string }).code = "BLOCKED";
+    const client = {
+      execute: async () => {
+        throw error;
+      },
+      close: async () => {},
+    };
+
+    await expect(
+      runMigrationsOnClient(client as unknown as Client, {
+        databaseUrl: "libsql://example.turso.io",
+        migrationsDir: defaultMigrationsDir,
+        skipIfUnavailable: true,
+      }),
+    ).resolves.toBe(client);
+  });
+
+  it("does not record a migration when writes are BLOCKED mid-apply", async () => {
+    const files = await listMigrationFiles(defaultMigrationsDir);
+    const applied = files.filter((name) => name !== "0007_ensure_hot_path_indexes.sql");
+    const recorded: string[] = [];
+    const blocked = new Error("BLOCKED: SQL write operations are blocked");
+    (blocked as Error & { code: string }).code = "BLOCKED";
+
+    const client = {
+      execute: async (statement: string | { sql: string }) => {
+        const sql = typeof statement === "string" ? statement : statement.sql;
+        if (sql.includes("SELECT name FROM _migrations")) {
+          return { rows: applied.map((name) => ({ name })) };
+        }
+        if (sql.includes("INSERT OR IGNORE INTO _migrations")) {
+          recorded.push(sql);
+          throw blocked;
+        }
+        if (
+          /CREATE INDEX IF NOT EXISTS/i.test(sql) ||
+          /CREATE TABLE IF NOT EXISTS _migrations/i.test(sql)
+        ) {
+          throw blocked;
+        }
+        throw new Error(`Unexpected statement: ${sql}`);
+      },
+      close: async () => {},
+    };
+
+    await runMigrationsOnClient(client as unknown as Client, {
+      databaseUrl: "libsql://example.turso.io",
+      migrationsDir: defaultMigrationsDir,
+      skipIfUnavailable: true,
+    });
+
+    expect(recorded).toEqual([]);
+  });
 });
 
 describe("configureSqliteClient", () => {

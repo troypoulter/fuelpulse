@@ -52,7 +52,7 @@ The app now:
 Schema changes and performance indexes live as SQL files under `lib/db/migrations/`. Add a new file with a zero-padded prefix (for example `0002_add_column.sql`); files run in sorted order.
 
 - **Local / preview / CI:** run `npm run db:migrate` when you want to apply migrations to your own database (`DATABASE_URL` + optional `DATABASE_AUTH_TOKEN`).
-- **Vercel production:** the build runs `npm run db:migrate` automatically before `npm run build` when `VERCEL_ENV=production` and `DATABASE_URL` is set. A failed migration fails the deploy.
+- **Vercel production:** the build runs `npm run db:migrate` automatically before `npm run build` when `VERCEL_ENV=production` and `DATABASE_URL` is set. If Turso is unreachable or BLOCKED, the migrate step exits without recording pending files and the deploy continues. The next production build applies those files after the block lifts. A migration SQL error still fails the deploy.
 
 Applied migrations are tracked in the `_migrations` table. Migrations are idempotent where possible (for example `CREATE INDEX IF NOT EXISTS` in `0001_search_indexes.sql`).
 

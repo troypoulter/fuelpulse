@@ -43,42 +43,45 @@ async function measureZoom(page, zoom) {
   );
   const jumpIdleMs = Date.now() - t0;
 
-  const layerStats = await page.evaluate(({ expectedZoom }) => {
-    const map = document.querySelector("[data-testid=station-map]").__fuelMap;
-    const actualZoom = map.getZoom();
-    const clusterBadges = document.querySelectorAll(".fuel-cluster-badge").length;
-    let renderedDots = 0;
-    if (actualZoom < 11) {
-      try {
-        renderedDots = map.queryRenderedFeatures(
-          [
-            [60, 220],
-            [200, 400],
-            [320, 600],
-          ],
-          { layers: ["unclustered"] },
-        ).length;
-      } catch {
-        renderedDots = 0;
+  const layerStats = await page.evaluate(
+    ({ expectedZoom }) => {
+      const map = document.querySelector("[data-testid=station-map]").__fuelMap;
+      const actualZoom = map.getZoom();
+      const clusterBadges = document.querySelectorAll(".fuel-cluster-badge").length;
+      let renderedDots = 0;
+      if (actualZoom < 11) {
+        try {
+          renderedDots = map.queryRenderedFeatures(
+            [
+              [60, 220],
+              [200, 400],
+              [320, 600],
+            ],
+            { layers: ["unclustered"] },
+          ).length;
+        } catch {
+          renderedDots = 0;
+        }
       }
-    }
-    const pills = document.querySelectorAll(".fuel-price-pill[data-station-id]").length;
-    const source = map.getSource("stations");
-    let sourceCount = 0;
-    try {
-      sourceCount = source?.serialize?.().data?.features?.length ?? 0;
-    } catch {
-      sourceCount = 0;
-    }
-    return {
-      renderedDots,
-      clusterBadges,
-      pills,
-      sourceCount,
-      zoom: actualZoom,
-      zoomOk: Math.abs(actualZoom - expectedZoom) < 0.05,
-    };
-  }, { expectedZoom: zoom });
+      const pills = document.querySelectorAll(".fuel-price-pill[data-station-id]").length;
+      const source = map.getSource("stations");
+      let sourceCount = 0;
+      try {
+        sourceCount = source?.serialize?.().data?.features?.length ?? 0;
+      } catch {
+        sourceCount = 0;
+      }
+      return {
+        renderedDots,
+        clusterBadges,
+        pills,
+        sourceCount,
+        zoom: actualZoom,
+        zoomOk: Math.abs(actualZoom - expectedZoom) < 0.05,
+      };
+    },
+    { expectedZoom: zoom },
+  );
 
   const panT0 = Date.now();
   const panPerf = await page.evaluate(

@@ -502,17 +502,7 @@ function installStationOverlays(
       "circle-stroke-width": [
         "case",
         ["==", ["get", "freshness"], "aging"],
-        [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          4,
-          0,
-          9,
-          1,
-          MAP_PILL_ZOOM,
-          3,
-        ],
+        ["interpolate", ["linear"], ["zoom"], 4, 0, 9, 1, MAP_PILL_ZOOM, 3],
         ["interpolate", ["linear"], ["zoom"], 4, 0, 8, 0, 10, 1, MAP_PILL_ZOOM, 2],
       ],
       "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
@@ -979,61 +969,64 @@ export function StationMap({
     viewportCheapestFeatureRef.current = nextId;
   }, []);
 
-  const refreshStationData = useCallback((map: MapLibreMap, force = false) => {
-    const allStations = stationsRef.current;
-    const key = [
-      stationsDataKey(allStations),
-      selectedIdRef.current ?? "",
-      cheapestIdRef.current ?? "",
-    ].join(":");
-    const prices = allStations.map((station) => station.price);
-    const thresholds = priceToneThresholds(prices);
-    const source = getStationsSource(map);
-    if (force || key !== stationsDataKeyRef.current) {
-      stationsDataKeyRef.current = key;
-      viewportCheapestFeatureRef.current = null;
-      const nextData = toGeoJson(allStations, thresholds, {
-        selectedId: selectedIdRef.current,
-        cheapestId: cheapestIdRef.current,
-      });
-      if (source) {
-        source.setData(nextData);
-        syncViewportCheapestState(map);
-        const expected = nextData.features.length;
-        if (expected > 0) {
-          const payload = nextData;
-          window.requestAnimationFrame(() => {
-            const live = mapRef.current;
-            if (!live || getStationsSource(live) !== source) return;
-            if (geoJsonFeatureCount(live) === 0) {
-              stationsDataKeyRef.current = "";
-              source.setData(payload);
-              syncViewportCheapestState(live);
-              commitMapLayersRef.current(live, true);
-            }
-          });
+  const refreshStationData = useCallback(
+    (map: MapLibreMap, force = false) => {
+      const allStations = stationsRef.current;
+      const key = [
+        stationsDataKey(allStations),
+        selectedIdRef.current ?? "",
+        cheapestIdRef.current ?? "",
+      ].join(":");
+      const prices = allStations.map((station) => station.price);
+      const thresholds = priceToneThresholds(prices);
+      const source = getStationsSource(map);
+      if (force || key !== stationsDataKeyRef.current) {
+        stationsDataKeyRef.current = key;
+        viewportCheapestFeatureRef.current = null;
+        const nextData = toGeoJson(allStations, thresholds, {
+          selectedId: selectedIdRef.current,
+          cheapestId: cheapestIdRef.current,
+        });
+        if (source) {
+          source.setData(nextData);
+          syncViewportCheapestState(map);
+          const expected = nextData.features.length;
+          if (expected > 0) {
+            const payload = nextData;
+            window.requestAnimationFrame(() => {
+              const live = mapRef.current;
+              if (!live || getStationsSource(live) !== source) return;
+              if (geoJsonFeatureCount(live) === 0) {
+                stationsDataKeyRef.current = "";
+                source.setData(payload);
+                syncViewportCheapestState(live);
+                commitMapLayersRef.current(live, true);
+              }
+            });
+          }
         }
       }
-    }
-    const originKey = `${originRef.current.lat.toFixed(5)}:${originRef.current.lng.toFixed(5)}:${darkRef.current ? "d" : "l"}`;
-    if (originKey !== appliedOriginKeyRef.current) {
-      appliedOriginKeyRef.current = originKey;
-      const originSource = map.getSource("origin") as GeoJSONSource | undefined;
-      originSource?.setData({
-        type: "FeatureCollection",
-        features: [
-          {
-            type: "Feature",
-            geometry: {
-              type: "Point",
-              coordinates: [originRef.current.lng, originRef.current.lat],
+      const originKey = `${originRef.current.lat.toFixed(5)}:${originRef.current.lng.toFixed(5)}:${darkRef.current ? "d" : "l"}`;
+      if (originKey !== appliedOriginKeyRef.current) {
+        appliedOriginKeyRef.current = originKey;
+        const originSource = map.getSource("origin") as GeoJSONSource | undefined;
+        originSource?.setData({
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [originRef.current.lng, originRef.current.lat],
+              },
+              properties: {},
             },
-            properties: {},
-          },
-        ],
-      });
-    }
-  }, [syncViewportCheapestState]);
+          ],
+        });
+      }
+    },
+    [syncViewportCheapestState],
+  );
 
   const commitMapLayers = useCallback(
     (map: MapLibreMap, force = false) => {

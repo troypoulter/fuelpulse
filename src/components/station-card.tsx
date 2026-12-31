@@ -14,6 +14,7 @@ import { brandLabel, formatStationAddress, formatStationName } from "@/lib/brand
 import { extraDetourKm, formatNearbyTankSavings, stationFuelFreshness } from "@/lib/home-display";
 import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 import { appSearch } from "@/lib/url-state";
+import { StationDataSource } from "@/src/components/station-data-source";
 
 export const StationCard = ({
   station,
@@ -132,6 +133,7 @@ export const StationCard = ({
             state={station.state}
             compact
           />
+          <StationDataSource state={station.state} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">

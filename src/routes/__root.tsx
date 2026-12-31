@@ -104,6 +104,8 @@ function RootComponent() {
     }),
   });
   const analyticsPage = pathname === "/analytics";
+  const attributionsPage = pathname === "/attributions";
+  const simpleSubpage = analyticsPage || attributionsPage;
 
   return (
     <RootDocument>
@@ -114,16 +116,33 @@ function RootComponent() {
             : "relative flex min-h-dvh flex-col bg-background text-foreground"
         }
       >
-        {analyticsPage ? (
+        {simpleSubpage ? (
           <SimplePageMain>
-            <Link
-              to="/"
-              search={appSearch()}
-              className="mb-4 inline-flex min-h-11 items-center text-sm font-medium"
-            >
-              <ArrowLeft className="mr-1 h-4 w-4" />
-              Back to map
-            </Link>
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                to="/"
+                search={appSearch()}
+                className="inline-flex min-h-11 items-center text-sm font-medium"
+              >
+                <ArrowLeft className="mr-1 h-4 w-4" />
+                Back to map
+              </Link>
+              {analyticsPage ? (
+                <Link
+                  to="/attributions"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-2 hover:underline"
+                >
+                  Data sources
+                </Link>
+              ) : (
+                <Link
+                  to="/analytics"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-2 hover:underline"
+                >
+                  Analytics
+                </Link>
+              )}
+            </div>
             <Outlet />
             <p className="mt-8 text-center text-[11px] text-muted-foreground">
               Build {commitSha.slice(0, 7)}
@@ -147,7 +166,7 @@ function RootComponent() {
           }}
         >
           <OfflineBanner />
-          {mapFirst || analyticsPage ? null : <InstallPrompt />}
+          {mapFirst || simpleSubpage ? null : <InstallPrompt />}
         </div>
         {mapFirst ? (
           <div

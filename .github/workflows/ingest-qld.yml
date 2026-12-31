@@ -1,4 +1,4 @@
-name: Ingest QLD (FPDAPI)
+name: Ingest QLD
 
 on:
   schedule:
@@ -12,15 +12,15 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     steps:
-      - name: Ingest QLD prices
+      - name: Ingest Queensland prices
         env:
           RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
         run: |
           if [ -z "$RECONCILE_API_TOKEN" ]; then
-            echo "Skipping QLD/SA/NT ingest: secrets.RECONCILE_API_TOKEN is not set on this repository or fork."
+            echo "Skipping QLD ingest: secrets.RECONCILE_API_TOKEN is not set on this repository or fork."
             exit 0
           fi
           curl --fail --show-error --silent \
-            -X POST "https://fuelpulse.troypoulter.com/api/ingest?provider=qld_sa_nt" \
+            -X POST "https://fuelpulse.troypoulter.com/api/ingest?provider=qld" \
             -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
             -H "Accept: application/json"

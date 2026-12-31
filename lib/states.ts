@@ -2,8 +2,8 @@ export const AU_STATES = ["NSW", "ACT", "TAS", "WA", "VIC", "QLD", "SA", "NT"] a
 
 export type AuState = (typeof AU_STATES)[number];
 
-export const ACTIVE_STATES: AuState[] = ["NSW", "ACT", "TAS", "WA", "QLD"];
-export const UPCOMING_STATES: AuState[] = ["VIC", "SA", "NT"];
+export const ACTIVE_STATES: AuState[] = ["NSW", "ACT", "TAS", "WA", "QLD", "SA"];
+export const UPCOMING_STATES: AuState[] = ["VIC", "NT"];
 
 export const STATE_NEIGHBOURS: Record<AuState, AuState[]> = {
   NSW: ["ACT", "VIC", "QLD"],

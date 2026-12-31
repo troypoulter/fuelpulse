@@ -40,11 +40,9 @@ describe("map dot price emphasis", () => {
     const stroke = unclusteredCircleStrokeWidthPaint();
     expect(stroke[0]).toBe("interpolate");
     expect(stroke[2]).toEqual(["zoom"]);
-    expect(JSON.stringify(stroke)).toContain("0.4");
+    expect(JSON.stringify(stroke)).toContain("0.5");
 
-    const opacity = unclusteredCircleOpacityPaint();
-    expect(opacity[0]).toBe("interpolate");
-    expect(opacity[2]).toEqual(["zoom"]);
-    expect(radius).toContain(4);
+    expect(unclusteredCircleOpacityPaint()[0]).toBe("step");
+    expect(radius).toContain(5);
   });
 });

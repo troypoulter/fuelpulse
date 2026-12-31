@@ -183,6 +183,45 @@ describe("lockout fallback", () => {
     }
   });
 
+  it("does not serve the example database in production when last-good is empty", async () => {
+    const snapshot = await import("../lib/snapshot");
+    const trends = await import("../lib/trends");
+    const dbModule = await import("../lib/db");
+    const lastGood = await import("../lib/last-good-cache");
+    const coldDir = await mkdtemp(join(tmpdir(), "fuelpulse-prod-lockout-"));
+    const previousEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    process.env.LAST_GOOD_CACHE_DIR = coldDir;
+    lastGood.resetLastGoodMemory();
+    trends.resetTrendsCache();
+
+    const original = dbModule.client.execute.bind(dbModule.client);
+    dbModule.client.execute = (async () => {
+      const error = new Error("BLOCKED: monthly rows read limit exceeded");
+      (error as Error & { code: string }).code = "BLOCKED";
+      throw error;
+    }) as typeof dbModule.client.execute;
+
+    try {
+      await expect(snapshot.getStateSnapshot("NSW")).rejects.toThrow();
+      await expect(snapshot.getSnapshotManifest()).rejects.toThrow();
+      await expect(
+        trends.getPriceTrends({
+          state: "NSW",
+          fuelType: "E10",
+          days: 90,
+          region: "sydney",
+        }),
+      ).rejects.toThrow();
+    } finally {
+      dbModule.client.execute = original;
+      process.env.LAST_GOOD_CACHE_DIR = cacheDir;
+      if (previousEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = previousEnv;
+      await rm(coldDir, { recursive: true, force: true });
+    }
+  });
+
   it("uses long-lived CDN cache headers for successful snapshots", async () => {
     const snapshot = await import("../lib/snapshot");
     expect(snapshot.SNAPSHOT_CACHE_CONTROL).toContain("s-maxage=1200");

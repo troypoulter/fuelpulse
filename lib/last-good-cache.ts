@@ -1,3 +1,4 @@
+import { get, put } from "@vercel/blob";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -10,6 +11,7 @@ export type LastGoodEntry = {
 };
 
 const memory = new Map<string, LastGoodEntry>();
+const blobEtags = new Map<string, string>();
 
 export const INGEST_INTERVAL_SECONDS = 20 * 60;
 
@@ -33,34 +35,44 @@ function isUsable(entry: LastGoodEntry | null | undefined): entry is LastGoodEnt
   return Boolean(entry && entry.payloadJson && entry.stationCount > 0);
 }
 
+function blobConfigured(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+function blobWritesEnabled(): boolean {
+  return blobConfigured() && process.env.VERCEL_ENV === "production";
+}
+
 async function readBlob(key: string): Promise<LastGoodEntry | null> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) return null;
+  if (!blobConfigured()) return null;
   try {
-    const response = await fetch(`https://blob.vercel-storage.com/${blobPathForKey(key)}`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const result = await get(blobPathForKey(key), {
+      access: "private",
+      useCache: false,
     });
-    if (!response.ok) return null;
-    const parsed = (await response.json()) as LastGoodEntry;
-    return isUsable(parsed) ? parsed : null;
+    if (!result || result.statusCode !== 200 || !result.stream) return null;
+    const parsed = JSON.parse(await new Response(result.stream).text()) as LastGoodEntry;
+    if (!isUsable(parsed)) return null;
+    blobEtags.set(key, parsed.etag);
+    return parsed;
   } catch {
     return null;
   }
 }
 
 async function writeBlob(entry: LastGoodEntry): Promise<void> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) return;
+  if (!blobWritesEnabled()) return;
+  if (blobEtags.get(entry.key) === entry.etag) return;
   try {
-    await fetch(`https://blob.vercel-storage.com/${blobPathForKey(entry.key)}`, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-        "x-add-random-suffix": "false",
-      },
-      body: JSON.stringify(entry),
+    const existing = await readBlob(entry.key);
+    if (existing?.etag === entry.etag) return;
+    await put(blobPathForKey(entry.key), JSON.stringify(entry), {
+      access: "private",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/json",
     });
+    blobEtags.set(entry.key, entry.etag);
   } catch (error) {
     console.error("Last-good blob write failed", error);
   }
@@ -105,4 +117,5 @@ export async function writeLastGood(entry: LastGoodEntry): Promise<void> {
 
 export function resetLastGoodMemory(): void {
   memory.clear();
+  blobEtags.clear();
 }

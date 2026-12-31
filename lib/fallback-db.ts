@@ -8,6 +8,10 @@ import * as schema from "./db/schema";
 
 const FALLBACK_DB_NAME = "fuelpulse_example.db";
 
+export function exampleFallbackEnabled(): boolean {
+  return process.env.VERCEL_ENV !== "production";
+}
+
 let fallbackDb: ReturnType<typeof drizzle<typeof schema>> | null = null;
 let fallbackPathPromise: Promise<string | null> | null = null;
 
@@ -42,6 +46,7 @@ async function resolveFallbackDbPath(): Promise<string | null> {
 }
 
 export async function getFallbackDb() {
+  if (!exampleFallbackEnabled()) return null;
   if (fallbackDb) return fallbackDb;
   fallbackPathPromise ??= resolveFallbackDbPath();
   const path = await fallbackPathPromise;

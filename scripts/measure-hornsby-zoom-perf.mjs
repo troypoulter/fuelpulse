@@ -81,41 +81,34 @@ async function measureZoom(page, zoom) {
   }, { expectedZoom: zoom });
 
   const panT0 = Date.now();
-  const canvas = page.locator(".maplibregl-canvas");
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error("no canvas");
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  await page.mouse.move(cx + PAN.dx, cy + PAN.dy, { steps: 12 });
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-
-  const panPerf = await page.evaluate(async () => {
-    const frames = [];
-    const start = performance.now();
-    await new Promise((resolve) => {
-      const tick = (now) => {
-        frames.push(now);
-        if (now - start < 500) requestAnimationFrame(tick);
-        else resolve();
+  const panPerf = await page.evaluate(
+    async ({ dx, dy }) => {
+      const map = document.querySelector("[data-testid=station-map]").__fuelMap;
+      const frames = [];
+      const start = performance.now();
+      await new Promise((resolve) => {
+        const tick = (now) => {
+          frames.push(now);
+          if (now - start < 550) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+        map.panBy([dx, dy], { duration: 420 });
+      });
+      const deltas = [];
+      for (let i = 1; i < frames.length; i++) deltas.push(frames[i] - frames[i - 1]);
+      const sorted = [...deltas].sort((a, b) => a - b);
+      const p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : 0;
+      const avg = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
+      return {
+        frameCount: frames.length,
+        avgFrameMs: Math.round(avg * 10) / 10,
+        p95FrameMs: Math.round(p95 * 10) / 10,
+        jankFrames: deltas.filter((d) => d > 32).length,
       };
-      requestAnimationFrame(tick);
-    });
-    const deltas = [];
-    for (let i = 1; i < frames.length; i++) deltas.push(frames[i] - frames[i - 1]);
-    const sorted = [...deltas].sort((a, b) => a - b);
-    const p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : 0;
-    const avg = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
-    const jankFrames = deltas.filter((d) => d > 32).length;
-    return {
-      frameCount: frames.length,
-      avgFrameMs: Math.round(avg * 10) / 10,
-      p95FrameMs: Math.round(p95 * 10) / 10,
-      jankFrames,
-    };
-  });
+    },
+    { dx: PAN.dx, dy: PAN.dy },
+  );
 
   return {
     zoom,

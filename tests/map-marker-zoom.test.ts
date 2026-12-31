@@ -5,6 +5,7 @@ import {
   mapMarkerPresentation,
   showDomPricePills,
   showStationPriceLabels,
+  stationsInMapBounds,
   viewportCheapestStationId,
 } from "@/lib/map-marker-zoom";
 
@@ -21,6 +22,18 @@ describe("map-marker-zoom", () => {
     expect(showStationPriceLabels(MAP_LABEL_MIN_ZOOM)).toBe(true);
     expect(showStationPriceLabels(MAP_PILL_ZOOM - 0.1)).toBe(true);
     expect(showStationPriceLabels(MAP_PILL_ZOOM)).toBe(false);
+  });
+
+  it("filters stations to map bounds", () => {
+    const bounds = {
+      contains: ([lng, lat]: [number, number]) =>
+        lat >= -34 && lat <= -33 && lng >= 150 && lng <= 152,
+    };
+    const rows = [
+      { id: 1, latitude: -33.7, longitude: 151.1, price: 190 },
+      { id: 2, latitude: -35, longitude: 151.1, price: 180 },
+    ];
+    expect(stationsInMapBounds(rows, bounds).map((row) => row.id)).toEqual([1]);
   });
 
   it("picks the cheapest station in the viewport set", () => {

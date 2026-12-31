@@ -22,6 +22,17 @@ export function mapMarkerPresentation(zoom: number): MapMarkerPresentation {
   return showDomPricePills(zoom) ? "pill" : "vector";
 }
 
+export function stationsInMapBounds<
+  T extends { latitude: number; longitude: number },
+>(
+  stations: T[],
+  bounds: { contains: (lngLat: [number, number]) => boolean },
+): T[] {
+  return stations.filter((station) =>
+    bounds.contains([station.longitude, station.latitude]),
+  );
+}
+
 export function viewportCheapestStationId(stations: { id: number; price: number }[]): number | null {
   let best: { id: number; price: number } | null = null;
   for (const station of stations) {

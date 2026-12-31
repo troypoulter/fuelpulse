@@ -43,26 +43,16 @@ async function jumpAndWait(page, zoom) {
   await page.evaluate(
     async ({ zoom: nextZoom, center }) => {
       const map = document.querySelector("[data-testid=station-map]").__fuelMap;
+      map.stop();
       map.jumpTo({ center, zoom: nextZoom, duration: 0 });
-      await new Promise((resolve) => {
-        if (!map.isMoving() && !map.isZooming()) {
-          resolve();
-          return;
-        }
-        map.once("idle", resolve);
-      });
+      await Promise.race([
+        new Promise((resolve) => map.once("idle", resolve)),
+        new Promise((resolve) => setTimeout(resolve, 10_000)),
+      ]);
     },
     { zoom, center: CENTER },
   );
-  await page.waitForFunction(
-    () => {
-      const map = document.querySelector("[data-testid=station-map]")?.__fuelMap;
-      return Boolean(map && map.isStyleLoaded() && !map.isMoving() && !map.isZooming());
-    },
-    undefined,
-    { timeout: 90_000 },
-  );
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1500);
 }
 
 async function run() {

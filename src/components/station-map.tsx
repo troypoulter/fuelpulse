@@ -34,6 +34,7 @@ import {
   MAP_PILL_ZOOM,
   mapMarkerPresentation,
   showDomPricePills,
+  stationsInMapBounds,
   viewportCheapestStationId,
   type MapMarkerPresentation,
 } from "@/lib/map-marker-zoom";
@@ -51,7 +52,6 @@ const MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
 const MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const PILL_FADE_MS = 180;
 const MAX_DOM_MARKERS = 80;
-const MAX_MAP_FEATURES = 900;
 const TEST_PRESERVE_DRAW =
   typeof window !== "undefined" &&
   Boolean((window as Window & { __FUEL_TEST_PRESERVE_DRAW?: boolean }).__FUEL_TEST_PRESERVE_DRAW);
@@ -325,7 +325,6 @@ function toGeoJson(
   options?: {
     selectedId?: number | null;
     cheapestId?: number | null;
-    viewportCheapestId?: number | null;
   },
 ) {
   return {
@@ -333,9 +332,9 @@ function toGeoJson(
     features: stations.map((station) => {
       const selected = station.id === options?.selectedId;
       const cheapest = station.id === options?.cheapestId;
-      const viewportCheapest = station.id === options?.viewportCheapestId;
       return {
         type: "Feature" as const,
+        id: station.id,
         geometry: {
           type: "Point" as const,
           coordinates: [station.longitude, station.latitude],
@@ -347,7 +346,6 @@ function toGeoJson(
           freshness: station.freshnessTier ?? "fresh",
           selected: selected ? 1 : 0,
           cheapest: cheapest ? 1 : 0,
-          viewportCheapest: viewportCheapest ? 1 : 0,
           closed: stationIsClosed(station) ? 1 : 0,
           priority: pinPriority({ selected, cheapest }),
         },
@@ -395,48 +393,6 @@ function stationsDataKey(stations: MapStation[]) {
       0;
   }
   return `${stations.length}:${acc}`;
-}
-
-function stationsForMapView(map: MapLibreMap, stations: MapStation[]) {
-  const bounds = map.getBounds();
-  const south = bounds.getSouth();
-  const north = bounds.getNorth();
-  const west = bounds.getWest();
-  const east = bounds.getEast();
-  const latPad = Math.max(0.04, (north - south) * 0.45);
-  const lngPad = Math.max(0.04, (east - west) * 0.45);
-  const minLat = south - latPad;
-  const maxLat = north + latPad;
-  const minLng = west - lngPad;
-  const maxLng = east + lngPad;
-  const filtered = stations.filter(
-    (station) =>
-      station.latitude >= minLat &&
-      station.latitude <= maxLat &&
-      station.longitude >= minLng &&
-      station.longitude <= maxLng,
-  );
-  if (filtered.length <= MAX_MAP_FEATURES) return filtered;
-  const centre = map.getCenter();
-  return filtered
-    .slice()
-    .sort((left, right) => {
-      const leftDelta = (left.latitude - centre.lat) ** 2 + (left.longitude - centre.lng) ** 2;
-      const rightDelta = (right.latitude - centre.lat) ** 2 + (right.longitude - centre.lng) ** 2;
-      return leftDelta - rightDelta;
-    })
-    .slice(0, MAX_MAP_FEATURES);
-}
-
-function mapBoundsKey(map: MapLibreMap) {
-  const bounds = map.getBounds();
-  return [
-    bounds.getSouth().toFixed(3),
-    bounds.getWest().toFixed(3),
-    bounds.getNorth().toFixed(3),
-    bounds.getEast().toFixed(3),
-    map.getZoom().toFixed(2),
-  ].join(":");
 }
 
 function installStationOverlays(
@@ -515,11 +471,13 @@ function installStationOverlays(
         ["linear"],
         ["zoom"],
         4,
+        2,
+        6,
+        3,
+        9,
         4,
-        8,
-        8,
-        10,
-        14,
+        10.5,
+        12,
         MAP_PILL_ZOOM,
         18,
       ],
@@ -539,9 +497,24 @@ function installStationOverlays(
         0.45,
         ["==", ["get", "freshness"], "expired"],
         0.45,
-        1,
+        ["interpolate", ["linear"], ["zoom"], 4, 0.7, 9, 0.82, MAP_PILL_ZOOM, 1],
       ],
-      "circle-stroke-width": ["case", ["==", ["get", "freshness"], "aging"], 3, 2],
+      "circle-stroke-width": [
+        "case",
+        ["==", ["get", "freshness"], "aging"],
+        [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          4,
+          0,
+          9,
+          1,
+          MAP_PILL_ZOOM,
+          3,
+        ],
+        ["interpolate", ["linear"], ["zoom"], 4, 0, 8, 0, 10, 1, MAP_PILL_ZOOM, 2],
+      ],
       "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
     },
   });
@@ -575,7 +548,7 @@ function installStationOverlays(
     source: "stations",
     minzoom: MAP_LABEL_MIN_ZOOM,
     maxzoom: MAP_PILL_ZOOM,
-    filter: ["==", ["get", "viewportCheapest"], 1],
+    filter: ["==", ["feature-state", "viewportCheapest"], 1],
     layout: {
       "text-field": "Cheapest",
       "text-size": 9,
@@ -696,6 +669,7 @@ export function StationMap({
   const appliedOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   const styleUrlRef = useRef(mapStyleUrl(resolvedDark));
   const stationsDataKeyRef = useRef("");
+  const viewportCheapestFeatureRef = useRef<number | null>(null);
   const idleLayerCommitRef = useRef<number | null>(null);
   const pillRemovalTimerRef = useRef<number | null>(null);
   const pillCollisionRafRef = useRef<number | null>(null);
@@ -986,25 +960,45 @@ export function StationMap({
     }
   };
 
+  const syncViewportCheapestState = useCallback((map: MapLibreMap) => {
+    if (showDomPricePills(map.getZoom())) return;
+    const inBounds = stationsInMapBounds(stationsRef.current, map.getBounds());
+    const nextId = viewportCheapestStationId(inBounds);
+    const prevId = viewportCheapestFeatureRef.current;
+    if (prevId === nextId) return;
+    try {
+      if (prevId != null) {
+        map.removeFeatureState({ source: "stations", id: prevId }, "viewportCheapest");
+      }
+      if (nextId != null) {
+        map.setFeatureState({ source: "stations", id: nextId }, { viewportCheapest: 1 });
+      }
+    } catch {
+      // Style or source reload in progress.
+    }
+    viewportCheapestFeatureRef.current = nextId;
+  }, []);
+
   const refreshStationData = useCallback((map: MapLibreMap, force = false) => {
-    const zoom = map.getZoom();
-    const pillMode = showDomPricePills(zoom);
-    const inView = stationsForMapView(map, stationsRef.current);
-    const stationKey = stationsDataKey(inView);
-    const key = pillMode ? `pill:${stationKey}` : `${mapBoundsKey(map)}|${stationKey}`;
-    const prices = inView.map((station) => station.price);
+    const allStations = stationsRef.current;
+    const key = [
+      stationsDataKey(allStations),
+      selectedIdRef.current ?? "",
+      cheapestIdRef.current ?? "",
+    ].join(":");
+    const prices = allStations.map((station) => station.price);
     const thresholds = priceToneThresholds(prices);
-    const viewportCheapest = viewportCheapestStationId(inView);
     const source = getStationsSource(map);
     if (force || key !== stationsDataKeyRef.current) {
       stationsDataKeyRef.current = key;
-      const nextData = toGeoJson(inView, thresholds, {
+      viewportCheapestFeatureRef.current = null;
+      const nextData = toGeoJson(allStations, thresholds, {
         selectedId: selectedIdRef.current,
         cheapestId: cheapestIdRef.current,
-        viewportCheapestId: viewportCheapest,
       });
       if (source) {
         source.setData(nextData);
+        syncViewportCheapestState(map);
         const expected = nextData.features.length;
         if (expected > 0) {
           const payload = nextData;
@@ -1014,6 +1008,7 @@ export function StationMap({
             if (geoJsonFeatureCount(live) === 0) {
               stationsDataKeyRef.current = "";
               source.setData(payload);
+              syncViewportCheapestState(live);
               commitMapLayersRef.current(live, true);
             }
           });
@@ -1038,7 +1033,7 @@ export function StationMap({
         ],
       });
     }
-  }, []);
+  }, [syncViewportCheapestState]);
 
   const commitMapLayers = useCallback(
     (map: MapLibreMap, force = false) => {
@@ -1072,7 +1067,7 @@ export function StationMap({
         win.__fuelLastCommitMs.total = performance.now() - totalT0;
       }
     },
-    [refreshStationData],
+    [refreshStationData, syncViewportCheapestState],
   );
 
   useEffect(() => {
@@ -1414,6 +1409,7 @@ export function StationMap({
     const onMoveEndInternal = () => {
       const current = mapRef.current;
       if (!current) return;
+      syncViewportCheapestState(current);
       window.requestAnimationFrame(() => {
         const live = mapRef.current;
         if (!live) return;
@@ -1421,6 +1417,8 @@ export function StationMap({
       });
     };
     const onIdle = () => {
+      const current = mapRef.current;
+      if (!current || !showDomPricePills(current.getZoom())) return;
       queueIdleLayerCommit();
     };
     const onDragStart = () => {
@@ -1456,7 +1454,7 @@ export function StationMap({
       map.off("pitch", syncOrientation);
       map.off("dragstart", onDragStart);
     };
-  }, [ready, styleEpoch, queueIdleLayerCommit]);
+  }, [ready, styleEpoch, queueIdleLayerCommit, syncViewportCheapestState]);
 
   if (failed) {
     return (

@@ -31,7 +31,7 @@ async function sampleFrame(page) {
       const pills = document.querySelectorAll(
         ".fuel-price-pill.fuel-price-pill-visible, .fuel-price-pill:not(.fuel-price-pill-leaving)",
       ).length;
-      const clusterBadges = document.querySelectorAll(".fuel-cluster-badge").length;
+      const clusterBadges = 0;
       const host = document.querySelector("[data-testid=station-map]");
       const map = host && "__fuelMap" in host ? host.__fuelMap : null;
       let renderedVector = 0;
@@ -41,7 +41,7 @@ async function sampleFrame(page) {
           for (let y = 80; y < 700; y += 22) {
             for (let x = 40; x < 360; x += 22) {
               renderedVector += map.queryRenderedFeatures([x, y], {
-                layers: ["clusters", "unclustered"],
+                layers: ["unclustered", "station-labels"],
               }).length;
             }
           }

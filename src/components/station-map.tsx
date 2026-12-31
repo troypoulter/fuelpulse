@@ -11,6 +11,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
+import {
+  MAP_DOT_HIGH_COLOR,
+  mapDotSortKey,
+  priceRange,
+  priceSpread01,
+  unclusteredCircleRadiusPaint,
+  unclusteredCircleStrokeWidthPaint,
+} from "@/lib/map-dot-style";
 import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
 import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
 import { mapPinFreshnessClass } from "@/lib/home-display";
@@ -323,6 +331,7 @@ function createPriceMarker(
 function toGeoJson(
   stations: MapStation[],
   thresholds: { q1: number; median: number },
+  spread: { min: number; max: number },
   options?: {
     selectedId?: number | null;
     cheapestId?: number | null;
@@ -333,6 +342,7 @@ function toGeoJson(
     features: stations.map((station) => {
       const selected = station.id === options?.selectedId;
       const cheapest = station.id === options?.cheapestId;
+      const priority = pinPriority({ selected, cheapest });
       return {
         type: "Feature" as const,
         id: station.id,
@@ -344,11 +354,13 @@ function toGeoJson(
           id: station.id,
           price: station.price,
           tone: toneFromThresholds(station.price, thresholds),
+          priceSpread: priceSpread01(station.price, spread.min, spread.max),
           freshness: station.freshnessTier ?? "fresh",
           selected: selected ? 1 : 0,
           cheapest: cheapest ? 1 : 0,
           closed: stationIsClosed(station) ? 1 : 0,
-          priority: pinPriority({ selected, cheapest }),
+          priority,
+          dotSortKey: mapDotSortKey({ pinPriority: priority, price: station.price }),
         },
       };
     }),
@@ -463,48 +475,45 @@ function installStationOverlays(
     type: "circle",
     source: "stations",
     layout: {
-      "circle-sort-key": ["get", "priority"],
+      "circle-sort-key": ["get", "dotSortKey"],
     },
     paint: {
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        4,
-        ["case", ["boolean", ["feature-state", "labeled"], true], 2.5, 1.8],
-        6,
-        ["case", ["boolean", ["feature-state", "labeled"], true], 3, 2.2],
-        9,
-        ["case", ["boolean", ["feature-state", "labeled"], true], 5, 3.2],
-        MAP_PILL_ZOOM,
-        ["case", ["boolean", ["feature-state", "labeled"], true], 8, 4.5],
-        14,
-        ["case", ["boolean", ["feature-state", "labeled"], true], 8, 5],
-      ],
+      "circle-radius": unclusteredCircleRadiusPaint(MAP_PILL_ZOOM),
       "circle-color": [
         "case",
         ["==", ["get", "freshness"], "stale"],
         "#94a3b8",
         ["==", ["get", "freshness"], "expired"],
         "#94a3b8",
-        ["match", ["get", "tone"], "cheap", "#059669", "high", "#d97706", "#475569"],
+        ["match", ["get", "tone"], "cheap", "#059669", "high", MAP_DOT_HIGH_COLOR, "#475569"],
       ],
       "circle-opacity": [
         "case",
         ["boolean", ["feature-state", "hasPill"], false],
         0,
         ["!", ["boolean", ["feature-state", "labeled"], true]],
-        0.42,
+        ["*", 0.42, ["+", 0.5, ["*", 0.5, ["-", 1, ["get", "priceSpread"]]]]],
         ["==", ["get", "closed"], 1],
         0.45,
         ["==", ["get", "freshness"], "stale"],
-        0.55,
+        0.32,
         ["==", ["get", "freshness"], "expired"],
-        0.55,
-        1,
+        0.32,
+        ["==", ["get", "tone"], "high"],
+        ["interpolate", ["linear"], ["get", "priceSpread"], 0, 0.68, 1, 0.38],
+        ["==", ["get", "tone"], "cheap"],
+        ["interpolate", ["linear"], ["get", "priceSpread"], 0, 1, 1, 0.88],
+        ["interpolate", ["linear"], ["get", "priceSpread"], 0, 0.92, 1, 0.62],
       ],
-      "circle-stroke-width": ["case", ["boolean", ["feature-state", "hasPill"], false], 0, 1],
-      "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
+      "circle-stroke-width": unclusteredCircleStrokeWidthPaint(),
+      "circle-stroke-color": [
+        "case",
+        ["==", ["get", "tone"], "cheap"],
+        "#ffffff",
+        ["==", ["get", "freshness"], "aging"],
+        "#f59e0b",
+        "#ffffff",
+      ],
     },
   });
 
@@ -1019,12 +1028,13 @@ export function StationMap({
       ].join(":");
       const prices = allStations.map((station) => station.price);
       const thresholds = priceToneThresholds(prices);
+      const spread = priceRange(prices);
       const source = getStationsSource(map);
       if (force || key !== stationsDataKeyRef.current) {
         stationsDataKeyRef.current = key;
         stationsDataRetryRef.current = false;
         viewportCheapestFeatureRef.current = null;
-        const nextData = toGeoJson(allStations, thresholds, {
+        const nextData = toGeoJson(allStations, thresholds, spread, {
           selectedId: selectedIdRef.current,
           cheapestId: cheapestIdRef.current,
         });

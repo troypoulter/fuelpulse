@@ -24,6 +24,34 @@ test.describe("FuelPulse critical journeys", () => {
       /\/brands\//,
     );
 
+    const zoomedOutDots = await page.evaluate(async () => {
+      const host = document.querySelector('[data-testid="station-map"]') as
+        | (HTMLElement & {
+            __fuelMap?: {
+              getLayer: (id: string) => unknown;
+              jumpTo: (camera: { center: [number, number]; zoom: number }) => void;
+              once: (event: string, handler: () => void) => void;
+              queryRenderedFeatures: (options: { layers: string[] }) => unknown[];
+            };
+          })
+        | null;
+      const map = host?.__fuelMap;
+      if (!map?.getLayer("unclustered")) {
+        return { hasLayer: false, count: 0 };
+      }
+      map.jumpTo({ center: [151.0993, -33.7047], zoom: 9 });
+      await Promise.race([
+        new Promise<void>((resolve) => map.once("idle", resolve)),
+        new Promise<void>((resolve) => setTimeout(resolve, 8_000)),
+      ]);
+      return {
+        hasLayer: Boolean(map.getLayer("unclustered")),
+        count: map.queryRenderedFeatures({ layers: ["unclustered"] }).length,
+      };
+    });
+    expect(zoomedOutDots.hasLayer).toBe(true);
+    expect(zoomedOutDots.count).toBeGreaterThan(0);
+
     await page.getByRole("button", { name: "List" }).click();
     await expect(page.getByTestId("station-card").first()).toBeVisible({
       timeout: 15_000,

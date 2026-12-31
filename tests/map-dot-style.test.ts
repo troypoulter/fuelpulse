@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  mapDotSortKey,
-  priceRange,
-  priceSpread01,
-} from "../lib/map-dot-style";
+import { mapDotSortKey, priceRange, priceSpread01 } from "../lib/map-dot-style";
 
 describe("map dot price emphasis", () => {
   it("normalizes price spread between min and max", () => {

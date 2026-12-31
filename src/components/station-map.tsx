@@ -11,12 +11,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { StationWithPricesAndDistance } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
-import {
-  MAP_DOT_HIGH_COLOR,
-  mapDotSortKey,
-  priceRange,
-  priceSpread01,
-} from "@/lib/map-dot-style";
+import { MAP_DOT_HIGH_COLOR, mapDotSortKey, priceRange, priceSpread01 } from "@/lib/map-dot-style";
 import { priceToneThresholds, toneFromThresholds } from "@/lib/search-local";
 import { brandLogoSrc, formatStationName, resolveBrandId } from "@/lib/brands";
 import { mapPinFreshnessClass } from "@/lib/home-display";
@@ -515,11 +510,7 @@ function installStationOverlays(
         ["boolean", ["feature-state", "hasPill"], false],
         0,
         ["!", ["boolean", ["feature-state", "labeled"], true]],
-        [
-          "*",
-          0.42,
-          ["+", 0.5, ["*", 0.5, ["-", 1, ["get", "priceSpread"]]]],
-        ],
+        ["*", 0.42, ["+", 0.5, ["*", 0.5, ["-", 1, ["get", "priceSpread"]]]]],
         ["==", ["get", "closed"], 1],
         0.45,
         ["==", ["get", "freshness"], "stale"],

@@ -4,7 +4,6 @@ import {
   Marker,
   NavigationControl,
   setWorkerUrl,
-  type ExpressionSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
 } from "maplibre-gl";
@@ -31,11 +30,11 @@ import {
   stationPointNeedsReveal,
 } from "@/lib/map-camera";
 import {
-  MAP_CLUSTER_MAX_ZOOM,
+  MAP_LABEL_MIN_ZOOM,
   MAP_PILL_ZOOM,
   mapMarkerPresentation,
   showDomPricePills,
-  showVectorStationMarkers,
+  viewportCheapestStationId,
   type MapMarkerPresentation,
 } from "@/lib/map-marker-zoom";
 import { scheduleNeighborZoomTileWarmup } from "@/lib/map-tile-warmup";
@@ -164,12 +163,6 @@ type MarkerRecord = {
   name: string;
   freshnessTier: FuelFreshnessTier | "";
   closed: boolean;
-};
-
-type ClusterMarkerRecord = {
-  marker: Marker;
-  element: HTMLButtonElement;
-  clusterId: number;
 };
 
 function getStationsSource(map: MapLibreMap): GeoJSONSource | null {
@@ -329,13 +322,18 @@ function createPriceMarker(
 function toGeoJson(
   stations: MapStation[],
   thresholds: { q1: number; median: number },
-  options?: { selectedId?: number | null; cheapestId?: number | null },
+  options?: {
+    selectedId?: number | null;
+    cheapestId?: number | null;
+    viewportCheapestId?: number | null;
+  },
 ) {
   return {
     type: "FeatureCollection" as const,
     features: stations.map((station) => {
       const selected = station.id === options?.selectedId;
       const cheapest = station.id === options?.cheapestId;
+      const viewportCheapest = station.id === options?.viewportCheapestId;
       return {
         type: "Feature" as const,
         geometry: {
@@ -349,6 +347,7 @@ function toGeoJson(
           freshness: station.freshnessTier ?? "fresh",
           selected: selected ? 1 : 0,
           cheapest: cheapest ? 1 : 0,
+          viewportCheapest: viewportCheapest ? 1 : 0,
           closed: stationIsClosed(station) ? 1 : 0,
           priority: pinPriority({ selected, cheapest }),
         },
@@ -440,49 +439,17 @@ function mapBoundsKey(map: MapLibreMap) {
   ].join(":");
 }
 
-function clusterToneColor(thresholds: { q1: number; median: number }): ExpressionSpecification {
-  return [
-    "case",
-    ["<", ["get", "minPrice"], thresholds.q1],
-    "#059669",
-    ["<", ["get", "minPrice"], thresholds.median],
-    "#475569",
-    "#d97706",
-  ] as ExpressionSpecification;
-}
-
-function applyClusterVisuals(map: MapLibreMap, thresholds: { q1: number; median: number }) {
-  try {
-    if (!map.getLayer("clusters")) return;
-    map.setPaintProperty("clusters", "circle-color", clusterToneColor(thresholds));
-  } catch {
-    // style reload in progress
-  }
-}
-
-function createClusterBadge(minPrice: number, count: number) {
-  const el = document.createElement("button");
-  el.type = "button";
-  el.className = "fuel-cluster-badge";
-  el.setAttribute("aria-label", `Cluster of ${count} stations from ${Math.round(minPrice)} cents`);
-  const priceLine = document.createElement("span");
-  priceLine.className = "fuel-cluster-badge-price";
-  priceLine.textContent = `${Math.round(minPrice)}c`;
-  const countLine = document.createElement("span");
-  countLine.className = "fuel-cluster-badge-count";
-  countLine.textContent = String(count);
-  el.append(priceLine, countLine);
-  return el;
-}
-
 function installStationOverlays(
   map: MapLibreMap,
   dark: boolean,
   origin: { lat: number; lng: number },
 ) {
-  if (map.getSource("stations") && map.getLayer("unclustered")) return;
+  if (map.getSource("stations") && map.getLayer("unclustered") && map.getLayer("station-labels")) {
+    return;
+  }
+  if (map.getLayer("station-cheapest-badge")) map.removeLayer("station-cheapest-badge");
+  if (map.getLayer("station-labels")) map.removeLayer("station-labels");
   if (map.getLayer("unclustered")) map.removeLayer("unclustered");
-  if (map.getLayer("clusters")) map.removeLayer("clusters");
   if (map.getLayer("origin-marker")) map.removeLayer("origin-marker");
   if (map.getLayer("origin-halo")) map.removeLayer("origin-halo");
   if (map.getSource("stations")) map.removeSource("stations");
@@ -492,12 +459,6 @@ function installStationOverlays(
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
     promoteId: "id",
-    cluster: true,
-    clusterRadius: 56,
-    clusterMaxZoom: MAP_CLUSTER_MAX_ZOOM,
-    clusterProperties: {
-      minPrice: ["min", ["get", "price"]],
-    },
   });
 
   map.addSource("origin", {
@@ -541,35 +502,10 @@ function installStationOverlays(
   });
 
   map.addLayer({
-    id: "clusters",
-    type: "circle",
-    source: "stations",
-    filter: ["all", ["has", "point_count"], ["<", ["zoom"], MAP_PILL_ZOOM]],
-    paint: {
-      "circle-color": "#475569",
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["get", "point_count"],
-        2,
-        16,
-        24,
-        18,
-        120,
-        20,
-        500,
-        22,
-      ],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": "#ffffff",
-    },
-  });
-
-  map.addLayer({
     id: "unclustered",
     type: "circle",
     source: "stations",
-    filter: ["all", ["!", ["has", "point_count"]], ["<", ["zoom"], MAP_PILL_ZOOM]],
+    maxzoom: MAP_PILL_ZOOM,
     layout: {
       "circle-sort-key": ["get", "priority"],
     },
@@ -578,12 +514,14 @@ function installStationOverlays(
         "interpolate",
         ["linear"],
         ["zoom"],
+        4,
+        4,
         8,
         8,
         10,
         14,
-        MAP_PILL_ZOOM - 0.01,
-        20,
+        MAP_PILL_ZOOM,
+        18,
       ],
       "circle-color": [
         "case",
@@ -605,6 +543,52 @@ function installStationOverlays(
       ],
       "circle-stroke-width": ["case", ["==", ["get", "freshness"], "aging"], 3, 2],
       "circle-stroke-color": ["case", ["==", ["get", "freshness"], "aging"], "#f59e0b", "#ffffff"],
+    },
+  });
+
+  map.addLayer({
+    id: "station-labels",
+    type: "symbol",
+    source: "stations",
+    minzoom: MAP_LABEL_MIN_ZOOM,
+    maxzoom: MAP_PILL_ZOOM,
+    layout: {
+      "text-field": ["concat", ["to-string", ["round", ["get", "price"]]], "c"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], MAP_LABEL_MIN_ZOOM, 9, MAP_PILL_ZOOM, 11],
+      "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
+      "text-offset": [0, 0.85],
+      "text-anchor": "top",
+      "text-allow-overlap": false,
+      "text-ignore-placement": false,
+      "symbol-sort-key": ["get", "price"],
+    },
+    paint: {
+      "text-color": "#0f172a",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.4,
+    },
+  });
+
+  map.addLayer({
+    id: "station-cheapest-badge",
+    type: "symbol",
+    source: "stations",
+    minzoom: MAP_LABEL_MIN_ZOOM,
+    maxzoom: MAP_PILL_ZOOM,
+    filter: ["==", ["get", "viewportCheapest"], 1],
+    layout: {
+      "text-field": "Cheapest",
+      "text-size": 9,
+      "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
+      "text-offset": [0, 2.05],
+      "text-anchor": "top",
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
+    },
+    paint: {
+      "text-color": "#047857",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.2,
     },
   });
 }
@@ -690,7 +674,6 @@ export function StationMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Map<number, MarkerRecord>>(new Map());
-  const clusterMarkersRef = useRef<Map<number, ClusterMarkerRecord>>(new Map());
   const stationsRef = useRef(stations);
   const selectedIdRef = useRef(selectedId);
   const cheapestIdRef = useRef(cheapestId);
@@ -1003,74 +986,6 @@ export function StationMap({
     }
   };
 
-  const syncClusterMarkers = (map: MapLibreMap) => {
-    const zoom = map.getZoom();
-    const existing = clusterMarkersRef.current;
-    let hasClusterLayer = false;
-    try {
-      hasClusterLayer = Boolean(map.getLayer("clusters"));
-    } catch {
-      return;
-    }
-    if (!showVectorStationMarkers(zoom) || !hasClusterLayer) {
-      for (const record of existing.values()) record.marker.remove();
-      existing.clear();
-      return;
-    }
-
-    let features: ReturnType<MapLibreMap["queryRenderedFeatures"]> = [];
-    try {
-      features = map.queryRenderedFeatures({ layers: ["clusters"] });
-    } catch {
-      return;
-    }
-
-    const byClusterId = new Map<number, (typeof features)[number]>();
-    for (const feature of features) {
-      const clusterId = feature.properties?.cluster_id;
-      if (clusterId == null || feature.geometry.type !== "Point") continue;
-      if (!byClusterId.has(clusterId)) byClusterId.set(clusterId, feature);
-    }
-
-    const activeIds = new Set(byClusterId.keys());
-    for (const [clusterId, record] of existing) {
-      if (!activeIds.has(clusterId)) {
-        record.marker.remove();
-        existing.delete(clusterId);
-      }
-    }
-
-    for (const [clusterId, feature] of byClusterId) {
-      const minPrice = Number(feature.properties?.minPrice ?? 0);
-      const count = Number(feature.properties?.point_count ?? 0);
-      const coords = feature.geometry.coordinates as [number, number];
-      const current = existing.get(clusterId);
-      if (current) {
-        current.marker.setLngLat(coords);
-        current.element.querySelector(".fuel-cluster-badge-price")!.textContent =
-          `${Math.round(minPrice)}c`;
-        current.element.querySelector(".fuel-cluster-badge-count")!.textContent = String(count);
-        continue;
-      }
-
-      const element = createClusterBadge(minPrice, count);
-      element.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const currentMap = mapRef.current;
-        const source = currentMap ? getStationsSource(currentMap) : null;
-        if (!currentMap || !source) return;
-        void source.getClusterExpansionZoom(clusterId).then((nextZoom) => {
-          currentMap.easeTo({
-            center: coords,
-            zoom: nextZoom,
-          });
-        });
-      });
-      const marker = new Marker({ element, anchor: "center" }).setLngLat(coords).addTo(map);
-      existing.set(clusterId, { marker, element, clusterId });
-    }
-  };
-
   const refreshStationData = useCallback((map: MapLibreMap, force = false) => {
     const zoom = map.getZoom();
     const pillMode = showDomPricePills(zoom);
@@ -1079,16 +994,17 @@ export function StationMap({
     const key = pillMode ? `pill:${stationKey}` : `${mapBoundsKey(map)}|${stationKey}`;
     const prices = inView.map((station) => station.price);
     const thresholds = priceToneThresholds(prices);
+    const viewportCheapest = viewportCheapestStationId(inView);
     const source = getStationsSource(map);
     if (force || key !== stationsDataKeyRef.current) {
       stationsDataKeyRef.current = key;
       const nextData = toGeoJson(inView, thresholds, {
         selectedId: selectedIdRef.current,
         cheapestId: cheapestIdRef.current,
+        viewportCheapestId: viewportCheapest,
       });
       if (source) {
         source.setData(nextData);
-        applyClusterVisuals(map, thresholds);
         const expected = nextData.features.length;
         if (expected > 0) {
           const payload = nextData;
@@ -1098,7 +1014,6 @@ export function StationMap({
             if (geoJsonFeatureCount(live) === 0) {
               stationsDataKeyRef.current = "";
               source.setData(payload);
-              applyClusterVisuals(live, thresholds);
               commitMapLayersRef.current(live, true);
             }
           });
@@ -1145,12 +1060,10 @@ export function StationMap({
       if (profile) {
         phase("refreshStationData", () => refreshStationData(map, force));
         phase("syncMarkers", () => syncMarkers(map));
-        phase("syncClusterMarkers", () => syncClusterMarkers(map));
         phase("schedulePillCollisionPass", () => schedulePillCollisionPass(map));
       } else {
         refreshStationData(map, force);
         syncMarkers(map);
-        syncClusterMarkers(map);
         schedulePillCollisionPass(map);
       }
       markerPresentationRef.current = mapMarkerPresentation(map.getZoom());
@@ -1201,38 +1114,22 @@ export function StationMap({
       return;
     }
 
-    const bindLayerClicks = (current: MapLibreMap) => {
-      current.on("click", "clusters", (event: MapLayerMouseEvent) => {
-        const feature = event.features?.[0];
-        const clusterId = feature?.properties?.cluster_id;
-        const currentMap = mapRef.current;
-        const source = currentMap ? getStationsSource(currentMap) : null;
-        if (!currentMap || clusterId === undefined || !source) return;
-        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          const geometry = feature?.geometry;
-          if (!geometry || geometry.type !== "Point") return;
-          currentMap.easeTo({
-            center: geometry.coordinates as [number, number],
-            zoom,
-          });
-        });
-      });
+    const selectStationFromLayer = (event: MapLayerMouseEvent) => {
+      const id = Number(event.features?.[0]?.properties?.id);
+      if (Number.isFinite(id)) onSelectRef.current?.(id);
+    };
 
-      current.on("click", "unclustered", (event: MapLayerMouseEvent) => {
-        const id = Number(event.features?.[0]?.properties?.id);
-        if (Number.isFinite(id)) onSelectRef.current?.(id);
-      });
+    const bindLayerClicks = (current: MapLibreMap) => {
+      current.on("click", "unclustered", selectStationFromLayer);
+      current.on("click", "station-labels", selectStationFromLayer);
 
       current.on("click", (event: MapLayerMouseEvent) => {
         const target = event.originalEvent.target;
-        if (
-          target instanceof HTMLElement &&
-          target.closest(".fuel-price-pill, .fuel-cluster-badge")
-        ) {
+        if (target instanceof HTMLElement && target.closest(".fuel-price-pill")) {
           return;
         }
         const hit = current.queryRenderedFeatures(event.point, {
-          layers: ["clusters", "unclustered"],
+          layers: ["unclustered", "station-labels"],
         });
         if (hit.length > 0) return;
         onMapBackgroundClickRef.current?.();
@@ -1315,8 +1212,6 @@ export function StationMap({
       if (map) cameraRef.current = readCamera(map);
       for (const record of markers.values()) record.marker.remove();
       markers.clear();
-      for (const record of clusterMarkersRef.current.values()) record.marker.remove();
-      clusterMarkersRef.current.clear();
       map?.remove();
       mapRef.current = null;
       if (host) {
@@ -1540,9 +1435,6 @@ export function StationMap({
       if (presentationChanged) {
         markerPresentationRef.current = mode;
         syncMarkers(current);
-      }
-      if (showVectorStationMarkers(zoom)) {
-        syncClusterMarkers(current);
       }
       if (!showDomPricePills(zoom) && markersRef.current.size > 0) {
         syncMarkers(current);

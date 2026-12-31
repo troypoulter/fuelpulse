@@ -1,14 +1,15 @@
-/** Zoom at which DOM price pills replace vector/cluster markers. */
+/** Zoom at which DOM price pills replace vector station dots and labels. */
 export const MAP_PILL_ZOOM = 11;
 
-/**
- * Keep clustering enabled well above pill zoom so MapLibre never enters the broken
- * “unclustered above clusterMaxZoom” band; layer zoom filters hide clusters instead.
- */
-export const MAP_CLUSTER_MAX_ZOOM = 16;
+/** Below pill zoom, hide price text labels when zoomed out further (GPU dots still render). */
+export const MAP_LABEL_MIN_ZOOM = 8;
 
 export function showDomPricePills(zoom: number): boolean {
   return zoom >= MAP_PILL_ZOOM;
+}
+
+export function showStationPriceLabels(zoom: number): boolean {
+  return zoom >= MAP_LABEL_MIN_ZOOM && zoom < MAP_PILL_ZOOM;
 }
 
 export function showVectorStationMarkers(zoom: number): boolean {
@@ -19,4 +20,19 @@ export type MapMarkerPresentation = "vector" | "pill";
 
 export function mapMarkerPresentation(zoom: number): MapMarkerPresentation {
   return showDomPricePills(zoom) ? "pill" : "vector";
+}
+
+export function viewportCheapestStationId(stations: { id: number; price: number }[]): number | null {
+  let best: { id: number; price: number } | null = null;
+  for (const station of stations) {
+    if (!Number.isFinite(station.price)) continue;
+    if (
+      !best ||
+      station.price < best.price ||
+      (station.price === best.price && station.id < best.id)
+    ) {
+      best = station;
+    }
+  }
+  return best?.id ?? null;
 }

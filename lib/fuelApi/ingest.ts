@@ -48,24 +48,36 @@ export async function ingestFuelPrices(options?: {
     }
   }
 
+  const persisted = results.filter(
+    (result) => result.skipped === false && !("error" in result && result.error),
+  );
+  const changedPrices = persisted.reduce(
+    (sum, result) => sum + Number("changedPrices" in result ? result.changedPrices : 0),
+    0,
+  );
+
   let rebuilt: Awaited<ReturnType<typeof rebuildSnapshotsForStates>> = [];
-  try {
-    rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
-  } catch (error) {
-    const message = errorMessage(error);
-    console.error("Snapshot rebuild failed", error);
-    await captureException(error);
-    errors.push({ step: "snapshots", error: message });
+  if (persisted.length > 0) {
+    try {
+      rebuilt = await rebuildSnapshotsForStates(PROVIDER_STATES[provider]);
+    } catch (error) {
+      const message = errorMessage(error);
+      console.error("Snapshot rebuild failed", error);
+      await captureException(error);
+      errors.push({ step: "snapshots", error: message });
+    }
   }
 
   let history: Awaited<ReturnType<typeof rebuildPriceHistory>> | null = null;
-  try {
-    history = await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
-  } catch (error) {
-    const message = errorMessage(error);
-    console.error("Price history rebuild failed", error);
-    await captureException(error);
-    errors.push({ step: "history", error: message });
+  if (changedPrices > 0) {
+    try {
+      history = await rebuildPriceHistory({ states: PROVIDER_STATES[provider] });
+    } catch (error) {
+      const message = errorMessage(error);
+      console.error("Price history rebuild failed", error);
+      await captureException(error);
+      errors.push({ step: "history", error: message });
+    }
   }
   return {
     success: errors.length === 0,

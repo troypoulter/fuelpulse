@@ -39,6 +39,9 @@ yarn-error.log*
 fuelpulse_local.db
 fuelpulse_e2e.db
 fuelpulse_e2e.db-*
+/tmp/
+.fuelpulse-last-good/
+
 /playwright-report/
 /test-results/
 /blob-report/

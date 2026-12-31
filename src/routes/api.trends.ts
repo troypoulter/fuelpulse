@@ -4,6 +4,7 @@ import { parseSnapshotState, snapshotBadRequestResponse } from "@/lib/snapshot";
 import { listHistoryRegionKeys, TrendsBadRequestError } from "@/lib/history";
 import { historyRegionOptions } from "@/lib/regions";
 import { getPriceTrends, trendsBadRequestResponse, trendsUnavailableResponse } from "@/lib/trends";
+import { getFallbackDb } from "@/lib/fallback-db";
 import { captureException } from "@/lib/sentry";
 import { getServerSentryDsn } from "@/lib/sentry/config";
 
@@ -37,7 +38,14 @@ export const Route = createFileRoute("/api/trends")({
           const fuelTypeRaw = (url.searchParams.get("fuelType") ?? "U91").toUpperCase();
           const fuelType = FUEL_TYPES.has(fuelTypeRaw) ? fuelTypeRaw : "U91";
           if (url.searchParams.get("regions") === "1") {
-            const keys = await listHistoryRegionKeys(fuelType);
+            let keys: string[];
+            try {
+              keys = await listHistoryRegionKeys(fuelType);
+            } catch (error) {
+              const fallbackDb = await getFallbackDb();
+              if (!fallbackDb) throw error;
+              keys = await listHistoryRegionKeys(fuelType, fallbackDb);
+            }
             const regions = historyRegionOptions(keys).map((region) => ({
               key: region.key,
               label: region.label,
@@ -54,7 +62,9 @@ export const Route = createFileRoute("/api/trends")({
             lat: asNumber(url.searchParams.get("lat")),
             lng: asNumber(url.searchParams.get("lng")),
           });
-          return snapshotResponse(payload, etag, request.headers.get("if-none-match"));
+          return snapshotResponse(payload, etag, request.headers.get("if-none-match"), {
+            empty: payload.source === "empty",
+          });
         } catch (error) {
           if (error instanceof TrendsBadRequestError) {
             return trendsBadRequestResponse(error.message);

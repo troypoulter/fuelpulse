@@ -9,6 +9,8 @@ import {
 } from "./history";
 import type { PriceRegion } from "./regions";
 import type { AuState } from "./states";
+import { PUBLIC_READ_CACHE_CONTROL, readLastGood, writeLastGood } from "./last-good-cache";
+import { getFallbackDb } from "./fallback-db";
 
 export type TrendsPayload = {
   state: AuState;
@@ -29,6 +31,7 @@ const memoryCache = new Map<string, { expiresAt: number; payload: TrendsPayload;
 const CACHE_MS = 5 * 60 * 1000;
 
 export const TRENDS_NO_STORE = "no-store";
+export const TRENDS_CACHE_CONTROL = PUBLIC_READ_CACHE_CONTROL;
 
 function hashPayload(payload: string): string {
   return `"${createHash("sha1").update(payload).digest("hex")}"`;
@@ -81,11 +84,35 @@ export async function getPriceTrends(options: {
     return { payload: cached.payload, etag: cached.etag };
   }
 
-  const history = await readDailyHistory({
-    region,
-    fuelType: options.fuelType,
-    days,
-  });
+  let history: Awaited<ReturnType<typeof readDailyHistory>>;
+  try {
+    history = await readDailyHistory({
+      region,
+      fuelType: options.fuelType,
+      days,
+    });
+  } catch (error) {
+    const previous = await readLastGood(`trends:${cacheKey}`);
+    if (previous) {
+      const payload = JSON.parse(previous.payloadJson) as TrendsPayload;
+      memoryCache.set(cacheKey, {
+        expiresAt: Date.now() + CACHE_MS,
+        payload,
+        etag: previous.etag,
+      });
+      return { payload, etag: previous.etag };
+    }
+    const fallbackDb = await getFallbackDb();
+    if (!fallbackDb) throw error;
+    history = await readDailyHistory(
+      {
+        region,
+        fuelType: options.fuelType,
+        days,
+      },
+      fallbackDb,
+    );
+  }
   const series = filterRepresentativeHistory(history.series);
   const resolved: PriceRegion = history.region;
   const fallback = history.fallback;
@@ -135,5 +162,14 @@ export async function getPriceTrends(options: {
     payload,
     etag,
   });
+  if (series.length > 0) {
+    await writeLastGood({
+      key: `trends:${cacheKey}`,
+      etag,
+      stationCount: series.length,
+      payloadJson: JSON.stringify(payload),
+      updatedAt: payload.updatedAt,
+    });
+  }
   return { payload, etag };
 }

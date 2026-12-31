@@ -60,12 +60,17 @@ function dotStrokeStop(cheapWidth: number): MapExpr {
   ];
 }
 
+/** Larger radii only below z6; z6+ matches main. */
 export function unclusteredCircleRadiusPaint(pillZoom: number): MapExpr {
   return [
     "interpolate",
     ["linear"],
     ["zoom"],
+    3,
+    dotRadiusStop(4, 3),
     4,
+    dotRadiusStop(4, 3),
+    5,
     dotRadiusStop(2.5, 1.8),
     6,
     dotRadiusStop(3, 2.2),
@@ -92,4 +97,37 @@ export function unclusteredCircleStrokeWidthPaint(): MapExpr {
     14,
     dotStrokeStop(2),
   ];
+}
+
+/** Broad-view opacity below z6 (matches inline case at z6+). */
+export function unclusteredCircleOpacityPaint(): MapExpr {
+  const broad: MapExpr = [
+    "case",
+    ["boolean", ["feature-state", "hasPill"], false],
+    0,
+    ["!", ["boolean", ["feature-state", "labeled"], true]],
+    1,
+    ["==", ["get", "closed"], 1],
+    1,
+    ["==", ["get", "freshness"], "stale"],
+    1,
+    ["==", ["get", "freshness"], "expired"],
+    1,
+    1,
+  ];
+  const normal: MapExpr = [
+    "case",
+    ["boolean", ["feature-state", "hasPill"], false],
+    0,
+    ["!", ["boolean", ["feature-state", "labeled"], true]],
+    0.42,
+    ["==", ["get", "closed"], 1],
+    0.45,
+    ["==", ["get", "freshness"], "stale"],
+    0.55,
+    ["==", ["get", "freshness"], "expired"],
+    0.55,
+    1,
+  ];
+  return ["step", ["zoom"], broad, 6, normal];
 }

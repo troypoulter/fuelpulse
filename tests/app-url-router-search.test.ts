@@ -17,7 +17,7 @@ describe("validateAppUrlSearch", () => {
       q: "Bondi",
     });
     expect(validated.q).toBe("Bondi");
-    expect(validated.fuel).toBe("E10");
+    expect(validated.fuel).toBe("U91");
     expect(validated.tab).toBe("map");
     expect(validated.lat).toBeUndefined();
     expect(validated.lng).toBeUndefined();
@@ -34,14 +34,14 @@ describe("stringifyAppUrlLocationSearch", () => {
     const query = stringifyAppUrlLocationSearch({
       tab: "trends",
       area: "greater-sydney",
-      fuel: "U91",
+      fuel: "E10",
       range: 30,
     });
     const params = new URLSearchParams(query.replace(/^\?/, ""));
     expect(Object.fromEntries(params)).toEqual({
       tab: "trends",
       area: "greater-sydney",
-      fuel: "U91",
+      fuel: "E10",
       range: "30d",
     });
   });
@@ -51,7 +51,7 @@ describe("stringifyAppUrlLocationSearch", () => {
       parseAppUrlSearch({
         tab: "trends",
         area: "greater-sydney",
-        fuel: "U91",
+        fuel: "E10",
         range: "90d",
       }),
     );
@@ -59,7 +59,7 @@ describe("stringifyAppUrlLocationSearch", () => {
     expect(Object.fromEntries(params)).toEqual({
       tab: "trends",
       area: "greater-sydney",
-      fuel: "U91",
+      fuel: "E10",
     });
   });
 

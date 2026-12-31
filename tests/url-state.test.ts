@@ -5,6 +5,7 @@ import {
   serializeAppUrlSearch,
   appUrlStateFromRuntime,
   filtersFromUrlState,
+  resolveVisitorFuel,
   urlStateHasViewport,
 } from "../lib/url-state";
 import { DEFAULT_STATION_FILTERS } from "../lib/station-filters";
@@ -93,7 +94,7 @@ describe("parseAppUrlSearch", () => {
       sort: "weird",
       brands: "not-a-brand",
     });
-    expect(parsed.fuel).toBe("E10");
+    expect(parsed.fuel).toBe("U91");
     expect(parsed.tab).toBe("map");
     expect(parsed.lat).toBeUndefined();
     expect(parsed.lng).toBeUndefined();
@@ -150,6 +151,13 @@ describe("serializeAppUrlSearch", () => {
 });
 
 describe("helpers", () => {
+  it("resolves fuel from URL, then saved prefs, then default", () => {
+    expect(resolveVisitorFuel({}, "P98")).toBe("P98");
+    expect(resolveVisitorFuel({ fuel: "E10" }, "P98")).toBe("E10");
+    expect(resolveVisitorFuel({ fuelType: "DL" }, "U91")).toBe("DL");
+    expect(resolveVisitorFuel({}, DEFAULT_APP_URL_STATE.fuel)).toBe("U91");
+  });
+
   it("builds filters from URL state", () => {
     expect(
       filtersFromUrlState({

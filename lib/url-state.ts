@@ -86,6 +86,17 @@ function parseFuel(value: unknown): MapFuelCode | undefined {
   return MAP_FUEL_CODES.includes(raw as MapFuelCode) ? (raw as MapFuelCode) : undefined;
 }
 
+/** URL fuel wins when present; otherwise use saved prefs; otherwise app default. */
+export function resolveVisitorFuel(
+  urlSearch: Record<string, unknown>,
+  storedFuelType: string,
+): MapFuelCode {
+  const fromUrl =
+    parseFuel(urlSearch.fuel) ?? parseFuel(urlSearch.fuelType) ?? parseFuel(urlSearch.fueltype);
+  if (fromUrl) return fromUrl;
+  return parseFuel(storedFuelType) ?? DEFAULT_APP_URL_STATE.fuel;
+}
+
 function parseTab(value: unknown): AppTab | undefined {
   const raw = asString(value)?.toLowerCase();
   if (!raw || !TAB_SET.has(raw)) return undefined;

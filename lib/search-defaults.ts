@@ -1,7 +1,7 @@
 export const SYDNEY_SEARCH = {
   lat: -33.8688,
   long: 151.2093,
-  fuelType: "E10",
+  fuelType: "U91",
   radius: 5,
   tankSize: 50,
   sortBy: "price",
@@ -9,7 +9,7 @@ export const SYDNEY_SEARCH = {
 } as const;
 
 export const DEFAULT_SEARCH_FILTERS = {
-  fuelType: "E10",
+  fuelType: "U91",
   radius: 5,
   tankSize: 50,
   sortBy: "price",

@@ -74,6 +74,7 @@ import { TomorrowPricePill } from "@/src/components/tomorrow-price-pill";
 import { DEFAULT_STATION_FILTERS, filtersActive } from "@/lib/station-filters";
 import { classifyRegion, closestHistoryRegion } from "@/lib/regions";
 import { ACTIVE_STATES } from "@/lib/states";
+import { StationDataSource } from "@/src/components/station-data-source";
 import { stationHoursStatus } from "@/lib/hours";
 import type { DailyHistoryPoint } from "@/lib/history";
 import {
@@ -1161,13 +1162,21 @@ export function FuelMapApp({
       >
         <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-2">
           <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              search={appSearch()}
-              className="hidden h-11 items-center rounded-full border border-border bg-card/95 px-3 text-sm font-medium md:inline-flex"
-            >
-              FuelPulse
-            </Link>
+            <div className="hidden items-center gap-1 md:flex">
+              <Link
+                to="/"
+                search={appSearch()}
+                className="inline-flex h-11 items-center rounded-full border border-border bg-card/95 px-3 text-sm font-medium"
+              >
+                FuelPulse
+              </Link>
+              <Link
+                to="/attributions"
+                className="inline-flex h-11 items-center rounded-full border border-border bg-card/95 px-2.5 text-[11px] font-medium text-muted-foreground"
+              >
+                Sources
+              </Link>
+            </div>
             <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-card/95 px-1.5">
               <SuburbSearch
                 defaultValue={location === "Near you" ? "" : location}
@@ -1909,6 +1918,7 @@ function StationSheet({
                 state={station.state}
                 defaultScheduleExpanded={false}
               />
+              <StationDataSource source={station.source} state={station.state} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">

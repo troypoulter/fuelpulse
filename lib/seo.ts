@@ -290,6 +290,17 @@ export function analyticsPageHead(): HeadDescriptor {
   return head;
 }
 
+export function attributionsPageHead(): HeadDescriptor {
+  const head = pageHead({
+    title: "Data sources & attribution — FuelPulse",
+    description:
+      "Licences and attribution for live fuel price data from NSW FuelCheck, WA FuelWatch, Queensland, South Australia, and other official feeds used by FuelPulse.",
+    pathname: "/attributions",
+  });
+  head.meta.push({ name: "robots", content: "noindex, follow" });
+  return head;
+}
+
 export function escapeXml(value: string): string {
   return value
     .replaceAll("&", "&amp;")

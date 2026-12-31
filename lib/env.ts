@@ -36,6 +36,9 @@ export const env = {
   get FPDAPI_SUBSCRIBER_TOKEN() {
     return readOptionalEnv("FPDAPI_SUBSCRIBER_TOKEN");
   },
+  get SAFPIS_SUBSCRIBER_TOKEN() {
+    return readOptionalEnv("SAFPIS_SUBSCRIBER_TOKEN");
+  },
   get RECONCILE_API_TOKEN() {
     return readOptionalEnv("RECONCILE_API_TOKEN");
   },

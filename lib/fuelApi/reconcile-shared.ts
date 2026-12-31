@@ -9,6 +9,7 @@ export const SAFETY_THRESHOLDS: Record<string, number> = {
   wa_fuelwatch: 300,
   vic_servo_saver: 800,
   informed_sources: 800,
+  informed_sources_sa: 500,
 };
 
 export const STATE_PROVIDER: Record<AuState, IngestProvider> = {
@@ -17,9 +18,9 @@ export const STATE_PROVIDER: Record<AuState, IngestProvider> = {
   TAS: "nsw_tas",
   WA: "wa",
   VIC: "vic",
-  QLD: "qld_sa_nt",
-  SA: "qld_sa_nt",
-  NT: "qld_sa_nt",
+  QLD: "qld",
+  SA: "sa",
+  NT: "qld",
 };
 
 export function parseReconcileStep(value: string | null | undefined): ReconcileStep {

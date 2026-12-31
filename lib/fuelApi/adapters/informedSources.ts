@@ -8,24 +8,28 @@ import type { FeedSnapshot, FuelAdapter } from "../types";
 
 const AU_GATEWAY_HOST = "https://fppdirectapi-prodau-app.azurewebsites.net";
 
-type InformedSourcesRegion = {
+export type InformedSourcesRegion = {
   state: InformedSourcesState;
   host: string;
   geoRegionId?: number;
   geoRegionMatchers?: string[];
 };
 
+export const QLD_FPDAPI_REGION: InformedSourcesRegion = {
+  state: "QLD",
+  host: "https://fppdirectapi-prod.fuelpricesqld.com.au",
+  geoRegionId: 1,
+};
+
+export const SA_FPDAPI_REGION: InformedSourcesRegion = {
+  state: "SA",
+  host: "https://fppdirectapi-prod.safuelpricinginformation.com.au",
+  geoRegionId: 4,
+};
+
 const REGIONS: InformedSourcesRegion[] = [
-  {
-    state: "QLD",
-    host: "https://fppdirectapi-prod.fuelpricesqld.com.au",
-    geoRegionId: 1,
-  },
-  {
-    state: "SA",
-    host: "https://fppdirectapi-prod.safuelpricinginformation.com.au",
-    geoRegionId: 4,
-  },
+  QLD_FPDAPI_REGION,
+  SA_FPDAPI_REGION,
   {
     state: "NT",
     host: AU_GATEWAY_HOST,
@@ -40,8 +44,11 @@ const REGIONS: InformedSourcesRegion[] = [
   },
 ];
 
-/** FPDAPI token currently returns QLD sites only; add SA, NT (and TAS if ever needed) when access lands. */
-const LIVE_REGIONS = REGIONS.filter((region) => region.state === "QLD");
+export type InformedSourcesAdapterConfig = {
+  id: string;
+  regions: InformedSourcesRegion[];
+  token: () => string | undefined;
+};
 
 async function fpdapiGet<T>(host: string, path: string, token: string): Promise<T> {
   const response = await fetch(`${host}${path}`, {
@@ -131,24 +138,43 @@ async function fetchRegion(region: InformedSourcesRegion, token: string): Promis
   return { source: "informed_sources", stations, prices };
 }
 
-export const informedSourcesAdapter: FuelAdapter = {
+export function createInformedSourcesAdapter(config: InformedSourcesAdapterConfig): FuelAdapter {
+  return {
+    id: config.id,
+    enabled: () => Boolean(config.token()),
+    async fetchAll() {
+      const token = config.token();
+      if (!token) {
+        return null;
+      }
+
+      const snapshots: FeedSnapshot[] = [];
+      for (const region of config.regions) {
+        snapshots.push(await fetchRegion(region, token));
+      }
+
+      return {
+        source: "informed_sources",
+        stations: snapshots.flatMap((snapshot) => snapshot.stations),
+        prices: snapshots.flatMap((snapshot) => snapshot.prices),
+      };
+    },
+  };
+}
+
+/** Queensland Fuel Prices direct API (FPDAPI). */
+export const informedSourcesAdapter = createInformedSourcesAdapter({
   id: "informed_sources",
-  enabled: () => Boolean(env.FPDAPI_SUBSCRIBER_TOKEN),
-  async fetchAll() {
-    const token = env.FPDAPI_SUBSCRIBER_TOKEN;
-    if (!token) {
-      return null;
-    }
+  regions: [QLD_FPDAPI_REGION],
+  token: () => env.FPDAPI_SUBSCRIBER_TOKEN,
+});
 
-    const snapshots: FeedSnapshot[] = [];
-    for (const region of LIVE_REGIONS) {
-      snapshots.push(await fetchRegion(region, token));
-    }
+/** South Australia Fuel Pricing Information Scheme (SAFPIS), same FPDAPI shape. */
+export const informedSourcesSaAdapter = createInformedSourcesAdapter({
+  id: "informed_sources_sa",
+  regions: [SA_FPDAPI_REGION],
+  token: () => env.SAFPIS_SUBSCRIBER_TOKEN,
+});
 
-    return {
-      source: "informed_sources",
-      stations: snapshots.flatMap((snapshot) => snapshot.stations),
-      prices: snapshots.flatMap((snapshot) => snapshot.prices),
-    };
-  },
-};
+/** Reserved for NT when subscriber access is enabled. */
+export const INFORMED_SOURCES_REGIONS = REGIONS;

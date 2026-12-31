@@ -16,8 +16,8 @@ Effortlessly locate the most economical fuel prices near you. Streamlined. User-
 - Local watchlist alerts for favourite stations, with no account required
 - Responsive design, working well on all screen sizes
 - Map-first home with clustered MapLibre pins, official local brand logos, a station detail bottom sheet, and an installable PWA
-- Live coverage for NSW, ACT, Tasmania, Western Australia and Queensland, with Victoria, South Australia and the NT ready to enable when their feeds are wired
-- Provider ingest via `POST /api/ingest?provider=nsw_tas|wa|vic|qld_sa_nt|all`
+- Live coverage for NSW, ACT, Tasmania, Western Australia, Queensland and South Australia, with Victoria and the NT ready to enable when their feeds are wired
+- Provider ingest via `POST /api/ingest?provider=nsw_tas|wa|vic|qld|sa|all` (`qld_sa_nt` is accepted as a legacy alias for `qld`)
 
 ## Tech Stack
 
@@ -63,7 +63,8 @@ Applied migrations are tracked in the `_migrations` table. Migrations are idempo
 - NSW / ACT stay on the existing QStash webhook (`POST /api/qstash`) plus the daily `POST /api/reconcile-stations` job.
 - WA FuelWatch runs at 6:00 AM AWST (`0 22 * * *` UTC) and 2:35 PM AWST (`35 6 * * *` UTC).
 - VIC runs every 6 hours and skips until `SERVICE_VIC_CONSUMER_ID` is set.
-- QLD runs every 20 minutes via `POST /api/ingest?provider=qld_sa_nt` and skips until `FPDAPI_SUBSCRIBER_TOKEN` is set on Vercel.
+- QLD runs every 20 minutes via `POST /api/ingest?provider=qld` and skips until `FPDAPI_SUBSCRIBER_TOKEN` is set on Vercel.
+- SA runs every 20 minutes via `POST /api/ingest?provider=sa` and skips until `SAFPIS_SUBSCRIBER_TOKEN` is set on Vercel.
 
 Each ingest rebuilds only the affected state rows in `snapshot_cache`, so ETags change surgically.
 

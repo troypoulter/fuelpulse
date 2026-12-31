@@ -1,0 +1,26 @@
+name: Ingest SA
+
+on:
+  schedule:
+    # Every 20 minutes. Skips cleanly until SAFPIS_SUBSCRIBER_TOKEN is set on Vercel.
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ingest South Australia prices
+        env:
+          RECONCILE_API_TOKEN: ${{ secrets.RECONCILE_API_TOKEN }}
+        run: |
+          if [ -z "$RECONCILE_API_TOKEN" ]; then
+            echo "Skipping SA ingest: secrets.RECONCILE_API_TOKEN is not set on this repository or fork."
+            exit 0
+          fi
+          curl --fail --show-error --silent \
+            -X POST "https://fuelpulse.troypoulter.com/api/ingest?provider=sa" \
+            -H "Authorization: Bearer ${RECONCILE_API_TOKEN}" \
+            -H "Accept: application/json"

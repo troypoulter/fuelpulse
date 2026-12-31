@@ -158,6 +158,7 @@ describe("reconcile query helpers", () => {
     expect(parseReconcileStep("nope")).toBe("all");
     expect(providerForState("WA")).toBe("wa");
     expect(providerForState("TAS")).toBe("nsw_tas");
-    expect(providerForState("QLD")).toBe("qld_sa_nt");
+    expect(providerForState("QLD")).toBe("qld");
+    expect(providerForState("SA")).toBe("sa");
   });
 });

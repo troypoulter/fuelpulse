@@ -1,5 +1,9 @@
+import type { ExpressionSpecification } from "maplibre-gl";
+
 /** Softer map-dot colour for dear stations (pills stay brighter at z11+). */
 export const MAP_DOT_HIGH_COLOR = "#b45309";
+
+type MapExpr = ExpressionSpecification;
 
 export function priceRange(prices: number[]): { min: number; max: number } {
   if (prices.length === 0) return { min: 0, max: 0 };
@@ -24,8 +28,6 @@ export function priceSpread01(price: number, min: number, max: number): number {
 export function mapDotSortKey(options: { pinPriority: number; price: number }): number {
   return options.pinPriority * 10_000 + (1_000 - options.price);
 }
-
-type MapExpr = unknown[];
 
 /** MapLibre requires ["zoom"] only inside a top-level interpolate/step. */
 const DOT_RADIUS_PRICE_SCALE: MapExpr = [

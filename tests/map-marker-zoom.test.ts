@@ -3,6 +3,7 @@ import {
   MAP_LABEL_MIN_ZOOM,
   MAP_PILL_ZOOM,
   mapMarkerPresentation,
+  pickDomPillStations,
   showDomPricePills,
   showStationPriceLabels,
   stationsInMapBounds,
@@ -45,5 +46,14 @@ describe("map-marker-zoom", () => {
       ]),
     ).toBe(1);
     expect(viewportCheapestStationId([{ id: 9, price: Number.NaN }])).toBeNull();
+  });
+
+  it("keeps the cheapest in-view stations as pills and leaves the rest as dots", () => {
+    const stations = Array.from({ length: 5 }, (_, index) => ({
+      id: index + 1,
+      price: 200 - index,
+    }));
+    const picked = pickDomPillStations(stations, { max: 3, selectedId: 1, cheapestId: 5 });
+    expect(picked.map((station) => station.id)).toEqual([1, 5, 4]);
   });
 });

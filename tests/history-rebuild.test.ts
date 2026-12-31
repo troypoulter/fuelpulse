@@ -88,4 +88,24 @@ describe("incremental history rebuild", () => {
     expect(result.mode).toBe("full");
     expect(result.rows).toBeGreaterThan(0);
   });
+
+  it("keeps stations whose last price is older than the incremental window", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await history.rebuildPriceHistory({ states: ["NSW"] });
+    const before = await client.execute({
+      sql: "SELECT stationCount FROM price_history_daily WHERE regionKey = 'sydney' AND fuelType = 'E10' AND day = ?",
+      args: [today],
+    });
+    const beforeCount = Number(before.rows[0]?.stationCount ?? 0);
+    expect(beforeCount).toBeGreaterThan(0);
+
+    const result = await history.rebuildPriceHistory({ states: ["NSW"] });
+    expect(result.mode).toBe("incremental");
+
+    const after = await client.execute({
+      sql: "SELECT stationCount FROM price_history_daily WHERE regionKey = 'sydney' AND fuelType = 'E10' AND day = ?",
+      args: [today],
+    });
+    expect(Number(after.rows[0]?.stationCount ?? 0)).toBe(beforeCount);
+  });
 });

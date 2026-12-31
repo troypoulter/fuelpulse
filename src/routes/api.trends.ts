@@ -54,7 +54,9 @@ export const Route = createFileRoute("/api/trends")({
             lat: asNumber(url.searchParams.get("lat")),
             lng: asNumber(url.searchParams.get("lng")),
           });
-          return snapshotResponse(payload, etag, request.headers.get("if-none-match"));
+          return snapshotResponse(payload, etag, request.headers.get("if-none-match"), {
+            empty: payload.source === "empty",
+          });
         } catch (error) {
           if (error instanceof TrendsBadRequestError) {
             return trendsBadRequestResponse(error.message);

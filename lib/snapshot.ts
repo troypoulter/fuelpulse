@@ -6,9 +6,9 @@ import { AU_STATES, SNAPSHOT_STATES, type AuState, isAuState } from "./states";
 import { sanitizeSnapshotStations } from "./price-freshness";
 import { isActiveWaTomorrowDate } from "./tomorrow";
 import { compactHoursForSnapshot } from "./hours";
+import { PUBLIC_READ_CACHE_CONTROL, readLastGood, writeLastGood } from "./last-good-cache";
 
-export const SNAPSHOT_CACHE_CONTROL =
-  "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+export const SNAPSHOT_CACHE_CONTROL = PUBLIC_READ_CACHE_CONTROL;
 export const SNAPSHOT_NO_STORE = "no-store";
 
 export type SnapshotStation = {
@@ -139,45 +139,83 @@ export async function buildStateSnapshot(state: AuState): Promise<StateSnapshot>
   const payloadJson = JSON.stringify(body);
   const etag = hashPayload(payloadJson);
 
-  try {
-    await db
-      .insert(snapshotCache)
-      .values({
-        key: state,
-        etag,
-        stationCount: stationsPayload.length,
-        payloadJson,
-        updatedAt,
-      })
-      .onConflictDoUpdate({
-        target: snapshotCache.key,
-        set: {
+  if (stationsPayload.length === 0) {
+    const previous = await readLastGood(`snapshot:${state}`);
+    if (previous) {
+      const payload = JSON.parse(previous.payloadJson) as Omit<StateSnapshot, "etag">;
+      return { ...payload, etag: previous.etag };
+    }
+  } else {
+    try {
+      await db
+        .insert(snapshotCache)
+        .values({
+          key: state,
           etag,
           stationCount: stationsPayload.length,
           payloadJson,
           updatedAt,
-        },
-      });
-  } catch (error) {
-    console.error(`Snapshot cache write failed for ${state}`, error);
+        })
+        .onConflictDoUpdate({
+          target: snapshotCache.key,
+          set: {
+            etag,
+            stationCount: stationsPayload.length,
+            payloadJson,
+            updatedAt,
+          },
+        });
+    } catch (error) {
+      console.error(`Snapshot cache write failed for ${state}`, error);
+    }
+    await writeLastGood({
+      key: `snapshot:${state}`,
+      etag,
+      stationCount: stationsPayload.length,
+      payloadJson,
+      updatedAt,
+    });
   }
 
   return { ...body, etag };
 }
 
+function snapshotFromLastGood(entry: { payloadJson: string; etag: string }): StateSnapshot {
+  const payload = JSON.parse(entry.payloadJson) as Omit<StateSnapshot, "etag">;
+  return { ...payload, etag: entry.etag };
+}
+
 export async function getStateSnapshot(state: AuState): Promise<StateSnapshot> {
-  const [cached] = await db
-    .select()
-    .from(snapshotCache)
-    .where(eq(snapshotCache.key, state))
-    .limit(1);
+  try {
+    const [cached] = await db
+      .select()
+      .from(snapshotCache)
+      .where(eq(snapshotCache.key, state))
+      .limit(1);
 
-  if (cached) {
-    const payload = JSON.parse(cached.payloadJson) as Omit<StateSnapshot, "etag">;
-    return { ...payload, etag: cached.etag };
+    if (cached && cached.stationCount > 0) {
+      const snapshot = snapshotFromLastGood(cached);
+      await writeLastGood({
+        key: `snapshot:${state}`,
+        etag: cached.etag,
+        stationCount: cached.stationCount,
+        payloadJson: cached.payloadJson,
+        updatedAt: cached.updatedAt,
+      });
+      return snapshot;
+    }
+
+    if (cached && cached.stationCount === 0) {
+      const previous = await readLastGood(`snapshot:${state}`);
+      if (previous) return snapshotFromLastGood(previous);
+    }
+
+    return await buildStateSnapshot(state);
+  } catch (error) {
+    const previous = await readLastGood(`snapshot:${state}`);
+    if (previous) return snapshotFromLastGood(previous);
+    throw error;
   }
-
-  return buildStateSnapshot(state);
 }
 
 async function writeManifest(states: SnapshotManifestState[]) {
@@ -188,6 +226,13 @@ async function writeManifest(states: SnapshotManifestState[]) {
   };
   const payloadJson = JSON.stringify(manifest);
   const etag = hashPayload(payloadJson);
+
+  if (manifest.stationCount === 0) {
+    const previous = await readLastGood("snapshot:manifest");
+    if (previous) {
+      return JSON.parse(previous.payloadJson) as SnapshotManifest;
+    }
+  }
 
   await db
     .insert(snapshotCache)
@@ -207,6 +252,16 @@ async function writeManifest(states: SnapshotManifestState[]) {
         updatedAt: manifest.updatedAt,
       },
     });
+
+  if (manifest.stationCount > 0) {
+    await writeLastGood({
+      key: "snapshot:manifest",
+      etag,
+      stationCount: manifest.stationCount,
+      payloadJson,
+      updatedAt: manifest.updatedAt,
+    });
+  }
 
   memoryCount.value = manifest.stationCount;
   memoryCount.expiresAt = Date.now() + 60 * 60 * 1000;
@@ -272,29 +327,65 @@ export type CachedSnapshotManifest = {
 };
 
 export async function getSnapshotManifest(): Promise<SnapshotManifest> {
-  const cached = await getCachedSnapshotManifest();
-  if (cached) return cached.manifest;
+  try {
+    const cached = await getCachedSnapshotManifest();
+    if (cached) return cached.manifest;
 
-  const missing = [];
-  for (const state of AU_STATES) {
-    missing.push(await getStateSnapshot(state));
+    const missing = [];
+    for (const state of AU_STATES) {
+      missing.push(await getStateSnapshot(state));
+    }
+    return rebuildAllSnapshots();
+  } catch (error) {
+    const previous = await readLastGood("snapshot:manifest");
+    if (previous) {
+      return JSON.parse(previous.payloadJson) as SnapshotManifest;
+    }
+    throw error;
   }
-  return rebuildAllSnapshots();
 }
 
 export async function getCachedSnapshotManifest(): Promise<CachedSnapshotManifest | null> {
-  const [cached] = await db
-    .select()
-    .from(snapshotCache)
-    .where(eq(snapshotCache.key, "manifest"))
-    .limit(1);
+  try {
+    const [cached] = await db
+      .select()
+      .from(snapshotCache)
+      .where(eq(snapshotCache.key, "manifest"))
+      .limit(1);
 
-  if (!cached) return null;
+    if (!cached) {
+      const previous = await readLastGood("snapshot:manifest");
+      if (!previous) return null;
+      return {
+        manifest: JSON.parse(previous.payloadJson) as SnapshotManifest,
+        etag: previous.etag,
+      };
+    }
 
-  return {
-    manifest: JSON.parse(cached.payloadJson) as SnapshotManifest,
-    etag: cached.etag,
-  };
+    if (cached.stationCount > 0) {
+      await writeLastGood({
+        key: "snapshot:manifest",
+        etag: cached.etag,
+        stationCount: cached.stationCount,
+        payloadJson: cached.payloadJson,
+        updatedAt: cached.updatedAt,
+      });
+    }
+
+    return {
+      manifest: JSON.parse(cached.payloadJson) as SnapshotManifest,
+      etag: cached.etag,
+    };
+  } catch (error) {
+    const previous = await readLastGood("snapshot:manifest");
+    if (previous) {
+      return {
+        manifest: JSON.parse(previous.payloadJson) as SnapshotManifest,
+        etag: previous.etag,
+      };
+    }
+    throw error;
+  }
 }
 
 export function snapshotBadRequestResponse(message: string): Response {
@@ -328,11 +419,17 @@ export async function getCachedStationCount(): Promise<number> {
     memoryCount.expiresAt = Date.now() + 60 * 60 * 1000;
     return manifest.stationCount;
   } catch {
-    const [row] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(stations)
-      .where(eq(stations.isActive, true));
-    return Number(row?.count ?? 0);
+    const previous = await readLastGood("snapshot:manifest");
+    if (previous) return previous.stationCount;
+    try {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(stations)
+        .where(eq(stations.isActive, true));
+      return Number(row?.count ?? 0);
+    } catch {
+      return 0;
+    }
   }
 }
 

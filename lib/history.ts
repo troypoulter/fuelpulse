@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { db } from "./db";
+import { client, db } from "./db";
 import { captureException } from "./sentry";
+import { chunkArray } from "./chunk";
 import { currentPrices, priceHistoryDaily, prices, stations } from "./db/schema";
 import {
   CAPITAL_REGIONS,
@@ -40,6 +41,15 @@ export const HISTORY_DAYS = 90;
 export const HISTORY_INCREMENTAL_DAYS = 3;
 const MIN_REGION_STATIONS = 8;
 const HISTORY_CHUNK_SIZE = 200;
+const SEED_STATION_CHUNK_SIZE = 200;
+
+type HistoryPriceRow = {
+  stationCode: string;
+  fuelType: string;
+  price: number;
+  lastUpdatedUTC: string;
+  state: string | null;
+};
 
 export type HistoryRebuildMode = "full" | "incremental";
 
@@ -120,6 +130,54 @@ async function storedHistoryExists(states: AuState[]): Promise<boolean> {
   return Boolean(row);
 }
 
+async function loadCarryForwardPrices(
+  currentRows: HistoryPriceRow[],
+  beforeIso: string,
+): Promise<HistoryPriceRow[]> {
+  const seeds: HistoryPriceRow[] = [];
+  const changedKeys = new Set<string>();
+
+  for (const row of currentRows) {
+    if (row.lastUpdatedUTC < beforeIso) {
+      seeds.push(row);
+    } else {
+      changedKeys.add(`${row.stationCode}|${row.fuelType}`);
+    }
+  }
+
+  const previousSql = `SELECT stationCode, fuelType, price, lastUpdatedUTC, state
+    FROM prices
+    WHERE stationCode = ? AND fuelType = ? AND lastUpdatedUTC < ?
+    ORDER BY lastUpdatedUTC DESC
+    LIMIT 1`;
+
+  for (const chunk of chunkArray([...changedKeys], SEED_STATION_CHUNK_SIZE)) {
+    const results = await client.batch(
+      chunk.map((key) => {
+        const [stationCode, fuelType] = key.split("|");
+        return {
+          sql: previousSql,
+          args: [stationCode ?? "", fuelType ?? "", beforeIso],
+        };
+      }),
+      "read",
+    );
+    for (const result of results) {
+      const row = result.rows[0];
+      if (!row) continue;
+      seeds.push({
+        stationCode: String(row.stationCode),
+        fuelType: String(row.fuelType),
+        price: Number(row.price),
+        lastUpdatedUTC: String(row.lastUpdatedUTC),
+        state: row.state == null ? null : String(row.state),
+      });
+    }
+  }
+
+  return seeds;
+}
+
 async function upsertDailyHistoryRows(rows: DailyHistoryRow[]): Promise<void> {
   for (let i = 0; i < rows.length; i += HISTORY_CHUNK_SIZE) {
     const chunk = rows.slice(i, i + HISTORY_CHUNK_SIZE);
@@ -166,7 +224,7 @@ async function rebuildPriceHistoryOnce(options?: {
   const mode: HistoryRebuildMode =
     options?.full === true || !(await storedHistoryExists(states)) ? "full" : "incremental";
   const writeStartDay = historyWriteStartDay({ endDay, days, mode });
-  const startDay = lookbackStartDay;
+  const startDay = mode === "incremental" ? writeStartDay : lookbackStartDay;
   const since = `${startDay}T00:00:00.000Z`;
 
   const stationRows = await db
@@ -201,6 +259,8 @@ async function rebuildPriceHistoryOnce(options?: {
     .from(currentPrices)
     .where(inArray(currentPrices.state, states));
 
+  const seedRows = mode === "incremental" ? await loadCarryForwardPrices(currentRows, since) : [];
+
   const seriesByStationFuel = new Map<string, Array<{ day: string; price: number }>>();
 
   const pushPrice = (
@@ -218,6 +278,9 @@ async function rebuildPriceHistoryOnce(options?: {
     seriesByStationFuel.set(key, list);
   };
 
+  for (const row of seedRows) {
+    pushPrice(row.stationCode, row.fuelType, row.price, row.lastUpdatedUTC);
+  }
   for (const row of historyRows) {
     pushPrice(row.stationCode, row.fuelType, row.price, row.lastUpdatedUTC);
   }

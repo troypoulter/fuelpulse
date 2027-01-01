@@ -58,32 +58,37 @@ describe("lockout fallback", () => {
     }
   });
 
-  it("stores NSW incremental recovery flag in snapshot_cache", async () => {
+  it("upgrades stale NSW incremental ingests using last-success timestamp", async () => {
     const recovery = await import("../lib/fuelApi/nsw-ingest-recovery");
+    const now = Date.parse("2026-01-01T12:00:00.000Z");
+    const fresh = "2026-01-01T11:30:00.000Z";
+    const stale = "2026-01-01T09:00:00.000Z";
+
+    expect(recovery.nswIncrementalLastSuccessStale(null, now)).toBe(true);
+    expect(recovery.nswIncrementalLastSuccessStale(stale, now)).toBe(true);
+    expect(recovery.nswIncrementalLastSuccessStale(fresh, now)).toBe(false);
     expect(
       recovery.nswIngestUsesIncremental({
         requestedIncremental: true,
-        needsFullRecovery: false,
+        lastSuccessStale: false,
       }),
     ).toBe(true);
     expect(
       recovery.nswIngestUsesIncremental({
         requestedIncremental: true,
-        needsFullRecovery: true,
+        lastSuccessStale: true,
       }),
     ).toBe(false);
     expect(
       recovery.nswIngestUsesIncremental({
         requestedIncremental: true,
         forceFull: true,
-        needsFullRecovery: true,
+        lastSuccessStale: true,
       }),
     ).toBe(false);
 
-    await recovery.setNswIncrementalNeedsFull(true);
-    expect(await recovery.getNswIncrementalNeedsFull()).toBe(true);
-    await recovery.setNswIncrementalNeedsFull(false);
-    expect(await recovery.getNswIncrementalNeedsFull()).toBe(false);
+    await recovery.recordNswIncrementalPersistSuccess(new Date(fresh));
+    expect(await recovery.getNswIncrementalLastSuccessAt()).toBe(fresh);
   });
 
   it("does not replace a good last-good payload with an empty rebuild", async () => {

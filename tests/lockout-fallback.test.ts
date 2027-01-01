@@ -58,6 +58,34 @@ describe("lockout fallback", () => {
     }
   });
 
+  it("stores NSW incremental recovery flag in snapshot_cache", async () => {
+    const recovery = await import("../lib/fuelApi/nsw-ingest-recovery");
+    expect(
+      recovery.nswIngestUsesIncremental({
+        requestedIncremental: true,
+        needsFullRecovery: false,
+      }),
+    ).toBe(true);
+    expect(
+      recovery.nswIngestUsesIncremental({
+        requestedIncremental: true,
+        needsFullRecovery: true,
+      }),
+    ).toBe(false);
+    expect(
+      recovery.nswIngestUsesIncremental({
+        requestedIncremental: true,
+        forceFull: true,
+        needsFullRecovery: true,
+      }),
+    ).toBe(false);
+
+    await recovery.setNswIncrementalNeedsFull(true);
+    expect(await recovery.getNswIncrementalNeedsFull()).toBe(true);
+    await recovery.setNswIncrementalNeedsFull(false);
+    expect(await recovery.getNswIncrementalNeedsFull()).toBe(false);
+  });
+
   it("does not replace a good last-good payload with an empty rebuild", async () => {
     const lastGood = await import("../lib/last-good-cache");
     lastGood.resetLastGoodMemory();

@@ -16,9 +16,12 @@ export const Route = createFileRoute("/api/ingest")({
         if (denied) return denied;
 
         const provider = parseIngestProvider(readProviderParam(request, body)) ?? "all";
+        const params = new URL(request.url).searchParams;
+        const forceFull = params.get("full") === "1";
         const incremental =
-          new URL(request.url).searchParams.get("incremental") === "1" || provider === "nsw_tas";
-        const result = await ingestFuelPrices({ provider, incremental });
+          !forceFull &&
+          (params.get("incremental") === "1" || provider === "nsw_tas");
+        const result = await ingestFuelPrices({ provider, incremental, forceFull });
         const partialSuccess =
           result.success === false &&
           result.results.length > 0 &&

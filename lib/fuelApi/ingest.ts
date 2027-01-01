@@ -5,9 +5,15 @@ import { rebuildSnapshotsForStates } from "../snapshot";
 import { rebuildPriceHistory } from "../history";
 import { errorMessage } from "../retry";
 import { captureException } from "../sentry";
+import {
+  getNswIncrementalNeedsFull,
+  nswIngestUsesIncremental,
+  setNswIncrementalNeedsFull,
+} from "./nsw-ingest-recovery";
 
 export async function ingestFuelPrices(options?: {
   incremental?: boolean;
+  forceFull?: boolean;
   provider?: IngestProvider;
 }) {
   const provider = options?.provider ?? "all";
@@ -15,6 +21,8 @@ export async function ingestFuelPrices(options?: {
   const adapters = fuelAdapters.filter((adapter) => allowed.has(adapter.id));
   const results = [];
   const errors: Array<{ step: string; source?: string; error: string }> = [];
+  const nswNeedsFullRecovery =
+    options?.incremental && !options?.forceFull ? await getNswIncrementalNeedsFull() : false;
 
   for (const adapter of adapters) {
     if (!adapter.enabled()) {
@@ -22,8 +30,17 @@ export async function ingestFuelPrices(options?: {
       continue;
     }
 
+    const requestedIncremental = Boolean(options?.incremental && adapter.fetchIncremental);
+    const incremental =
+      adapter.id === "nsw_fuelcheck"
+        ? nswIngestUsesIncremental({
+            requestedIncremental,
+            forceFull: options?.forceFull,
+            needsFullRecovery: nswNeedsFullRecovery,
+          })
+        : requestedIncremental;
+
     try {
-      const incremental = Boolean(options?.incremental && adapter.fetchIncremental);
       const snapshot = incremental ? await adapter.fetchIncremental?.() : await adapter.fetchAll();
       if (!snapshot) {
         results.push({ source: adapter.id, skipped: true });
@@ -35,10 +52,21 @@ export async function ingestFuelPrices(options?: {
         ? { skipped: true, pruned: 0, reason: "incremental" }
         : await maybePruneRemovedFuels(snapshot, existingActive);
       results.push({ source: adapter.id, skipped: false, ...persisted, prune });
+      if (adapter.id === "nsw_fuelcheck" && !incremental) {
+        await setNswIncrementalNeedsFull(false);
+      }
     } catch (error) {
       const message = errorMessage(error);
       console.error(`Fuel ingest failed for ${adapter.id}`, error);
       await captureException(error);
+      if (
+        adapter.id === "nsw_fuelcheck" &&
+        requestedIncremental &&
+        incremental &&
+        !options?.forceFull
+      ) {
+        await setNswIncrementalNeedsFull(true);
+      }
       errors.push({ step: "ingest", source: adapter.id, error: message });
       results.push({
         source: adapter.id,

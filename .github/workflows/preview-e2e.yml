@@ -43,7 +43,7 @@ jobs:
         run: npx playwright test tests/e2e/preview-smoke.spec.ts
       - name: Upload Playwright artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: preview-e2e-artifacts
           path: |

@@ -20,8 +20,13 @@ export const Route = createFileRoute("/api/ingest")({
           new URL(request.url).searchParams.get("incremental") === "1" || provider === "nsw_tas";
         const result = await ingestFuelPrices({ provider, incremental });
         const partialSuccess =
-          result.success === false && result.results.length > 0 && !pipelinePrimaryStepFailed(result);
-        return Response.json({ ...result, partialSuccess }, { status: resolvePipelineHttpStatus(result) });
+          result.success === false &&
+          result.results.length > 0 &&
+          !pipelinePrimaryStepFailed(result);
+        return Response.json(
+          { ...result, partialSuccess },
+          { status: resolvePipelineHttpStatus(result) },
+        );
       },
     },
   },

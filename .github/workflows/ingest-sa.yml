@@ -5,6 +5,11 @@ on:
     # Every 20 minutes. Skips cleanly until SAFPIS_SUBSCRIBER_TOKEN is set on Vercel.
     - cron: "*/20 * * * *"
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/ingest-*.yml"
 
 permissions: {}
 

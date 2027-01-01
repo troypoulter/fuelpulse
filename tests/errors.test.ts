@@ -5,6 +5,7 @@ import {
   isUnsafeErrorMessage,
   toUserFacingFuelError,
 } from "../lib/errors";
+import { resolvePipelineHttpStatus } from "../lib/fuelApi/pipeline-http-status";
 
 describe("sanitized error handling", () => {
   it("never returns raw SQL or Drizzle messages to users", () => {
@@ -21,5 +22,31 @@ describe("sanitized error handling", () => {
   it("uses the same friendly message for unexpected errors", () => {
     expect(getSafeErrorMessage(new Error("ECONNREFUSED"))).toBe(USER_FACING_FUEL_ERROR);
     expect(getSafeErrorMessage("boom")).toBe(USER_FACING_FUEL_ERROR);
+  });
+
+  it("maps pipeline failures to HTTP 502 only when ingest/reconcile failed", () => {
+    expect(
+      resolvePipelineHttpStatus({
+        success: true,
+        results: [{ skipped: false }],
+        errors: [],
+      }),
+    ).toBe(200);
+
+    expect(
+      resolvePipelineHttpStatus({
+        success: false,
+        results: [{ skipped: false, error: "BLOCKED" }],
+        errors: [{ step: "ingest" }],
+      }),
+    ).toBe(502);
+
+    expect(
+      resolvePipelineHttpStatus({
+        success: false,
+        results: [],
+        errors: [{ step: "snapshots" }],
+      }),
+    ).toBe(200);
   });
 });

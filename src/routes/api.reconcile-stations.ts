@@ -7,6 +7,7 @@ import { parseIngestProvider } from "@/lib/fuelApi/providers";
 import { readProviderParam } from "@/lib/ingest-auth";
 import { isAuState } from "@/lib/states";
 import { buildReconcileWorkflowParams } from "@/lib/fuelApi/reconcile-api";
+import { resolvePipelineHttpStatus } from "@/lib/fuelApi/pipeline-http-status";
 import { readReconcileWorkflowRunStatus } from "@/lib/fuelApi/reconcile-run-status";
 import {
   assertValidReconcileWorkflowParams,
@@ -61,6 +62,12 @@ export const Route = createFileRoute("/api/reconcile-stations")({
         const result = await readReconcileWorkflowRunStatus(runId);
         if (result.status === "not_found") {
           return Response.json(result, { status: 404 });
+        }
+        if (result.status === "completed" && result.output) {
+          return Response.json(result, { status: resolvePipelineHttpStatus(result.output) });
+        }
+        if (result.status === "failed" || result.status === "cancelled") {
+          return Response.json(result, { status: 502 });
         }
         return Response.json(result);
       },

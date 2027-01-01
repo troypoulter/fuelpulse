@@ -1,5 +1,6 @@
 import { get, put } from "@vercel/blob";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 export type LastGoodEntry = {
@@ -17,8 +18,12 @@ export const INGEST_INTERVAL_SECONDS = 20 * 60;
 
 export const PUBLIC_READ_CACHE_CONTROL = `public, max-age=300, s-maxage=${INGEST_INTERVAL_SECONDS}, stale-while-revalidate=604800, stale-if-error=2592000`;
 
+export function lastGoodCacheDir(): string {
+  return process.env.LAST_GOOD_CACHE_DIR || join(tmpdir(), ".fuelpulse-last-good");
+}
+
 function cacheDir(): string {
-  return process.env.LAST_GOOD_CACHE_DIR || join(process.cwd(), ".fuelpulse-last-good");
+  return lastGoodCacheDir();
 }
 
 function filePathForKey(key: string): string {

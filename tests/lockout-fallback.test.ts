@@ -19,6 +19,18 @@ describe("lockout fallback", () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
+  it("stores filesystem last-good under os.tmpdir() by default", async () => {
+    const prev = process.env.LAST_GOOD_CACHE_DIR;
+    delete process.env.LAST_GOOD_CACHE_DIR;
+    const lastGood = await import("../lib/last-good-cache");
+    expect(lastGood.lastGoodCacheDir()).toBe(join(tmpdir(), ".fuelpulse-last-good"));
+    if (prev === undefined) {
+      delete process.env.LAST_GOOD_CACHE_DIR;
+    } else {
+      process.env.LAST_GOOD_CACHE_DIR = prev;
+    }
+  });
+
   it("serves the last good snapshot after Turso reads fail", async () => {
     const snapshot = await import("../lib/snapshot");
     const dbModule = await import("../lib/db");
